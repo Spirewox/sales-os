@@ -97,6 +97,7 @@ export function SalesImportReceipt({ job, onClose }: Readonly<{ job: BulkJob; on
         <p className="text-sm text-muted-foreground">
           {active ? 'Your import runs in the background. You can close this and keep working. Look for the result in Import history or in your Sales OS notifications.'
             : job.status === 'complete' && job.result ? saleCount(job.result.imported) + ' imported.'
+              + (job.result.failed ? ` ${job.result.failed} ${job.result.failed === 1 ? 'row' : 'rows'} could not be saved. Open the import to see why and retry or download them.` : '')
               : 'Open the import to see the result.'}
         </p>
         {active && push === 'off' && (
