@@ -69,6 +69,12 @@ export async function downloadNotImportedRows(job: BulkJob) {
 }
 
 export function bulkJobFailure(job: BulkJob) {
+  if (job.failure?.code === 'access_changed') {
+    const saved = job.result?.imported ? ` ${job.result.imported} of ${job.total ?? job.result.imported} rows were saved before it stopped.` : '';
+    return job.kind === 'sales-import'
+      ? `Your access changed, so this import stopped.${saved} Once an admin gives the access back, you can try again.`
+      : 'Your access changed, so this job stopped. Submit a new request with your current access.';
+  }
   // A sales import that stopped keeps the rows it saved before it stopped.
   if (job.kind === 'sales-import' && job.result?.imported) {
     return `The import stopped after saving ${job.result.imported} of ${job.total ?? job.result.imported} rows. Try again to carry on from where it stopped.`;
@@ -77,7 +83,6 @@ export function bulkJobFailure(job: BulkJob) {
   if (lineNo != null) return job.failure?.reason
     ? `Import rolled back. Line ${lineNo}: ${job.failure.reason}`
     : `Import rolled back. Line ${lineNo} could not be imported. Refresh the preview before retrying.`;
-  if (job.failure?.code === 'access_changed') return 'Your access changed while this job was queued. Submit a new request with your current access.';
   if (job.failure?.code === 'request_unavailable') return 'The request could not be processed. Check the preview or narrow the export filters.';
   if (job.kind === 'sales-import') return 'The import stopped before it saved any rows. Try again to carry on.';
   return 'The job failed. Submit a new request if you still need it.';
