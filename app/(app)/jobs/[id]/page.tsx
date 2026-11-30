@@ -65,7 +65,7 @@ function SalesImportOutcome({ job }: Readonly<{ job: BulkJob }>) {
       <section aria-label="Import status" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
         <div role="status" className="space-y-2">
           <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-          {job.status === 'queued' && <p className="text-sm">Waiting for a worker. You can leave this page while the import runs.</p>}
+          {job.status === 'queued' && <p className="text-sm">Your import will start in a moment. You can leave this page; you will get a notification when it finishes.</p>}
           {job.status === 'running' && <p className="text-sm">Saving sales in the background{job.total !== null ? `. ${job.processed} of ${job.total} submitted rows processed` : ''}.</p>}
           {job.status === 'complete' && job.result && <p className="text-sm">
             {imported} {imported === 1 ? 'sale was' : 'sales were'} added to Sales OS.
