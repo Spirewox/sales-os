@@ -237,6 +237,9 @@ export interface InventoryItem {
   supplierId?: string;
   lastPurchasePrice?: number;
   isActive?: boolean;
+  /** When the product was archived (isActive false), and by whom. */
+  archivedAt?: string;
+  archivedByName?: string;
   priceHistory?: { date: string; cost: number; price: number }[];
   isExpensed?: boolean;
   expenseMode?: 'percent' | 'count';
@@ -305,6 +308,7 @@ export interface CreditRecord {
 }
 
 export interface Agent {
+  restrictedHubIds?: string[] | null;
   id: string;
   name: string;
   email: string;
@@ -317,6 +321,9 @@ export interface Agent {
   password?: string;
   /** False when the account is deactivated (API `is_active`). */
   isActive?: boolean;
+  /** Every assigned location, primary first; `location` is the primary's name. */
+  hubIds?: string[];
+  hubNames?: string[];
 }
 
 export interface Task {
@@ -329,6 +336,16 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   createdBy: string;
+}
+
+/** One person at a business customer, reached on WhatsApp. One contact per business is primary. */
+export interface CustomerContact {
+  id: string;
+  name: string;
+  role?: string;
+  phone: string;
+  email?: string;
+  isPrimary: boolean;
 }
 
 export interface Customer {
@@ -348,6 +365,9 @@ export interface Customer {
   addedByAgentId?: string;
   addedByAgentName?: string;
   businessCategory?: string;
+  /** Business customers: their people, primary first. The primary is also `name`, `phone` and `email`. */
+  contacts?: CustomerContact[];
+  businessAddress?: string;
   gender?: string;
   familyType?: string;
   maritalStatus?: string;

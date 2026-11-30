@@ -52,7 +52,7 @@ export function SalesImportModal({ fileName, onClose, preview, phase, validating
 
   return (
     <ModalDialog onClose={onClose} dismissible={!busy} labelledBy="sales-import-title">
-      <div className={'relative z-10 flex max-h-[85dvh] w-full flex-col gap-4 rounded-xl border bg-card p-5 shadow-lg ' + (!busy && preview ? 'max-w-5xl' : 'max-w-lg')}>
+      <div className={'relative z-10 flex max-h-dialog-viewport w-full flex-col gap-4 rounded-xl border bg-card p-5 shadow-lg ' + (!busy && preview ? 'max-w-5xl' : 'max-w-lg')}>
         <div className="space-y-1">
           <h2 id="sales-import-title" className="text-lg font-semibold">{title}</h2>
           <p className="break-all text-sm text-muted-foreground">{fileName}</p>
@@ -92,7 +92,7 @@ export function SalesImportReceipt({ job, onClose }: Readonly<{ job: BulkJob; on
 
   return (
     <ModalDialog onClose={onClose} labelledBy="import-receipt-title">
-      <div className="relative z-10 max-h-[85dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border bg-card p-5 shadow-lg">
+      <div className="relative z-10 max-h-dialog-viewport w-full max-w-md space-y-4 overflow-y-auto rounded-xl border bg-card p-5 shadow-lg">
         <h2 id="import-receipt-title" className="text-lg font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">
           {active ? 'Your import runs in the background. You can close this and keep working. Look for the result in Import history or in your Sales OS notifications.'

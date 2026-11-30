@@ -173,7 +173,7 @@ export function KitchenBoard({
   const startDrag = (job: KitchenJob, e: React.PointerEvent<HTMLElement>) => {
     const to = nextStage(job.stage);
     if (!to || e.button !== 0 || e.pointerType === 'touch' || (e.target as HTMLElement).closest('[data-no-drag]')) return;
-    const el = e.currentTarget;
+    const el = e.currentTarget.closest('article') ?? e.currentTarget;
     const sx = e.clientX;
     const sy = e.clientY;
     let rect: DOMRect | null = null;
@@ -253,7 +253,7 @@ export function KitchenBoard({
     <div
       ref={ghost}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[60] will-change-transform"
+      className="pointer-events-none fixed left-0 top-0 z-60 will-change-transform"
       style={{ width: drag.rect.width, transform: `translate3d(${drag.rect.left}px, ${drag.rect.top}px, 0) rotate(2deg) scale(1.03)` }}
     >
       {card(drag.job, { lifted: true })}
@@ -295,7 +295,7 @@ export function KitchenBoard({
         <div className="flex-1 space-y-2 overflow-y-auto p-2">
           {list.map((job) => card(job))}
           {canDrop && (
-            <p className={cn('rounded-md border border-dashed border-primary/50 px-2 text-center text-xs font-medium text-primary transition-all duration-150', isOver ? 'py-8' : 'py-4')}>
+            <p className={cn('rounded-md border border-dashed border-primary/50 text-center text-xs text-primary transition-[padding] duration-150', isOver ? 'py-8' : 'py-4')}>
               Drop to {ADVANCE_LABELS[drag.job.stage]?.toLowerCase()}
             </p>
           )}
@@ -436,7 +436,6 @@ function JobCard({
   const late = job.stage === 'new' && waiting >= ackMinutes;
   return (
     <article
-      onPointerDown={onPointerDown}
       className={cn(
         'rounded-lg border bg-card p-3 shadow-sm transition-[opacity,box-shadow,border-color] duration-150',
         onPointerDown && 'cursor-grab',
@@ -447,7 +446,7 @@ function JobCard({
         landed && 'animate-in fade-in-0 zoom-in-95 duration-200',
       )}
     >
-      <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open ${job.code}, ${job.customer_name || 'walk-in'}`}>
+      <button type="button" onClick={onOpen} onPointerDown={onPointerDown} className="block w-full text-left" aria-label={`Open ${job.code}, ${job.customer_name || 'walk-in'}`}>
         <div className="flex items-start justify-between gap-2">
           <span className={cn('font-mono font-semibold text-muted-foreground', large ? 'text-sm' : 'text-xs')}>{job.code}</span>
           {due && (due.tone === 'normal' ? (

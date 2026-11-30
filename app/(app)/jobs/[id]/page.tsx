@@ -33,7 +33,7 @@ function SalesImportOutcome({ job }: Readonly<{ job: BulkJob }>) {
   });
 
   return (
-    <div className="max-w-[1400px] space-y-6">
+    <div className="max-w-job-detail space-y-6">
       <PageHeader
         title="Sales import"
         description={job.salesImport?.fileName && <span className="break-all">{job.salesImport.fileName}</span>}

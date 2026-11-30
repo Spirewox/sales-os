@@ -20,7 +20,7 @@ export function SalesImportHistory({ onClose }: Readonly<{ onClose: () => void }
 
   return (
     <ModalDialog onClose={onClose} labelledBy="sales-import-history-title">
-      <div className="relative z-10 flex max-h-[85dvh] w-full max-w-xl flex-col gap-4 rounded-xl border bg-card p-5 shadow-lg">
+      <div className="relative z-10 flex max-h-dialog-viewport w-full max-w-xl flex-col gap-4 rounded-xl border bg-card p-5 shadow-lg">
         <h2 id="sales-import-history-title" className="text-lg font-semibold">Import history</h2>
         {history.isPending && <p role="status" className="text-sm text-muted-foreground">Loading imports…</p>}
         {history.isError && <div className="space-y-2">

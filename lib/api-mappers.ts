@@ -50,6 +50,7 @@ import {
   DeliveryStatus,
 } from '@/types';
 import { mapCreditCustomerSummary } from '@/lib/credit-mappers';
+import { primaryFirstIds } from '@/lib/user-locations';
 
 export function toDateStr(value: string | Date | undefined | null): string {
   if (!value) return '';
@@ -233,6 +234,8 @@ export function mapCustomer(c: ApiCustomer, hubMap?: Record<string, string>): Cu
     addedByAgentId: assigned?._id || refId(c.assigned_agent) || undefined,
     addedByAgentName: assigned?.full_name || addedBy?.full_name || undefined,
     businessCategory: c.business_category,
+    contacts: c.contacts?.map((x) => ({ id: x._id, name: x.name, role: x.role, phone: x.phone, email: x.email, isPrimary: x.is_primary === true })),
+    businessAddress: c.business_address,
     gender: c.gender,
     familyType: c.family_type,
     maritalStatus: c.marital_status,
@@ -322,6 +325,8 @@ export function mapInventoryItem(p: ApiProduct, hubMap?: Record<string, string>)
     location: resolveHubName(p.hub, hubMap),
     hubId: refId(p.hub) || undefined,
     isActive: p.is_active !== false,
+    archivedAt: p.archived_at,
+    archivedByName: typeof p.archived_by === 'object' && p.archived_by ? p.archived_by.full_name : undefined,
     priceVersion: p.price_version,
     supplier: p.supplier,
     supplierId: typeof p.supplier_id === 'string' ? p.supplier_id : refId(p.supplier_id),
@@ -466,6 +471,14 @@ export function mapProductSalesPerformance(
   };
 }
 
+function assignedLocations(u: ApiAgentUser): { hubIds: string[]; hubNames: string[] } {
+  const pairs = new Map<string, string>();
+  if (u.hub?._id) pairs.set(u.hub._id, u.hub.hub_name || u.hub.name || '');
+  for (const h of u.hubs ?? []) if (!pairs.has(h._id)) pairs.set(h._id, h.hub_name || h.name || '');
+  const ids = primaryFirstIds(u.hub?._id, [...pairs.keys()]);
+  return { hubIds: ids, hubNames: ids.map((id) => pairs.get(id) ?? '') };
+}
+
 export function mapAgent(u: ApiAgentUser): Agent {
   const roleLabel =
     typeof u.role === 'object' && u.role ? u.role.label : 'Hub Manager';
@@ -473,6 +486,7 @@ export function mapAgent(u: ApiAgentUser): Agent {
     u.hub?.hub_name || u.hub?.name || null;
   return {
     id: u._id,
+    restrictedHubIds: u.restricted_hub_ids,
     name: u.full_name,
     email: u.email,
     username: u.username,
@@ -481,6 +495,9 @@ export function mapAgent(u: ApiAgentUser): Agent {
     location: hubName || 'All Hubs',
     joinedDate: toDateStr(u.createdAt) || new Date().toISOString().split('T')[0],
     isActive: u.is_active !== false,
+    // Users who manage several locations carry them all, primary (the API's hub) first whatever
+    // order the list came in; older replies only the one hub.
+    ...assignedLocations(u),
   };
 }
 

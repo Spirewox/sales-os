@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { BarChart3, RotateCcw } from 'lucide-react';
 import { useAnalyticsOverview } from '@/hooks/use-queries';
 import { DEFAULT_PERIOD, useInsightScope } from '@/hooks/use-insights-api';
@@ -14,18 +14,18 @@ import { AnalyticsPageSkeleton } from '@/components/ui/loading-skeletons';
 import { AnalyticsCompareTab } from '@/components/analytics-compare-tab';
 import { KitchenAnalyticsTab } from '@/components/kitchen-analytics-tab';
 import {
-  ALL_LOCATIONS_LABEL, EmptyState, LocationSelect, PageHeader, PeriodSelect, SectionErrorBoundary, SectionTabs, useSectionTab, type SectionTab,
+  EmptyState, LocationSelect, PageHeader, PeriodSelect, SectionErrorBoundary, SectionTabs, useSectionTab, type SectionTab,
 } from '@/components/app';
 import { SalesTab } from './sales-tab';
 import { ProductsTab } from './products-tab';
 import { CustomersTab } from './customers-tab';
 import { CreditTab } from './credit-tab';
-import { ExploreTab } from './explore-tab';
+import { ReportsTab } from './reports-tab';
 import { InventoryTab } from './inventory-tab';
 import { LocationsTab } from './locations-tab';
 import { SuppliersTab } from './suppliers-tab';
 
-type AnalyticsTab = 'sales' | 'products' | 'customers' | 'credit' | 'locations' | 'inventory' | 'suppliers' | 'kitchen' | 'compare' | 'explore';
+type AnalyticsTab = 'sales' | 'products' | 'customers' | 'credit' | 'locations' | 'inventory' | 'suppliers' | 'kitchen' | 'compare' | 'reports';
 const OVERVIEW_TABS: AnalyticsTab[] = ['sales', 'products', 'customers', 'credit'];
 
 /** "1 Nov to 20 Nov 2026", or "All available data" for All time. */
@@ -46,8 +46,18 @@ export default function AnalyticsPage() {
 
 function Analytics() {
   const { can, user } = usePermissions();
-  const { get } = useUrlState();
+  const { get, set } = useUrlState();
   const { hubScope, period, setPeriod, scope, prevScope, periodLabel } = useInsightScope();
+
+  // Explore now lives in Reports: old links land on the same view there (Build a chart is New report).
+  // What if was removed, so its links open the report library.
+  const legacyMode = get('mode');
+  const legacy = get('tab') === 'explore' || (get('tab') === 'reports' && legacyMode === 'simulate');
+  useEffect(() => {
+    if (!legacy) return;
+    if (legacyMode === 'build') set({ tab: 'reports', mode: null, report: 'new' });
+    else set({ tab: 'reports', mode: legacyMode === 'simulate' ? null : 'ask' });
+  }, [legacy, legacyMode, set]);
 
   const tabDefs: SectionTab<AnalyticsTab>[] = [
     { id: 'sales', label: 'Sales' },
@@ -59,7 +69,7 @@ function Analytics() {
     { id: 'suppliers', label: 'Suppliers', hidden: !can('suppliers.view') },
     { id: 'kitchen', label: 'Kitchen', hidden: !can('kitchen.view') },
     { id: 'compare', label: 'Compare' },
-    { id: 'explore', label: 'Explore' },
+    { id: 'reports', label: 'Reports' },
   ];
   const tab = useSectionTab(tabDefs, 'sales');
 
@@ -91,7 +101,7 @@ function Analytics() {
     <div className="flex flex-wrap items-center gap-2">
       <LocationSelect
         scope={hubScope}
-        fixed={tab === 'locations' ? { label: ALL_LOCATIONS_LABEL, reason: 'Locations compares every location, so it is not filtered by location.' } : undefined}
+        fixed={tab === 'locations' ? { label: hubScope.allLabel, reason: hubScope.allLabel === 'All locations' ? 'Locations compares every location, so it is not filtered by location.' : 'Locations compares each of your locations, so it is not filtered by location.' } : undefined}
       />
       <PeriodSelect value={period} onChange={setPeriod} />
       {/* The exact days, as the old "Active range" line showed them. */}
@@ -142,8 +152,8 @@ function Analytics() {
             initialA={get('a') ?? undefined}
             initialB={get('b') ?? undefined}
           />
-        ) : tab === 'explore' ? (
-          <ExploreTab scope={scope} periodLabel={periodLabel} />
+        ) : tab === 'reports' ? (
+          <ReportsTab scope={scope} rangeLabel={activeRange(period)} locationLabel={hubScope.filterHub === 'All' ? hubScope.allLabel : hubScope.filterHub} />
         ) : overview.isError ? (
           <EmptyState title="Could not load analytics" description="Check your connection and try again." />
         ) : loadingOverview || !data ? (

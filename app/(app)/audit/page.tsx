@@ -2,8 +2,11 @@
 
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { Box, Banknote, User, Shield, Upload, ScrollText, Download } from 'lucide-react';
-import { useAuditLogs, useAgents } from '@/hooks/use-queries';
+import { Box, Banknote, User, Shield, Upload, ScrollText } from 'lucide-react';
+import { fetchAuditLogs, useAuditLogs, useAgents } from '@/hooks/use-queries';
+import { useExport } from '@/hooks/use-export';
+import { auditListPage } from '@/lib/exports/audit';
+import { filterLabels } from '@/lib/export';
 import { useDebouncedUrlField, useUrlState } from '@/hooks/use-url-state';
 import type { AuditLog } from '@/types';
 import { formatAuditAction, formatAuditEntity } from '@/lib/api-mappers';
@@ -12,10 +15,10 @@ import { parsePeriod, periodLabel, periodRange, periodToParams } from '@/lib/per
 import { FilterSelect } from '@/components/filter-select';
 import { usePageSize } from '@/hooks/use-page-size';
 import {
-  DataTable, EmptyState, FilterBar, MoreFilterField, OverflowMenu, PageHeader, PeriodSelect, SectionErrorBoundary,
+  DataTable, EmptyState, FilterBar, MoreFilterField, PageHeader, PeriodSelect, SectionErrorBoundary,
   SectionTabs, StatusBadge, useSectionTab, type Column, type FilterChip, type SectionTab,
 } from '@/components/app';
-import { auditDetailsSummary, auditRecordHref, downloadAuditCsv } from './audit-details';
+import { AUDIT_EXPORT_COLUMNS, auditDetailsSummary, auditRecordHref } from './audit-details';
 import { AuditDrawer, timeOf } from './audit-drawer';
 import { uploadDomain, uploadStage, uploadTemplate } from './bulk-upload-details';
 
@@ -101,7 +104,7 @@ function AuditTrail() {
   }
 
   // The query key is serialised, so a plain object is fine here.
-  const apiFilters = {
+  const matchFilters = {
     ...(urlSearch.trim() ? { search: urlSearch.trim() } : {}),
     ...(entity !== 'All' ? { entity_type: entity } : {}),
     ...(agent !== 'All' ? { user_id: agent } : {}),
@@ -110,11 +113,20 @@ function AuditTrail() {
     ...(range.from ? { date_from: range.from } : {}),
     ...(range.to ? { date_to: range.to } : {}),
     ...(tab === 'bulk' ? { category: 'bulk_upload' } : tab === 'all' ? {} : { module: tab as 'sales' | 'inventory' | 'customers' }),
-    page,
-    limit: pageSize,
   };
+  const apiFilters = { ...matchFilters, page, limit: pageSize };
 
   const { data: fetchedList, isFetching } = useAuditLogs(apiFilters);
+  // Every entry matching the tab and filters, not just this page.
+  const exportAll = useExport({
+    module: `audit-trail-${tab}`,
+    title: 'Audit trail',
+    filters: () => filterLabels({ period: periodLabel(period), chips }),
+    noun: { one: 'audit entry', many: 'audit entries' },
+    columns: AUDIT_EXPORT_COLUMNS,
+    fetchPage: (p, l) => auditListPage(fetchAuditLogs, matchFilters, p, l),
+    disabled: !fetchedList?.items.length,
+  });
   // Hold the last result on screen while the next page or filter loads, so the rows, tab counts,
   // entry count and pagination keep their place instead of collapsing to a skeleton
   // (trap/loading-layout-shift). Rows are held only within one tab, since tabs change the columns.
@@ -174,17 +186,6 @@ function AuditTrail() {
       <PageHeader
         title="Audit trail"
         description="Who changed what, and when, across sales, stock and customers."
-        overflow={
-          <OverflowMenu
-            label="Audit trail actions"
-            items={[{
-              label: 'Export this page (CSV)',
-              icon: <Download />,
-              disabled: !logs?.length,
-              onSelect: () => logs && downloadAuditCsv(logs, `audit-trail-${tab}-page-${meta.page}.csv`),
-            }]}
-          />
-        }
         tabs={<SectionTabs label="Audit sections" tabs={tabs} defaultTab="all" />}
       />
 
@@ -208,6 +209,7 @@ function AuditTrail() {
         }
         moreActiveCount={(entity !== 'All' ? 1 : 0) + (agent !== 'All' ? 1 : 0) + (moduleFilter !== 'All' && tab === 'all' ? 1 : 0)}
         chips={chips}
+        trailing={exportAll.menu}
         onClearAll={clearAll}
         resultLabel={logs ? `${meta.total.toLocaleString()} ${meta.total === 1 ? 'entry' : 'entries'}` : undefined}
       />

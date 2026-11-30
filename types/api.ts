@@ -212,6 +212,8 @@ export interface ApiCustomer {
   assigned_agent?: string | { _id?: string; full_name?: string };
   added_by?: string | { _id?: string; full_name?: string };
   business_category?: string;
+  contacts?: { _id: string; name: string; role?: string; phone: string; email?: string; is_primary: boolean }[];
+  business_address?: string;
   gender?: string;
   family_type?: string;
   marital_status?: string;
@@ -313,6 +315,8 @@ export interface ApiProduct {
   last_stock_update?: string;
   hub: string | { _id: string; hub_name?: string } | null;
   is_active?: boolean;
+  archived_at?: string;
+  archived_by?: { _id: string; full_name?: string } | string | null;
   price_version?: string;
   supplier?: string;
   supplier_id?: string;
@@ -391,6 +395,7 @@ export interface ApiSupplierIssue {
 
 export interface ApiAgentUser {
   _id: string;
+  restricted_hub_ids?: string[] | null;
   full_name: string;
   email: string;
   username?: string;
@@ -399,6 +404,8 @@ export interface ApiAgentUser {
   createdAt?: string;
   role?: { label: string; name: string } | string;
   hub?: { _id: string; hub_name?: string; name?: string } | null;
+  /** Every location the user is assigned, primary first (users who manage several). */
+  hubs?: { _id: string; hub_name?: string; name?: string }[];
 }
 
 export interface ApiUsersListResponse {
@@ -411,6 +418,7 @@ export interface ApiUsersListResponse {
 
 export interface ApiRole {
   _id: string;
+  hub_scope_ids?: string[] | null;
   name: string;
   label: string;
   description?: string;

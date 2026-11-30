@@ -5,21 +5,15 @@ import { useAuth } from '@/contexts/auth-context';
 import { useDataScope } from '@/hooks/use-data-scope';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useInventoryRequests } from '@/hooks/use-queries';
-import type { ApiInventoryRequest, InventoryRequestStatus } from '@/types/api';
+import type { ApiInventoryRequest } from '@/types/api';
+import { REQUEST_STATUS_LABEL, hubRefName, type HubRef } from '@/lib/inventory-requests';
+import { canActAt } from '@/lib/hub-visibility';
 
-type HubRef = ApiInventoryRequest['requesting_location'];
-
-export function hubRefName(ref: HubRef) {
-  return typeof ref === 'object' && ref ? ref.hub_name ?? '-' : '-';
-}
+export { REQUEST_STATUS_LABEL, hubRefName };
 
 export function hubRefId(ref: HubRef) {
   return typeof ref === 'object' && ref ? ref._id : String(ref);
 }
-
-export const REQUEST_STATUS_LABEL: Record<InventoryRequestStatus, string> = {
-  draft: 'Draft', submitted: 'Pending', approved: 'Approved', fulfilled: 'Fulfilled', rejected: 'Rejected', cancelled: 'Closed',
-};
 
 export function formatRequestLine(line: ApiInventoryRequest['lines'][number]) {
   const sku = line.sku ? ` (${line.sku})` : '';
@@ -39,7 +33,7 @@ export const isOpenRequest = (r: ApiInventoryRequest) => r.status === 'submitted
 export function useRequestScope(filterHub: string) {
   const { user } = useAuth();
   const { can } = usePermissions();
-  const { hubId: scopeHubId } = useDataScope();
+  const { hubId: scopeHubId, visibleHubIds } = useDataScope();
   const query = useInventoryRequests();
   const canFulfill = can('inventory.fulfill_requests');
 
@@ -49,9 +43,10 @@ export function useRequestScope(filterHub: string) {
     return all.filter((r) => hubRefName(r.requesting_location) === filterHub || hubRefName(r.fulfilling_hub) === filterHub);
   }, [query.data, filterHub]);
 
+  // A manager of several locations acts for all of them, not only their primary.
   const isFulfillingHub = (req: ApiInventoryRequest) =>
-    canFulfill && (user?.roleName === 'company_admin' || scopeHubId === hubRefId(req.fulfilling_hub));
-  const isRequester = (req: ApiInventoryRequest) => hubRefId(req.requesting_location) === scopeHubId;
+    canFulfill && (user?.roleName === 'company_admin' || canActAt(visibleHubIds, scopeHubId, hubRefId(req.fulfilling_hub)));
+  const isRequester = (req: ApiInventoryRequest) => canActAt(visibleHubIds, scopeHubId, hubRefId(req.requesting_location));
   const needsMyAction = (req: ApiInventoryRequest) => isOpenRequest(req) && isFulfillingHub(req);
 
   const pendingCount = scoped.filter(isOpenRequest).length;

@@ -22,6 +22,8 @@
     except the -ink steps.
 */
 @theme inline {
+  --spacing-dialog-viewport: 85dvh;
+  --container-job-detail: 87.5rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;

@@ -13,6 +13,9 @@ import {
   DataTable, EmptyState, FilterBar, KpiStrip, LocationSelect, PageHeader, RowAction, SectionErrorBoundary,
   type FilterChip, type KpiCell,
 } from '@/components/app';
+import { useExport } from '@/hooks/use-export';
+import { creditExportColumns } from '@/lib/exports/credit';
+import { filterLabels } from '@/lib/export';
 import { CustomerCreditSheet } from '@/components/credits/customer-credit-sheet';
 import { GeneralRepaymentForm } from '@/components/credits/credit-forms';
 import { whatsAppHref } from '@/components/credits/credit-utils';
@@ -83,6 +86,15 @@ function Credits() {
   }, [inLocation]);
 
   const loading = isFetching && !summary;
+  const exportCredit = useExport({
+    module: 'credit',
+    title: 'Credit records',
+    filters: () => filterLabels({ location: scope.filterHub, chips }),
+    noun: { one: 'credit record', many: 'credit records' },
+    columns: creditExportColumns(new Date()),
+    fetchPage: async () => ({ items: rows, totalPages: 1 }),
+    disabled: loading || rows.length === 0,
+  });
   const cells: KpiCell[] = [
     {
       label: 'Outstanding',
@@ -151,6 +163,7 @@ function Credits() {
         search={{ value: search, onChange: setSearch, placeholder: 'Search customer or phone', label: 'Search customers' }}
         filters={<LocationSelect scope={scope} />}
         chips={chips}
+        trailing={can('credits.view') ? exportCredit.menu : undefined}
         onClearAll={clearAll}
         resultLabel={summary ? plural(rows.length, 'customer') : undefined}
       />
