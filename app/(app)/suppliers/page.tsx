@@ -18,6 +18,9 @@ import {
   DataTable, EmptyState, FilterBar, KpiStrip, LocationSelect, MoreFilterField, PageHeader, PeriodSelect,
   SectionErrorBoundary, fieldClass, type KpiCell,
 } from '@/components/app';
+import { useExport } from '@/hooks/use-export';
+import { SUPPLIER_EXPORT_COLUMNS } from '@/lib/exports/suppliers';
+import { filterLabels } from '@/lib/export';
 import type { Supplier } from '@/types';
 import { PurchaseForm } from '../inventory/forms/purchase-form';
 import type { ConfirmState } from '../inventory/inventory-utils';
@@ -52,6 +55,16 @@ function Suppliers() {
   const hubScope = useHubScopeFilter();
   const f = useSupplierFilters();
   const list = useSupplierList(f, hubScope);
+  // The page works out spend, last purchase and open issues itself, so export the rows it shows.
+  const exportSuppliers = useExport({
+    module: 'suppliers',
+    title: 'Suppliers',
+    filters: () => filterLabels({ location: hubScope.filterHub, period: periodLabel(f.period), chips: f.chips }),
+    noun: { one: 'supplier', many: 'suppliers' },
+    columns: SUPPLIER_EXPORT_COLUMNS,
+    fetchPage: async () => ({ items: list.rows, totalPages: 1 }),
+    disabled: list.listLoading || list.rows.length === 0,
+  });
   const updateSupplier = useUpdateSupplier();
   const { data: inventory = [] } = useInventory();
   const purchasableItems = useMemo(() => inventory.filter((i) => i.isActive !== false), [inventory]);
@@ -214,6 +227,7 @@ function Suppliers() {
         chips={f.chips}
         onClearAll={f.clearAll}
         resultLabel={list.listLoading ? undefined : plural(list.rows.length, 'supplier')}
+        trailing={exportSuppliers.menu}
       />
 
       <SectionErrorBoundary label="Supplier list" resetKey={f.key}>

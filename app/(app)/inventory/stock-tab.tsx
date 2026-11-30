@@ -1,6 +1,7 @@
 'use client';
 
-import { ArrowRightLeft, ArrowUpRight, Package, RefreshCw, SlidersHorizontal, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Package, RefreshCw, SlidersHorizontal, Pencil } from 'lucide-react';
+import { isArchived, stockEditable } from '@/lib/inventory-archive';
 import type { InventoryItem } from '@/types';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { formatCount, formatDate, formatMoney } from '@/lib/format';
@@ -14,6 +15,10 @@ import {
   type Column, type FilterChip,
 } from '@/components/app';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/use-permissions';
+import { useExport } from '@/hooks/use-export';
+import { filterLabels } from '@/lib/export';
+import { stockExportColumns } from '@/lib/exports/stock';
 import { expiryTone, getExpiryLabel, marginPct, nearMinimum, sellingPriceForMargin, stockState } from './inventory-utils';
 import type { StockView } from './use-stock-view';
 import { SalesTrendsSection } from './sales-trends';
@@ -26,6 +31,11 @@ export type StockActions = {
   adjust?: (item: InventoryItem) => void;
   edit?: (item: InventoryItem) => void;
   bulkUpdate?: (items: InventoryItem[]) => void;
+  /** Present only with inventory.archive. */
+  archive?: (item: InventoryItem) => void;
+  restore?: (item: InventoryItem) => void;
+  /** One line under "Archive product": why it is blocked, or the stock still on hand. */
+  archiveHint?: (item: InventoryItem) => string | null;
 };
 
 const STOCK_LABEL = { low: 'Low stock', out: 'Out of stock', below: 'At or below minimum', expiring: 'Expiring in 30 days' } as const;
@@ -40,6 +50,15 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
   actions: StockActions;
 }>) {
   const { counts, stockFilter, filteredItems, nextExpiryByItem, expiringByItem } = view;
+  const { can } = usePermissions();
+  const exportStock = useExport({
+    module: 'stock', title: 'Stock', noun: { one: 'product', many: 'products' },
+    // Archived or all: say which rows are archived, and since when.
+    columns: stockExportColumns(view.status !== 'active'),
+    filters: () => filterLabels({ location: hubScope.filterHub, chips }),
+    fetchPage: async () => ({ items: filteredItems, totalPages: 1 }),
+    disabled: filteredItems.length === 0,
+  });
 
   const columns: Column<InventoryItem>[] = [
     {
@@ -66,7 +85,7 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         const s = stockState(i);
         return (
           <span className="inline-flex flex-col items-end">
-            <span className={cn('font-medium', s === 'Out' ? 'text-destructive' : s === 'Low' ? 'text-warning' : '')}>{formatInventoryStockDisplay(i)}</span>
+            <span className={cn('font-medium', isArchived(i) ? '' : s === 'Out' ? 'text-destructive' : s === 'Low' ? 'text-warning' : '')}>{formatInventoryStockDisplay(i)}</span>
             <span className={cn('text-xs font-normal', nearMinimum(i) ? 'text-warning' : 'text-muted-foreground')}>
               min {formatStockQuantity(i.minStockLevel, i.unitOfMeasure)}{nearMinimum(i) ? ', near minimum' : ''}
             </span>
@@ -77,8 +96,9 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
     },
     {
       id: 'status', header: 'Status', mobile: 'meta',
-      cell: (i) => <StatusBadge domain="stock" status={stockState(i)} />,
-      sortValue: (i) => ['Out', 'Low', 'In stock'].indexOf(stockState(i)),
+      // An archived product's zero stock is not a problem to act on: say Archived, not Out.
+      cell: (i) => (isArchived(i) ? <StatusBadge tone="neutral">Archived</StatusBadge> : <StatusBadge domain="stock" status={stockState(i)} />),
+      sortValue: (i) => (isArchived(i) ? 3 : ['Out', 'Low', 'In stock'].indexOf(stockState(i))),
     },
     {
       id: 'expiry', header: 'Next expiry', mobile: 'meta',
@@ -123,7 +143,9 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
     { id: 'value', header: 'Value', align: 'right', mobile: 'meta', cell: (i) => <span className="font-medium">{formatMoney(i.currentStock * i.avgUnitCost)}</span>, sortValue: (i) => i.currentStock * i.avgUnitCost },
   ];
 
-  const rowActions = (i: InventoryItem) => (
+  const rowActions = (i: InventoryItem) => (isArchived(i) ? (
+    actions.restore ? <RowAction onClick={() => actions.restore!(i)}><ArchiveRestore aria-hidden /> Restore</RowAction> : null
+  ) : (
     <>
       {actions.purchase && <RowAction onClick={() => actions.purchase!(i)}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
       {actions.transfer && <RowAction onClick={() => actions.transfer!(i)}><ArrowRightLeft aria-hidden /> Transfer</RowAction>}
@@ -133,13 +155,18 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         items={[
           { label: 'Adjust stock', icon: <SlidersHorizontal />, onSelect: () => actions.adjust?.(i), hidden: !actions.adjust },
           { label: 'Edit product', icon: <Pencil />, onSelect: () => actions.edit?.(i), hidden: !actions.edit },
+          {
+            label: 'Archive product', icon: <Archive />, destructive: true, onSelect: () => actions.archive?.(i),
+            description: actions.archiveHint?.(i) ?? undefined, hidden: !actions.archive,
+          },
         ]}
       />
     </>
-  );
+  ));
 
   const categoryOptions = [{ value: 'All', label: 'All categories' }, ...PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))];
   const chips: FilterChip[] = [
+    ...(view.status !== 'active' ? [{ key: 'status', label: view.status === 'archived' ? 'Archived' : 'Active and archived', onRemove: () => view.setStatus('active') }] : []),
     ...(stockFilter ? [{ key: 'stock', label: STOCK_LABEL[stockFilter], onRemove: view.clearStockFilter }] : []),
     ...(view.category !== 'All' ? [{ key: 'category', label: view.category, onRemove: () => view.setCategory('All') }] : []),
     ...(view.skuIds.length ? [{ key: 'sku', label: `${view.skuIds.length} SKU${view.skuIds.length === 1 ? '' : 's'}`, onRemove: () => view.setSkuIds([]) }] : []),
@@ -171,7 +198,8 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         ]}
       />
 
-      <StockPositionStrip items={filteredItems} loading={showLoading} />
+      {/* Its "Active products" and stock figures describe active products, even when the list shows archived ones. */}
+      <StockPositionStrip items={view.status === 'active' ? filteredItems : filteredItems.filter((i) => !isArchived(i))} loading={showLoading} />
 
       <FilterBar
         search={{ value: view.search, onChange: view.setSearch, placeholder: 'Search product or SKU', label: 'Search stock' }}
@@ -179,6 +207,13 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
           <>
             <LocationSelect scope={hubScope} />
             <FilterSelect ariaLabel="Category" value={view.category} onChange={view.setCategory} className="h-9 w-auto min-w-40 data-[size=default]:h-9" options={categoryOptions} />
+            <FilterSelect
+              ariaLabel="Status"
+              value={view.status}
+              onChange={view.setStatus}
+              size="compact"
+              options={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }, { value: 'all', label: 'Active and archived' }]}
+            />
           </>
         }
         more={
@@ -188,12 +223,13 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         }
         moreActiveCount={view.skuIds.length ? 1 : 0}
         chips={chips}
+        trailing={can('inventory.export') ? exportStock.menu : undefined}
         onClearAll={view.clearAll}
         resultLabel={showLoading ? undefined : `${formatCount(filteredItems.length)} ${filteredItems.length === 1 ? 'product' : 'products'}`}
       />
 
       <DataTable
-        key={[hubScope.filterHub, stockFilter, view.category, view.urlSearch, view.skuIds.join(',')].join('|')}
+        key={[hubScope.filterHub, stockFilter, view.category, view.urlSearch, view.skuIds.join(','), view.status].join('|')}
         label="Stock"
         // Kit gap: the sr-only "Actions" header is absolute; a positioned table keeps it clipped (no page scroll).
         className="relative"
@@ -204,11 +240,12 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         onRowClick={actions.open}
         rowActions={rowActions}
         pageSize={20}
-        rowClassName={(i) => (stockState(i) === 'Out' ? 'bg-destructive/[0.03]' : undefined)}
-        bulkActions={actions.bulkUpdate ? (selected, clear) => (
+        rowClassName={(i) => (!isArchived(i) && stockState(i) === 'Out' ? 'bg-destructive/[0.03]' : undefined)}
+        // Archived rows can be selected but never take a bulk stock update.
+        bulkActions={actions.bulkUpdate ? (selected, clear) => stockEditable(selected).length === 0 ? null : (
           <button
             type="button"
-            onClick={() => { actions.bulkUpdate!(selected); clear(); }}
+            onClick={() => { actions.bulkUpdate!(stockEditable(selected)); clear(); }}
             className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
           >
             <RefreshCw size={14} aria-hidden /> Update stock

@@ -15,6 +15,7 @@ import { SectionHeading, UnsavedBar, btnPrimary } from './settings-ui';
 import { useSettingsData } from './use-settings-data';
 import { useSettingsConfirm } from './use-settings-confirm';
 import { RolesMatrix } from './roles-matrix';
+import { RoleHubAccess, type HubAccessMode } from './role-hub-access';
 import { RoleFormSheet } from './role-form-sheet';
 
 const EMPTY_SET = new Set<string>();
@@ -22,13 +23,14 @@ const EMPTY_SET = new Set<string>();
 export function RolesSection() {
   const { can } = usePermissions();
   const canManageRoles = can('settings.manage_roles');
-  const { apiRoles, allRoles } = useSettingsData();
+  const { apiRoles, allRoles, hubs, canSwitchHubs } = useSettingsData();
   const systemRolesOnly = allRoles.filter((r) => r.is_system !== false);
   const updateRole = useUpdateRole();
 
   // Edits are local until Save. Every edited role is saved together.
   const [rolePerms, setRolePerms] = useState<Record<string, Permission[]>>(() => buildRolePermissionsMap(apiRoles));
   const [dirtyIds, setDirtyIds] = useState<Set<string>>(EMPTY_SET);
+  const [scopeDrafts, setScopeDrafts] = useState<Record<string, string[] | null>>({});
   const [saving, setSaving] = useState(false);
   const [phoneRoleId, setPhoneRoleId] = useState('');
   const [showRoleSheet, setShowRoleSheet] = useState(false);
@@ -41,7 +43,7 @@ export function RolesSection() {
 
   // Fresh roles from the server replace local edits (after a save, reset or delete); not mid-save.
   const [seenRoles, setSeenRoles] = useState(apiRoles);
-  if (apiRoles !== seenRoles && !saving) {
+  if (apiRoles !== seenRoles && !saving && dirtyIds.size === 0) {
     setSeenRoles(apiRoles);
     if (HAS_API && apiRoles.length > 0) {
       setRolePerms(buildRolePermissionsMap(apiRoles));
@@ -51,6 +53,15 @@ export function RolesSection() {
 
   const defaultRole = apiRoles.find((r) => r.name === 'hub_manager') ?? allRoles[0];
   const phoneRole = allRoles.some((r) => r._id === phoneRoleId) ? phoneRoleId : defaultRole?._id ?? '';
+
+  const scopeRole = allRoles.find((r) => r._id === phoneRole);
+  const roleHubs = (id: string) => Object.hasOwn(scopeDrafts, id)
+    ? scopeDrafts[id]
+    : allRoles.find((role) => role._id === id)?.hub_scope_ids ?? null;
+  const allHubs = (id: string) => (rolePerms[id] ?? []).includes('settings.view_all_hubs');
+  const scopeMode = scopeRole?.name === 'company_admin' ? 'all'
+    : scopeRole?.name === 'cashier' ? 'assigned'
+    : allHubs(phoneRole) ? 'all' : roleHubs(phoneRole) ? 'selected' : 'assigned';
 
   const { confirm, dialog } = useSettingsConfirm({
     systemRoles: systemRolesOnly,
@@ -84,6 +95,13 @@ export function RolesSection() {
     edit(roleId, allSelected ? current.filter((p) => !groupKeys.includes(p)) : [...new Set([...current, ...groupKeys])]);
   };
 
+  const changeScope = (mode: HubAccessMode, ids: string[] = []) => {
+    setScopeDrafts((prev) => ({ ...prev, [phoneRole]: mode === 'selected' ? ids : null }));
+    const permissions: Permission[] = (rolePerms[phoneRole] ?? []).filter((key) => key !== 'settings.view_all_hubs');
+    if (mode === 'all') permissions.push('settings.view_all_hubs');
+    edit(phoneRole, permissions);
+  };
+
   const dirtyRoles = allRoles.filter((r) => dirtyIds.has(r._id));
 
   const handleSaveRoles = async () => {
@@ -91,14 +109,19 @@ export function RolesSection() {
       toast.error('Connect to the API to save role permissions.');
       return;
     }
+    if (dirtyRoles.some((role) => !allHubs(role._id) && roleHubs(role._id)?.length === 0)) {
+      toast.error('Select at least one location for each role using selected locations.');
+      return;
+    }
     setSaving(true);
     const saved: string[] = [];
     try {
       for (const role of dirtyRoles) {
-        await updateRole.mutateAsync({ id: role._id, permissions: fePermissionsToApiInput(rolePerms[role._id] ?? []) });
+        await updateRole.mutateAsync({ id: role._id, permissions: fePermissionsToApiInput(rolePerms[role._id] ?? []), hub_scope_ids: scopeDrafts[role._id] });
         saved.push(role._id);
       }
       setDirtyIds(EMPTY_SET);
+      setScopeDrafts({});
       toast.success(`Permissions saved for ${dirtyRoles.map(roleLabel).join(', ')}.`);
     } catch (err) {
       // Keep the roles that didn't save marked as edited.
@@ -109,7 +132,7 @@ export function RolesSection() {
     }
   };
 
-  const discard = () => { syncRolesFromApi(); setDirtyIds(EMPTY_SET); };
+  const discard = () => { syncRolesFromApi(); setDirtyIds(EMPTY_SET); setScopeDrafts({}); };
 
   const onRoleCreated = (created: ApiRole) => {
     setShowRoleSheet(false);
@@ -140,13 +163,22 @@ export function RolesSection() {
         <div className="rounded-xl border bg-card"><EmptyState size="compact" icon={<Shield />} title="No access" description="You don't have permission to manage roles and permissions." /></div>
       ) : (
         <>
-          <div className="md:hidden">
+          <div className="space-y-3 rounded-xl border bg-card p-4">
+            <h3 className="text-sm font-medium">Hub access</h3>
             <FilterSelect
               ariaLabel="Role to show"
               value={phoneRole}
               onChange={setPhoneRoleId}
               options={allRoles.map((r) => ({ value: r._id, label: `${roleLabel(r)}${dirtyIds.has(r._id) ? ' (edited)' : ''}` }))}
             />
+            {scopeRole && (
+              <RoleHubAccess
+                mode={scopeMode}
+                hubs={hubs}
+                locations={roleHubs(phoneRole) ?? []}
+                onChange={canSwitchHubs && !isLocked(phoneRole) && scopeRole.name !== 'cashier' ? changeScope : undefined}
+              />
+            )}
           </div>
           <RolesMatrix
             roles={allRoles}

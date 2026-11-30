@@ -3,21 +3,22 @@
 import { Suspense, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Download, FileSpreadsheet, Plus, Upload, ArrowUpRight } from 'lucide-react';
+import { FileSpreadsheet, Plus, Upload, ArrowUpRight } from 'lucide-react';
 import type { InventoryItem } from '@/types';
 import type { InventoryImportPreviewRow } from '@/types/api';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useUrlState } from '@/hooks/use-url-state';
 import {
-  useDownloadInventoryImportTemplate, useImportInventory, useInventory, useStockLogs, useValidateInventoryImport,
+  useArchiveProduct, useDownloadInventoryImportTemplate, useImportInventory, useInventory, useRestoreProduct, useStockLogs, useValidateInventoryImport,
 } from '@/hooks/use-queries';
 import { ConfirmPreviewModal } from '@/components/confirm-preview-modal';
-import { OverflowMenu, PageHeader, SectionErrorBoundary, SectionTabs, useSectionTab, type SectionTab } from '@/components/app';
+import { ConfirmDialog, OverflowMenu, PageHeader, SectionErrorBoundary, SectionTabs, useSectionTab, type SectionTab } from '@/components/app';
+import { archiveBlocker, archiveStockWarning, isArchived, stockOnHand } from '@/lib/inventory-archive';
 import { InventoryImportModal } from './inventory-import-modal';
-import { downloadCsv, roundMoney2, type ConfirmState } from './inventory-utils';
+import { type ConfirmState } from './inventory-utils';
 import { useStockView } from './use-stock-view';
-import { useRequestScope } from './use-request-scope';
+import { isOpenRequest, useRequestScope } from './use-request-scope';
 import { StockTab } from './stock-tab';
 import { MovementsTab } from './movements-tab';
 import { RequestsTab } from './requests-tab';
@@ -53,14 +54,16 @@ function InventoryWorkspace() {
   const { can } = usePermissions();
   const { get, set } = useUrlState();
   const hubScope = useHubScopeFilter();
-  const { data: items = [], isFetching: itemsFetching } = useInventory({ hub_id: hubScope.hubIdForApi });
+  // Every product, archived included: the Stock list can show archived ones and a link to one still opens it.
+  const { data: items = [], isFetching: itemsFetching } = useInventory({ hub_id: hubScope.hubIdForApi, status: 'all' });
   const { data: hubLogsResult, isFetching: logsFetching } = useStockLogs({ hub_id: hubScope.hubIdForApi, limit: 200 });
   const logs = useMemo(() => hubLogsResult?.data ?? [], [hubLogsResult]);
 
-  // Active products in the app location; every tab and form works from this list.
+  // Products in the app location. Tabs and forms work from the active ones; the Stock list can show archived too.
   const { filterHub } = hubScope;
-  const scopedItems = useMemo(() => items.filter((i) => i.isActive !== false && (filterHub === 'All' || i.location === filterHub)), [items, filterHub]);
-  const stockView = useStockView(scopedItems, logs);
+  const locationItems = useMemo(() => items.filter((i) => filterHub === 'All' || i.location === filterHub), [items, filterHub]);
+  const scopedItems = useMemo(() => locationItems.filter((i) => !isArchived(i)), [locationItems]);
+  const stockView = useStockView(locationItems, logs);
   const requestScope = useRequestScope(hubScope.filterHub);
 
   const tabDefs: SectionTab<InventoryTab>[] = [
@@ -83,6 +86,27 @@ function InventoryWorkspace() {
   const canAdjust = can('inventory.adjust_stock');
   const canTransfer = can('inventory.transfer');
   const canEdit = can('inventory.edit');
+  const canArchive = can('inventory.archive');
+
+  // Archive and restore. Open requests that name a product block archiving it, as stock on hand does.
+  const archiveProduct = useArchiveProduct();
+  const restoreProduct = useRestoreProduct();
+  const [archiving, setArchiving] = useState<InventoryItem | null>(null);
+  const openRequestsFor = (id: string) => requestScope.requests.filter((r) => isOpenRequest(r) && r.lines.some((l) => l.product_id === id)).length;
+  const blockerFor = (i: InventoryItem) => archiveBlocker(i, openRequestsFor(i.id));
+  // The line under "Archive product": why it is blocked, else the stock it would take out of the list.
+  const archiveHintFor = (i: InventoryItem) => blockerFor(i) ?? (stockOnHand(i) ? `${stockOnHand(i)} still in stock` : null);
+  const confirmArchive = () => {
+    if (!archiving) return;
+    const name = archiving.name;
+    archiveProduct.mutate({ id: archiving.id }, {
+      onSuccess: () => { toast.success(`${name} archived.`); setArchiving(null); },
+      onError: (e) => { toast.error(e.message); setArchiving(null); },
+    });
+  };
+  const restore = (i: InventoryItem) =>
+    restoreProduct.mutate({ id: i.id }, { onSuccess: () => toast.success(`${i.name} restored.`), onError: (e) => toast.error(e.message) });
+
   const itemActions = {
     open: (i: InventoryItem) => openProduct(i.id),
     purchase: canAdjust ? (i: InventoryItem) => setSheet({ kind: 'purchase', item: i }) : undefined,
@@ -90,6 +114,9 @@ function InventoryWorkspace() {
     adjust: canAdjust ? (i: InventoryItem) => setSheet({ kind: 'adjust', item: i }) : undefined,
     edit: canEdit ? (i: InventoryItem) => setSheet({ kind: 'edit', item: i }) : undefined,
     bulkUpdate: canAdjust ? (list: InventoryItem[]) => setSheet({ kind: 'batch', items: list }) : undefined,
+    archive: canArchive ? (i: InventoryItem) => setArchiving(i) : undefined,
+    restore: canArchive ? restore : undefined,
+    archiveHint: archiveHintFor,
   };
 
   /* ──────── Movement import (Excel) ──────── */
@@ -171,16 +198,6 @@ function InventoryWorkspace() {
     setImportError(null);
   };
 
-  const exportCsv = () => {
-    const list = stockView.filteredItems;
-    downloadCsv(
-      `fudfarmer-inventory-${new Date().toISOString().split('T')[0]}.csv`,
-      ['SKU', 'Name', 'Category', 'Location', 'Stock', 'Unit', 'Min Stock', 'Cost Price', 'Selling Price'],
-      list.map((i) => [i.sku, i.name, i.category, i.location, i.currentStock, i.unitOfMeasure, i.minStockLevel, roundMoney2(i.avgUnitCost), roundMoney2(i.baseSellingPrice)]),
-    );
-    toast.success(`Exported ${list.length} items.`);
-  };
-
   if (!can('inventory.view')) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -213,7 +230,6 @@ function InventoryWorkspace() {
               { label: 'Create SKU', icon: <Plus />, onSelect: () => setSheet({ kind: 'create' }), hidden: !can('inventory.create') },
               { label: 'Import movements', icon: <Upload />, onSelect: () => importInputRef.current?.click(), hidden: !can('inventory.import') },
               { label: 'Download import template', icon: <FileSpreadsheet />, onSelect: handleDownloadInventoryTemplate, hidden: !can('inventory.import') },
-              { label: 'Export stock (CSV)', icon: <Download />, onSelect: exportCsv, hidden: !can('inventory.export') },
             ]}
           />
         }
@@ -232,7 +248,7 @@ function InventoryWorkspace() {
             actions={itemActions}
           />
         )}
-        {tab === 'movements' && <MovementsTab hubScope={hubScope} items={scopedItems} logs={logs} loading={logsFetching} onOpenProduct={openProduct} />}
+        {tab === 'movements' && <MovementsTab hubScope={hubScope} items={locationItems} logs={logs} loading={logsFetching} onOpenProduct={openProduct} />}
         {tab === 'requests' && <RequestsTab hubScope={hubScope} scope={requestScope} />}
       </SectionErrorBoundary>
 
@@ -247,9 +263,50 @@ function InventoryWorkspace() {
             transfer: itemActions.transfer && (() => itemActions.transfer!(drawerItem)),
             adjust: itemActions.adjust && (() => itemActions.adjust!(drawerItem)),
             edit: itemActions.edit && (() => itemActions.edit!(drawerItem)),
+            archive: itemActions.archive && (() => itemActions.archive!(drawerItem)),
+            restore: itemActions.restore && (() => itemActions.restore!(drawerItem)),
+            archiveHint: archiveHintFor(drawerItem),
           }}
         />
       )}
+
+      {archiving && (() => {
+        const blocker = blockerFor(archiving);
+        return blocker ? (
+          <ConfirmDialog
+            tone="default"
+            title={`${archiving.name} can't be archived yet`}
+            message={blocker}
+            confirmLabel="OK"
+            onCancel={() => setArchiving(null)}
+            onConfirm={() => setArchiving(null)}
+          />
+        ) : archiveStockWarning(archiving) ? (
+          // Still in stock: say plainly what archiving does to it, and that a restore undoes it.
+          <ConfirmDialog
+            title={`Archive ${archiving.name} with stock on hand?`}
+            message={
+              <span className="block space-y-2">
+                <span className="block">{archiveStockWarning(archiving)}</span>
+                <span className="block">Its sales and movements stay in reports. You can restore it from Archived stock.</span>
+              </span>
+            }
+            confirmLabel="Archive with stock"
+            busy={archiveProduct.isPending}
+            onCancel={() => setArchiving(null)}
+            onConfirm={confirmArchive}
+          />
+        ) : (
+          <ConfirmDialog
+            title={`Archive ${archiving.name}?`}
+            message="It leaves the stock list and the product pickers. Its sales and movements stay in reports. You can restore it from Archived stock."
+            confirmLabel="Archive"
+            busy={archiveProduct.isPending}
+            onCancel={() => setArchiving(null)}
+            onConfirm={confirmArchive}
+          />
+        );
+      })()}
 
       {sheet?.kind === 'create' && <CreateSkuForm hubScope={hubScope} onClose={closeSheet} requestConfirm={setConfirm} />}
       {sheet?.kind === 'edit' && (

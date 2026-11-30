@@ -3,11 +3,23 @@
  * Installed by lib/api.ts when MOCK_API is on (next dev + no NEXT_PUBLIC_API_URL).
  * Writes succeed but are not persisted, reloads show the original sample data.
  */
-import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
-import { MOCK_USER } from '@/lib/mock-auth';
+import { currentMockUser } from '@/lib/mock-auth';
+import { hubInScope } from './scope';
 import * as db from './data';
 import { kitchenJobList, kitchenJobs } from './kitchen-fixtures';
+import { archiveProduct, filterProducts, restoreProduct } from './products';
+import { customerSearchFields, saveCustomer } from './customers';
+import { filterUsers, saveUser } from './users';
+import { buildReport } from './reports';
+import { deleteSavedReport, saveReport, updateSavedReport } from './saved-reports';
+import { mockFieldValues, runMockExplore, type ExploreBody } from './explore';
+import { DATASETS } from '@/lib/explore';
+import type { SavedReport } from '@/lib/reports';
+
+/** Saved reports for this browser session (the signed-in persona's own). */
+const savedReports: SavedReport[] = [];
 
 const { NOW, DAY } = db;
 
@@ -47,6 +59,9 @@ function periodStart(period: string | null): Date | null {
   }
 }
 
+/** The last moment a period covers: the end of `date_to`, or now for a period that runs to today. */
+const periodEnd = (q: URLSearchParams) => (q.get('date_to') ? new Date(`${q.get('date_to')}T23:59:59`) : NOW);
+
 function inRange(date: string, q: URLSearchParams) {
   const from = q.get('date_from') ? new Date(q.get('date_from')!) : periodStart(q.get('period'));
   const to = q.get('date_to') ? new Date(`${q.get('date_to')}T23:59:59`) : null;
@@ -73,12 +88,17 @@ function groupBy<T>(rows: T[], key: (r: T) => string) {
   return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
+/** The signed-in persona's visible locations, or null for the admin (everything). */
+const visibleForSession = () => (currentMockUser().dataScope === 'all' ? null : currentMockUser().visibleHubIds ?? null);
+/** A row's location against the request's hub_id and the persona's locations, as the API scopes lists. */
+const inScope = (q: URLSearchParams, rowHub: string | null | undefined) => hubInScope(q.get('hub_id'), rowHub, visibleForSession());
+
 // ── sales ───────────────────────────────────────────────────────────────────
 function filterSales(q: URLSearchParams) {
   return db.sales.filter((s) =>
     inRange(s.date, q) &&
     (!q.get('status') || s.status === q.get('status')) &&
-    (!q.get('hub_id') || s.hub === q.get('hub_id')) &&
+    inScope(q, s.hub) &&
     (!q.get('customer_id') || s.customer === q.get('customer_id')) &&
     (!q.get('agent_id') || s.agent === q.get('agent_id')) &&
     (!q.get('payment_mode') || s.payment_mode === q.get('payment_mode')) &&
@@ -123,7 +143,7 @@ function dashboardSalesSummary(q: URLSearchParams) {
   const g = q.get('granularity') ?? 'all';
   const windowStart = g === 'day' ? periodStart('today') : g === 'week' ? periodStart('week') : g === 'month' ? periodStart('month') : null;
   const exact = q.has('date_from') || q.has('date_to');
-  const rows = db.sales.filter((s) => live(s) && (exact ? inRange(s.date, q) : !windowStart || new Date(s.date) >= windowStart) && (!q.get('hub_id') || s.hub === q.get('hub_id')));
+  const rows = db.sales.filter((s) => live(s) && (exact ? inRange(s.date, q) : !windowStart || new Date(s.date) >= windowStart) && inScope(q, s.hub));
   const revenue = sum(rows.map((s) => s.amount));
   const unit = g === 'day' || g === 'week' ? 'day' : g === 'month' ? 'day' : 'month';
   const trend = groupBy(rows, (s) => (unit === 'month' ? monthKey(s.date) : s.date.slice(0, 10)))
@@ -143,7 +163,7 @@ function dashboardSalesSummary(q: URLSearchParams) {
 }
 
 function revenueByCategory(q: URLSearchParams) {
-  const rows = db.sales.filter((s) => live(s) && inRange(s.date, q) && (!q.get('hub_id') || s.hub === q.get('hub_id')));
+  const rows = db.sales.filter((s) => live(s) && inRange(s.date, q) && inScope(q, s.hub));
   const total = sum(rows.map((s) => s.amount));
   const categories = groupBy(rows, (s) => s.item?.category ?? 'Other')
     .map(([name, list]) => {
@@ -158,9 +178,10 @@ function revenueByCategory(q: URLSearchParams) {
 function customerList(q: URLSearchParams) {
   let rows = db.customers.filter((c) =>
     (!q.get('type') || c.customer_type === q.get('type')) &&
-    (!q.get('hub_id') || refId(c.customer_location) === q.get('hub_id')) &&
+    inScope(q, refId(c.customer_location)) &&
     (!q.get('segment_id') || (c.segments ?? []).some((s) => refId(s) === q.get('segment_id'))) &&
-    matches(q, c.customer_name, c.company_name, c.customer_phone, c.customer_email),
+    // Contacts' names and phones count too, so a business is found by anyone who works there.
+    matches(q, ...customerSearchFields(c)),
   );
   const sortBy = q.get('sort_by') as 'total_orders' | 'total_spent' | null;
   if (sortBy) {
@@ -260,7 +281,7 @@ function creditSummary(q: URLSearchParams) {
     };
   })
     .filter((r) => matches(q, r.customer_name) && (q.get('flagged') !== 'true' || r.flagged_count > 0))
-    .filter((r) => !q.get('hub_id') || r.hub_id === q.get('hub_id'))
+    .filter((r) => inScope(q, r.hub_id))
     .sort((a, b) => b.total_outstanding - a.total_outstanding);
   return ok(rows);
 }
@@ -461,7 +482,7 @@ function posOperations(section: string, q: URLSearchParams) {
   const day = (r: Record<string, unknown>) => String(r.createdAt ?? r.opened_at ?? r.last_seen ?? '');
   const text = (r: Record<string, unknown>) => JSON.stringify(r).toLowerCase();
   const filtered = rows.filter((r) =>
-    (!q.get('hub_id') || r.hub === q.get('hub_id')) &&
+    inScope(q, String(r.hub ?? '')) &&
     (section === 'tills' || !day(r) || inRange(day(r), q)) &&
     (!q.get('q') || text(r).includes(lc(q.get('q')))) &&
     (!q.get('reference') || text(r).includes(lc(q.get('reference')))) &&
@@ -479,13 +500,13 @@ function posOperations(section: string, q: URLSearchParams) {
 type Route = [RegExp, (m: RegExpMatchArray, q: URLSearchParams) => unknown];
 
 const GET_ROUTES: Route[] = [
-  [/^auth\/whoami$/, () => ok({ ...MOCK_USER })],
+  [/^auth\/whoami$/, () => ok({ ...currentMockUser() })],
   [/^hub$/, () => ok(db.hubs)],
   [/^hub\/([^/]+)$/, (m) => ok(db.hubs.find((h) => h._id === m[1]) ?? null)],
   [/^hub\/[^/]+\/pos-devices$/, () => ({ data: [] })],
   [/^pos\/operations\/(transactions|tills|shifts|reviews)$/, (m, q) => posOperations(m[1], q)],
   [/^roles$/, () => ok(db.roles)],
-  [/^users$/, (_m, q) => ({ page: 1, limit: Number(q.get('limit') ?? 200), total: db.users.length, totalPages: 1, users: db.users })],
+  [/^users$/, (_m, q) => { const users = filterUsers(db.users, q, visibleForSession()); return { page: 1, limit: Number(q.get('limit') ?? 200), total: users.length, totalPages: 1, users }; }],
   [/^dashboard\/metrics$/, () => ({
     totalCustomers: db.customers.length,
     sales_today: db.sales.filter((s) => live(s) && new Date(s.date) >= periodStart('today')!).length,
@@ -497,17 +518,15 @@ const GET_ROUTES: Route[] = [
   [/^dashboard\/sales-summary$/, (_m, q) => dashboardSalesSummary(q)],
   [/^dashboard\/revenue-by-category$/, (_m, q) => revenueByCategory(q)],
   [/^analytics\/overview$/, (_m, q) => ok(analyticsOverview(q))],
+  [/^analytics\/reports\/saved$/, () => ok(savedReports)],
+  [/^analytics\/reports\/([^/]+)$/, (m, q) => ok(buildReport(m[1], db, { inRange: (d) => inRange(d, q), inScope: (h) => inScope(q, h), now: NOW, periodEnd: periodEnd(q) }))],
   [/^customers$/, (_m, q) => customerList(q)],
   [/^customers\/segments$/, () => ok(db.segments)],
   [/^customers\/engagement$/, (_m, q) => engagement(q)],
   [/^customers\/([^/]+)$/, (m) => ok(db.customers.find((c) => c._id === m[1]) ?? db.customers[0])],
   [/^sales$/, (_m, q) => salesList(q)],
   [/^sales\/([^/]+)$/, (m) => ok(db.sales.find((s) => s._id === m[1]) ?? null)],
-  [/^inventory$/, (_m, q) => ok(db.products.filter((p) =>
-    (!q.get('category') || p.category === q.get('category')) &&
-    (!q.get('hub_id') || refId(p.hub) === q.get('hub_id')) &&
-    (q.get('low_stock') !== 'true' || p.current_stock <= p.min_stock_level) &&
-    matches(q, p.name, p.sku)))],
+  [/^inventory$/, (_m, q) => ok(filterProducts(db.products, q).filter((p) => inScope(q, refId(p.hub))))],
   [/^inventory\/sales-metrics$/, (_m, q) => inventorySalesMetrics(q)],
   [/^inventory\/stock-logs$/, (_m, q) => {
     // The API takes `type=PURCHASE`; mock rows say "Purchase", so compare case-insensitively.
@@ -596,8 +615,57 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     // Unmapped list endpoints (kitchen, POS, insights…) come back empty.
     return { status: 200, data: ok([], { meta: { page: 1, limit: 20, total: 0, totalPages: 1, hasMore: false } }) };
   }
-  if (path === 'auth/login') return { status: 200, data: ok({ ...MOCK_USER }) };
+  if (path === 'auth/login') return { status: 200, data: ok({ ...currentMockUser() }) };
   if (path === 'pos/live-ticket') return { status: 200, data: ok(null) };
+  // Explore Build: the Sales dataset over the sample sales, for the period and location in the body.
+  if (method === 'post' && (path === 'insights/explore/query' || path === 'insights/explore/field-values')) {
+    const b = (body ?? {}) as ExploreBody & { field?: string } & Record<string, unknown>;
+    const scope = new URLSearchParams(['hub_id', 'period', 'date_from', 'date_to'].flatMap((k) => (typeof b[k] === 'string' ? [[k, b[k] as string]] : [])));
+    if (path === 'insights/explore/field-values') return { status: 200, data: ok({ values: mockFieldValues(db, { dataset: b.dataset, field: b.field ?? '' }, { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h) }) }) };
+    const res = runMockExplore(db, b, { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h) });
+    const ds = DATASETS.find((d) => d.key === b.dataset);
+    return { status: 200, data: ok({ ...res, measureLabel: ds?.measures.find((m) => m.key === b.measure)?.label ?? '', groupLabel: ds?.fields.find((f) => f.key === b.groupBy)?.label ?? '' }) };
+  }
+  // Saved reports: one person's Explore queries, kept by name until a reload.
+  if (method === 'post' && path === 'analytics/reports/saved') {
+    const saved = saveReport(savedReports, (body ?? {}) as Parameters<typeof saveReport>[1], new Date().toISOString());
+    return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+  }
+  const putReport = method === 'put' ? path.match(/^analytics\/reports\/saved\/([^/]+)$/) : null;
+  if (putReport) {
+    const res = updateSavedReport(savedReports, putReport[1], (body ?? {}) as Parameters<typeof updateSavedReport>[2]);
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  const deleteReport = method === 'delete' ? path.match(/^analytics\/reports\/saved\/([^/]+)$/) : null;
+  if (deleteReport) {
+    const res = deleteSavedReport(savedReports, deleteReport[1]);
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  // Saving a user keeps their locations in memory until a reload; a cashier holds one location.
+  const userEdit = method === 'patch' ? path.match(/^users\/([^/]+)$/) : null;
+  if (userEdit || (method === 'post' && path === 'users/create')) {
+    const hubRefs = db.hubs.map((h) => ({ _id: h._id, hub_name: h.hub_name }));
+    const isPos = (roleId: string) => roleId === 'role_cashier';
+    const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, (body ?? {}) as Parameters<typeof saveUser>[3], isPos);
+    return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+  }
+  // Saving a customer keeps it, contacts included, in memory until a reload.
+  if (method === 'post' && path === 'customers') {
+    const saved = saveCustomer(db.customers, null, (body ?? {}) as Parameters<typeof saveCustomer>[2]);
+    return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+  }
+  const customerEdit = method === 'patch' ? path.match(/^customers\/([^/]+)$/) : null;
+  if (customerEdit) {
+    const saved = saveCustomer(db.customers, customerEdit[1], (body ?? {}) as Parameters<typeof saveCustomer>[2]);
+    return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+  }
+  // Archive and restore change the in-memory products, so the change shows until a reload.
+  const archive = method === 'patch' ? path.match(/^inventory\/([^/]+)\/(archive|restore)$/) : null;
+  if (archive) {
+    return archive[2] === 'archive'
+      ? archiveProduct(db.products, db.inventoryRequests, archive[1], { _id: currentMockUser().id, full_name: currentMockUser().name }, new Date().toISOString())
+      : restoreProduct(db.products, archive[1]);
+  }
   if (/^hub\/[^/]+\/pos-enrollment-codes$/.test(path)) return { status: 200, data: ok({ code: '482913', expiresAt: new Date(NOW.getTime() + 15 * 60_000).toISOString(), hubId: path.split('/')[1], hubName: '' }) };
   if (path === 'notifications/preferences') {
     Object.assign(alertPrefs, body && typeof body === 'object' ? body : {});
@@ -625,5 +693,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
   }
   if (process.env.NODE_ENV === 'development') console.debug(`[mock-api] ${method.toUpperCase()} /${raw}`);
-  return { data: res.data, status: res.status, statusText: 'OK', headers: {}, config, request: {} } as AxiosResponse;
+  const response = { data: res.data, status: res.status, statusText: res.status < 400 ? 'OK' : 'Error', headers: {}, config, request: {} } as AxiosResponse;
+  // Like a real server, an error status rejects, so callers read the message from the body.
+  if (res.status >= 400) throw new AxiosError(`Request failed with status code ${res.status}`, AxiosError.ERR_BAD_REQUEST, config, {}, response);
+  return response;
 };

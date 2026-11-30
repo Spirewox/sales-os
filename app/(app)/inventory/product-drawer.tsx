@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { ArrowRightLeft, ArrowUpRight, Pencil, SlidersHorizontal } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Pencil, SlidersHorizontal } from 'lucide-react';
+import { isArchived } from '@/lib/inventory-archive';
 import type { InventoryItem } from '@/types';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useProductBatches, useProductSuppliers, useReconcileProductStock, useUpdatePurchaseBatch } from '@/hooks/use-queries';
@@ -24,6 +25,11 @@ export type DrawerActions = {
   transfer?: () => void;
   adjust?: () => void;
   edit?: () => void;
+  /** Open the archive confirmation; present only with inventory.archive. */
+  archive?: () => void;
+  restore?: () => void;
+  /** One line under "Archive product": why it is blocked (open requests), or the stock still on hand. */
+  archiveHint?: string | null;
 };
 
 /** One product: batches first (soonest expiry on top), purchase / transfer / adjust in the header. */
@@ -63,6 +69,8 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
   const openBatches = batches.filter((b) => b.quantityRemaining > 0).length;
   const margin = marginPct(item);
   const state = stockState(item);
+  // An archived product shows its history only: no stock actions, Restore instead.
+  const archived = isArchived(item);
 
   const tabs: SectionTab<DrawerTab>[] = [
     { id: 'batches', label: 'Batches', count: openBatches },
@@ -79,15 +87,29 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
       width="lg"
       title={<span className="inline-flex items-center gap-2"><SkuPhoto url={item.imageUrl} className="h-8 w-8" />{item.name}</span>}
       subtitle={<span><span className="font-mono">{item.sku}</span>, {item.location}</span>}
-      status={<StatusBadge domain="stock" status={state} />}
-      actions={
+      status={archived ? <StatusBadge tone="neutral">Archived</StatusBadge> : <StatusBadge domain="stock" status={state} />}
+      actions={archived ? (
+        actions.restore && <RowAction tone="primary" onClick={actions.restore}><ArchiveRestore aria-hidden /> Restore</RowAction>
+      ) : (
         <>
           {actions.purchase && <RowAction tone="primary" onClick={actions.purchase}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
           {actions.transfer && <RowAction onClick={actions.transfer}><ArrowRightLeft aria-hidden /> Transfer</RowAction>}
           {actions.adjust && <RowAction onClick={actions.adjust}><SlidersHorizontal aria-hidden /> Adjust</RowAction>}
         </>
+      )}
+      overflow={
+        <OverflowMenu
+          label="More product actions"
+          items={[
+            // Restore first: editing leads on to stock adjustments.
+            { label: 'Edit product', icon: <Pencil />, onSelect: () => actions.edit?.(), hidden: archived || !actions.edit },
+            {
+              label: 'Archive product', icon: <Archive />, destructive: true, onSelect: () => actions.archive?.(),
+              description: actions.archiveHint ?? undefined, hidden: archived || !actions.archive,
+            },
+          ]}
+        />
       }
-      overflow={<OverflowMenu label="More product actions" items={[{ label: 'Edit product', icon: <Pencil />, onSelect: () => actions.edit?.(), hidden: !actions.edit }]} />}
       stats={[
         { label: 'On hand', value: formatInventoryStockDisplay(item), tone: state === 'Out' ? 'danger' : state === 'Low' ? 'warning' : 'default' },
         { label: 'Stock value', value: formatMoney(item.currentStock * item.avgUnitCost) },
@@ -97,7 +119,7 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
       tabs={{ items: tabs, value: tab, onChange: setTab }}
     >
       {tab === 'batches' && (
-        <BatchesPanel item={item} batches={batches} loaded={batchesLoaded} loading={batchesLoading} requestConfirm={requestConfirm} onPurchase={actions.purchase} />
+        <BatchesPanel item={item} batches={batches} loaded={batchesLoaded} loading={batchesLoading} requestConfirm={requestConfirm} onPurchase={archived ? undefined : actions.purchase} archived={archived} />
       )}
       {tab === 'overview' && <OverviewPanel item={item} margin={margin} />}
       {tab === 'suppliers' && <SuppliersPanel item={item} suppliers={itemSuppliers} />}
@@ -108,13 +130,15 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
   );
 }
 
-function BatchesPanel({ item, batches, loaded, loading, requestConfirm, onPurchase }: Readonly<{
+function BatchesPanel({ item, batches, loaded, loading, requestConfirm, onPurchase, archived }: Readonly<{
   item: InventoryItem;
   batches: FifoBatch[];
   loaded: boolean;
   loading: boolean;
   requestConfirm: RequestConfirm;
   onPurchase?: () => void;
+  /** Archived: show the batches, offer nothing that changes stock. */
+  archived?: boolean;
 }>) {
   const { can } = usePermissions();
   const updatePurchaseBatch = useUpdatePurchaseBatch();
@@ -142,7 +166,7 @@ function BatchesPanel({ item, batches, loaded, loading, requestConfirm, onPurcha
             Stock on hand ({mismatch.stock} {item.unitOfMeasure}) does not match open batches ({mismatch.batches} {item.unitOfMeasure}).
           </p>
           <p className="mt-1 text-xs text-muted-foreground">Align stock to the FEFO batch ledger so the stock table matches these batches.</p>
-          {can('inventory.adjust_stock') && (
+          {can('inventory.adjust_stock') && !archived && (
             <button
               type="button"
               disabled={reconcileProductStock.isPending}

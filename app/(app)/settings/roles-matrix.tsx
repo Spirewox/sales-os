@@ -8,7 +8,11 @@ import { OverflowMenu, StatusBadge } from '@/components/app';
 import { cn } from '@/lib/utils';
 import type { ApiRole } from '@/types/api';
 
-const TOTAL = PERMISSION_GROUPS.reduce((sum, g) => sum + g.permissions.length, 0);
+const MATRIX_GROUPS = PERMISSION_GROUPS.map((group) => ({
+  ...group,
+  permissions: group.permissions.filter(({ key }) => key !== 'settings.view_all_hubs'),
+}));
+const TOTAL = MATRIX_GROUPS.reduce((sum, g) => sum + g.permissions.length, 0);
 const box = 'size-4 cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-60';
 
 type Props = {
@@ -26,14 +30,14 @@ type Props = {
 export function RolesMatrix({ roles, rolePerms, dirtyIds, phoneRoleId, onTogglePermission, onToggleGroup, onDeleteRole }: Readonly<Props>) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggleExpanded = (label: string) => setExpanded((s) => { const n = new Set(s); if (n.has(label)) n.delete(label); else n.add(label); return n; });
-  const allOpen = expanded.size === PERMISSION_GROUPS.length;
+  const allOpen = expanded.size === MATRIX_GROUPS.length;
   const colCls = (id: string) => cn('w-32 min-w-28 px-3', id !== phoneRoleId && 'hidden md:table-cell');
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
       <div className="flex items-center justify-between gap-3 border-b px-4 py-2.5">
         <p className="text-xs text-muted-foreground">Tick what each role can see and do. Open a group to set single permissions.</p>
-        <button type="button" onClick={() => setExpanded(allOpen ? new Set() : new Set(PERMISSION_GROUPS.map((g) => g.label)))} className="shrink-0 text-xs font-medium text-primary hover:underline">
+        <button type="button" onClick={() => setExpanded(allOpen ? new Set() : new Set(MATRIX_GROUPS.map((g) => g.label)))} className="shrink-0 text-xs font-medium text-primary hover:underline">
           {allOpen ? 'Collapse all' : 'Expand all'}
         </button>
       </div>
@@ -43,7 +47,7 @@ export function RolesMatrix({ roles, rolePerms, dirtyIds, phoneRoleId, onToggleP
             <tr>
               <th scope="col" className="sticky left-0 z-10 min-w-48 bg-muted px-4 py-2.5 text-left font-medium md:min-w-64">Permission</th>
               {roles.map((r) => {
-                const count = (rolePerms[r._id] || []).length;
+                const count = (rolePerms[r._id] || []).filter((key) => key !== 'settings.view_all_hubs').length;
                 const custom = r.is_system === false;
                 return (
                   <th key={r._id} scope="col" className={cn(colCls(r._id), 'py-2.5 text-center align-top font-medium')}>
@@ -65,7 +69,7 @@ export function RolesMatrix({ roles, rolePerms, dirtyIds, phoneRoleId, onToggleP
             </tr>
           </thead>
           <tbody className="divide-y">
-            {PERMISSION_GROUPS.map((group) => {
+            {MATRIX_GROUPS.map((group) => {
               const open = expanded.has(group.label);
               const display = permissionGroupDisplay(group.label);
               const keys = group.permissions.map((p) => p.key);

@@ -3,12 +3,15 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData, useQueries } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { HAS_API, requireApi } from '@/lib/require-api';
-import { downloadBulkExport, saveSalesWorkbook, submitBulkJob, waitForBulkJob } from '@/lib/bulk-jobs';
+import { submitBulkJob, waitForBulkJob, downloadBulkExport, saveSalesWorkbook } from '@/lib/bulk-jobs';
 import { axiosGet, axiosPost, axiosPatch, axiosDelete, axiosGetBlob, axiosPostForm } from '@/lib/api';
 import { customerTypeToApi, customerCompanyNameForApi, customerPhoneForApi } from '@/lib/customer-helpers';
 import { mapApiUser } from '@/lib/utils';
+import { readListMeta } from '@/lib/fetch-all-pages';
+import type { ArchiveStatus } from '@/lib/inventory-archive';
+import type { ApiCustomerContactInput } from '@/lib/customer-contacts';
 import { readWhoAmICache, writeWhoAmICache } from '@/lib/whoami-cache';
-import { MOCK_AUTH, MOCK_USER, hasMockSession } from '@/lib/mock-auth';
+import { MOCK_AUTH, currentMockUser, hasMockSession } from '@/lib/mock-auth';
 import {
   ApiUser,
   ApiResponse,
@@ -95,7 +98,9 @@ import {
 import {
   Compensation,
   Enquiry,
+  Feedback,
   Hub,
+  InventoryItem,
   FeedbackType,
   FeedbackPriority,
   CustomerListResult,
@@ -376,7 +381,7 @@ export function useWhoAmI() {
     queryFn: async () => {
       if (MOCK_AUTH) {
         if (!hasMockSession()) throw new Error('Not signed in (mock)');
-        return MOCK_USER;
+        return currentMockUser();
       }
       const res = await axiosGet('auth/whoami', true) as ApiResponse<ApiUser>;
       const user = mapApiUser(res.data);
@@ -648,14 +653,16 @@ export function useUpdateRole() {
       permissions,
       label,
       description,
+      hub_scope_ids,
     }: {
       id: string;
+      hub_scope_ids?: string[] | null;
       permissions?: { module: string; submodules: string[] }[];
       label?: string;
       description?: string;
     }) => {
       if (!HAS_API) throw new Error('Role updates require API connection');
-      return axiosPatch(`roles/${id}`, { permissions, label, description }, true);
+      return axiosPatch(`roles/${id}`, { permissions, label, description, hub_scope_ids }, true);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['roles'] });
@@ -705,6 +712,9 @@ export function useCreateAgent() {
       phone: string;
       role_id: string;
       hub_id?: string;
+      /** Every assigned location; hub_id is the primary among them. */
+      hub_ids?: string[];
+      restricted_hub_ids?: string[] | null;
     }) => {
       requireApi();
       return axiosPost('users/create', dto, true);
@@ -724,6 +734,8 @@ export function useUpdateAgent() {
       phone,
       role_id,
       hub_id,
+      hub_ids,
+      restricted_hub_ids,
       is_active,
     }: {
       id: string;
@@ -733,12 +745,14 @@ export function useUpdateAgent() {
       phone?: string;
       role_id?: string;
       hub_id?: string;
+      hub_ids?: string[];
+      restricted_hub_ids?: string[] | null;
       is_active?: boolean;
     }) => {
       requireApi();
       return axiosPatch(
         `users/${id}`,
-        { full_name, email, username, phone, role_id, hub_id, is_active },
+        { full_name, email, username, phone, role_id, hub_id, hub_ids, restricted_hub_ids, is_active },
         true,
       );
     },
@@ -816,7 +830,7 @@ export function useUpdateProfile() {
 }
 
 // --- Customers ---
-export function useCustomers(filters?: {
+export type CustomerListFilters = {
   search?: string;
   segment_id?: string;
   segment_ids?: string[];
@@ -831,7 +845,40 @@ export function useCustomers(filters?: {
   sort_dir?: 'asc' | 'desc';
   min_orders?: number;
   max_orders?: number;
-}, options?: { enabled?: boolean }) {
+};
+
+/** One page of customers. Shared by the list and its export. */
+export async function fetchCustomers(filters?: CustomerListFilters, hubMap?: Record<string, string>): Promise<CustomerListResult> {
+  if (!HAS_API) return EMPTY_CUSTOMER_LIST;
+  const hubs = hubMap ?? await fetchHubMap();
+  const params: Record<string, string | number | undefined> = {
+    search: filters?.search,
+    customer_type: filters?.type ? customerTypeToApi(filters.type) : undefined,
+    hub_id: filters?.hub_id,
+    segment_id: filters?.segment_id,
+    segment_ids: filters?.segment_ids?.length
+      ? filters.segment_ids.join(',')
+      : undefined,
+    period: filters?.period,
+    date_from: filters?.date_from,
+    date_to: filters?.date_to,
+    page: filters?.page,
+    limit: filters?.limit,
+    sort_by: filters?.sort_by,
+    sort_dir: filters?.sort_dir,
+    min_orders: filters?.min_orders,
+    max_orders: filters?.max_orders,
+  };
+  const raw = await axiosGet(`customers${buildQuery(params)}`, true);
+  const parsed = parseCustomerListResponse(raw);
+  return {
+    items: parsed.data.map((c) => mapCustomer(c, hubs)),
+    meta: parsed.meta,
+    summary: parsed.summary,
+  };
+}
+
+export function useCustomers(filters?: CustomerListFilters, options?: { enabled?: boolean }) {
   const qc = useQueryClient();
   return useQuery({
     queryKey: ['customers', filters],
@@ -843,32 +890,7 @@ export function useCustomers(filters?: {
         queryFn: fetchHubsList,
         staleTime: HUBS_STALE_MS,
       });
-      const hubMap = buildHubMap(hubs);
-      const params: Record<string, string | number | undefined> = {
-        search: filters?.search,
-        customer_type: filters?.type ? customerTypeToApi(filters.type) : undefined,
-        hub_id: filters?.hub_id,
-        segment_id: filters?.segment_id,
-        segment_ids: filters?.segment_ids?.length
-          ? filters.segment_ids.join(',')
-          : undefined,
-        period: filters?.period,
-        date_from: filters?.date_from,
-        date_to: filters?.date_to,
-        page: filters?.page,
-        limit: filters?.limit,
-        sort_by: filters?.sort_by,
-        sort_dir: filters?.sort_dir,
-        min_orders: filters?.min_orders,
-        max_orders: filters?.max_orders,
-      };
-      const raw = await axiosGet(`customers${buildQuery(params)}`, true);
-      const parsed = parseCustomerListResponse(raw);
-      return {
-        items: parsed.data.map((c) => mapCustomer(c, hubMap)),
-        meta: parsed.meta,
-        summary: parsed.summary,
-      };
+      return fetchCustomers(filters, buildHubMap(hubs));
     },
   });
 }
@@ -931,39 +953,6 @@ export function useCustomerEngagement(filters?: {
   });
 }
 
-export function useExportCustomers() {
-  return useMutation({
-    mutationFn: async (filters?: CustomerExportFilters) => {
-      const params: Record<string, string | number | undefined> = {
-        search: filters?.search,
-        customer_type: filters?.type ? customerTypeToApi(filters.type) : undefined,
-        hub_id: filters?.hub_id,
-        segment_id: filters?.segment_id,
-        segment_ids: filters?.segment_ids?.length
-          ? filters.segment_ids.join(',')
-          : undefined,
-        period: filters?.period,
-        date_from: filters?.date_from,
-        date_to: filters?.date_to,
-        sort_by: filters?.sort_by,
-        sort_dir: filters?.sort_dir,
-        min_orders: filters?.min_orders,
-        max_orders: filters?.max_orders,
-      };
-      const buffer = await axiosGetBlob(`customers/export${buildQuery(params)}`, true);
-      const blob = new Blob([buffer], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'customers-export.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    },
-  });
-}
-
 export function useCreateCustomer() {
   const qc = useQueryClient();
   return useMutation({
@@ -976,6 +965,9 @@ export function useCreateCustomer() {
       company_name?: string;
       assigned_agent?: string;
       business_category?: string;
+      /** Business customers: the full contact list, replacing the old one. */
+      contacts?: ApiCustomerContactInput[];
+      business_address?: string;
       gender?: string;
       family_type?: string;
       marital_status?: string;
@@ -991,9 +983,10 @@ export function useCreateCustomer() {
         customer_type: customerTypeToApi(customer_type),
         customer_phone: customerPhoneForApi(dto.customer_phone),
         ...customerCompanyNameForApi(customer_type, company_name),
-      }, true) as ApiCustomer;
+      }, true);
       const hubMap = await fetchHubMap();
-      return mapCustomer(res, hubMap);
+      // The API may answer with the customer or with { data: customer }.
+      return mapCustomer(unwrapApiEntity<ApiCustomer>(res), hubMap);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customers'] });
@@ -1015,6 +1008,9 @@ export function useUpdateCustomer() {
       company_name?: string;
       assigned_agent?: string;
       business_category?: string;
+      /** Business customers: the full contact list, replacing the old one. */
+      contacts?: ApiCustomerContactInput[];
+      business_address?: string;
       gender?: string;
       family_type?: string;
       marital_status?: string;
@@ -1034,9 +1030,10 @@ export function useUpdateCustomer() {
               ...customerCompanyNameForApi(customer_type, company_name),
             }
           : {}),
-      }, true) as ApiCustomer;
+      }, true);
       const hubMap = await fetchHubMap();
-      return mapCustomer(res, hubMap);
+      // The API may answer with the customer or with { data: customer }.
+      return mapCustomer(unwrapApiEntity<ApiCustomer>(res), hubMap);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['customers'] }),
   });
@@ -1141,6 +1138,33 @@ type SalesQueryFilters = {
   sort_dir?: 'asc' | 'desc';
 };
 
+/** One page of sales. Shared by the list and its export. */
+export async function fetchSales(filters?: SalesQueryFilters): Promise<SalesListResult> {
+  if (!HAS_API) return EMPTY_SALES_LIST;
+  const hubMap = await fetchHubMap();
+  const params: Record<string, string | number | boolean | undefined> = {
+    status: filters?.status,
+    date_from: filters?.date_from,
+    date_to: filters?.date_to,
+    date_field: filters?.date_field,
+    payment_mode: filters?.payment_mode,
+    hub_id: filters?.hub_id,
+    agent_id: filters?.agent_id,
+    customer_id: filters?.customer_id,
+    channel: filters?.channel,
+    categories: filters?.categories,
+    product_ids: filters?.product_ids,
+    search: filters?.search,
+    exclude_voided: filters?.exclude_voided,
+    page: filters?.page,
+    limit: filters?.limit,
+    sort_by: filters?.sort_by,
+    sort_dir: filters?.sort_dir,
+  };
+  const raw = await axiosGet(`sales${buildQuery(params)}`, true);
+  return parseSalesListResponse(raw, hubMap);
+}
+
 export function useSales(
   filters?: SalesQueryFilters,
   options?: UseQueryEnabledOptions,
@@ -1149,62 +1173,11 @@ export function useSales(
     queryKey: ['sales', filters],
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
-    queryFn: async (): Promise<SalesListResult> => {
-      if (!HAS_API) return EMPTY_SALES_LIST;
-      const hubMap = await fetchHubMap();
-      const params: Record<string, string | number | boolean | undefined> = {
-        status: filters?.status,
-        date_from: filters?.date_from,
-        date_to: filters?.date_to,
-        date_field: filters?.date_field,
-        payment_mode: filters?.payment_mode,
-        hub_id: filters?.hub_id,
-        agent_id: filters?.agent_id,
-        customer_id: filters?.customer_id,
-        channel: filters?.channel,
-        categories: filters?.categories,
-        product_ids: filters?.product_ids,
-        search: filters?.search,
-        exclude_voided: filters?.exclude_voided,
-        page: filters?.page,
-        limit: filters?.limit,
-        sort_by: filters?.sort_by,
-        sort_dir: filters?.sort_dir,
-      };
-      const raw = await axiosGet(`sales${buildQuery(params)}`, true);
-      return parseSalesListResponse(raw, hubMap);
-    },
+    queryFn: () => fetchSales(filters),
   });
 }
 
 /** KPI summary only — omits page so paging the table does not refetch metrics. */
-export function useExportSales() {
-  return useMutation({
-    mutationFn: async (filters?: Omit<SalesQueryFilters, 'page' | 'limit'>) => {
-      const params: Record<string, string | number | boolean | undefined> = {
-        status: filters?.status,
-        date_from: filters?.date_from,
-        date_to: filters?.date_to,
-        date_field: filters?.date_field,
-        payment_mode: filters?.payment_mode,
-        hub_id: filters?.hub_id,
-        agent_id: filters?.agent_id,
-        customer_id: filters?.customer_id,
-        channel: filters?.channel,
-        categories: filters?.categories,
-        product_ids: filters?.product_ids,
-        search: filters?.search,
-        exclude_voided: filters?.exclude_voided,
-        sort_by: filters?.sort_by,
-        sort_dir: filters?.sort_dir,
-      };
-      const job = await submitBulkJob('sales-export', { ...params, request_id: crypto.randomUUID() });
-      if (job) return downloadBulkExport(await waitForBulkJob(job));
-      saveSalesWorkbook(await axiosGetBlob(`sales/export${buildQuery(params)}`, true));
-    },
-  });
-}
-
 async function fetchSalesSummary(filters?: Omit<SalesQueryFilters, 'page' | 'limit'>): Promise<SalesListSummary> {
   if (!HAS_API) return EMPTY_SALES_LIST.summary;
   const hubMap = await fetchHubMap();
@@ -1383,6 +1356,33 @@ function unwrapImportResponse<T>(response: ApiListResponse<T> | T): T {
 
 export const SALES_IMPORT_TIMEOUT_MS = 120_000;
 
+export function useExportSales() {
+  return useMutation({
+    mutationFn: async (filters?: Omit<SalesQueryFilters, 'page' | 'limit'>) => {
+      const params: Record<string, string | number | boolean | undefined> = {
+        status: filters?.status,
+        date_from: filters?.date_from,
+        date_to: filters?.date_to,
+        date_field: filters?.date_field,
+        payment_mode: filters?.payment_mode,
+        hub_id: filters?.hub_id,
+        agent_id: filters?.agent_id,
+        customer_id: filters?.customer_id,
+        channel: filters?.channel,
+        categories: filters?.categories,
+        product_ids: filters?.product_ids,
+        search: filters?.search,
+        exclude_voided: filters?.exclude_voided,
+        sort_by: filters?.sort_by,
+        sort_dir: filters?.sort_dir,
+      };
+      const job = await submitBulkJob('sales-export', { ...params, request_id: crypto.randomUUID() });
+      if (job) return downloadBulkExport(await waitForBulkJob(job));
+      saveSalesWorkbook(await axiosGetBlob(`sales/export${buildQuery(params)}`, true));
+    },
+  });
+}
+
 export function useDownloadSalesImportTemplate() {
   return useMutation({
     mutationFn: async (type: 'catalog' | 'custom' = 'catalog') => {
@@ -1526,7 +1526,7 @@ export function useImportInventory() {
 }
 
 // --- Inventory ---
-export function useInventory(filters?: { hub_id?: string; category?: string; low_stock?: boolean; search?: string }, options?: { enabled?: boolean }) {
+export function useInventory(filters?: { hub_id?: string; category?: string; low_stock?: boolean; search?: string; status?: ArchiveStatus }, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['inventory', filters],
     enabled: options?.enabled ?? true,
@@ -1538,12 +1538,37 @@ export function useInventory(filters?: { hub_id?: string; category?: string; low
         category: filters?.category,
         search: filters?.search,
         low_stock: filters?.low_stock ? 'true' : undefined,
+        // Active is the API's default; pickers and live stock leave it out.
+        status: filters?.status && filters.status !== 'active' ? filters.status : undefined,
       };
       const res = await axiosGet(`inventory${buildQuery(params)}`, true) as ApiListResponse<ApiProduct[]>;
       return (res.data ?? []).map((p) => mapInventoryItem(p, hubMap));
     },
   });
 }
+
+function useProductStatusChange(action: 'archive' | 'restore') {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }): Promise<InventoryItem> => {
+      requireApi();
+      const hubMap = await fetchHubMap();
+      const res = await axiosPatch(`inventory/${encodeURIComponent(id)}/${action}`, {}, true) as { data: ApiProduct };
+      return mapInventoryItem(res.data, hubMap);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['inventory-sales-metrics'] });
+    },
+    // A 409 means the stock or requests changed: refresh so the hint matches the server.
+    onError: () => qc.invalidateQueries({ queryKey: ['inventory'] }),
+  });
+}
+
+/** Archive a product: it leaves the stock list and pickers; its history stays. 409 while stock or open requests remain. */
+export const useArchiveProduct = () => useProductStatusChange('archive');
+/** Bring an archived product back to the stock list and pickers. */
+export const useRestoreProduct = () => useProductStatusChange('restore');
 
 export function useInventorySalesMetrics(filters?: {
   hub_id?: string;
@@ -1625,7 +1650,7 @@ const EMPTY_STOCK_LOGS_RESULT: StockLogsQueryResult = {
   meta: { page: 1, limit: 0, total: 0, totalPages: 1, hasMore: false },
 };
 
-export function useStockLogs(filters?: {
+export type StockLogFilters = {
   item_id?: string;
   hub_id?: string;
   type?: string;
@@ -1633,32 +1658,40 @@ export function useStockLogs(filters?: {
   date_to?: string;
   page?: number;
   limit?: number;
-} | null) {
+};
+
+/** One page of stock movements. Shared by the list and its CSV export. */
+export async function fetchStockLogs(filters?: StockLogFilters): Promise<StockLogsQueryResult> {
+  if (!HAS_API) return EMPTY_STOCK_LOGS_RESULT;
+  const hubMap = await fetchHubMap();
+  const res = (await axiosGet(
+    `inventory/stock-logs${buildQuery(filters ?? {})}`,
+    true,
+  )) as ApiListResponse<ApiStockLog[]>;
+  const rows = (res.data ?? []).map((l) => mapStockLog(l, hubMap));
+  const page = res.meta?.page ?? filters?.page ?? 1;
+  const limit = res.meta?.limit ?? filters?.limit ?? rows.length;
+  const total = res.meta?.total ?? rows.length;
+  const totalPages =
+    res.meta?.totalPages ?? Math.max(1, Math.ceil(total / Math.max(1, limit || 1)));
+  const hasMore =
+    typeof res.meta?.hasMore === 'boolean'
+      ? res.meta.hasMore
+      : page * Math.max(1, limit) < total;
+  return {
+    data: rows,
+    meta: { page, limit, total, totalPages, hasMore },
+  };
+}
+
+export function useStockLogs(filters?: StockLogFilters | null) {
   return useQuery({
     queryKey: ['stockLogs', filters],
     enabled: filters !== null,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<StockLogsQueryResult> => {
-      if (!HAS_API || filters === null) return EMPTY_STOCK_LOGS_RESULT;
-      const hubMap = await fetchHubMap();
-      const res = (await axiosGet(
-        `inventory/stock-logs${buildQuery(filters ?? {})}`,
-        true,
-      )) as ApiListResponse<ApiStockLog[]>;
-      const rows = (res.data ?? []).map((l) => mapStockLog(l, hubMap));
-      const page = res.meta?.page ?? filters?.page ?? 1;
-      const limit = res.meta?.limit ?? filters?.limit ?? rows.length;
-      const total = res.meta?.total ?? rows.length;
-      const totalPages =
-        res.meta?.totalPages ?? Math.max(1, Math.ceil(total / Math.max(1, limit || 1)));
-      const hasMore =
-        typeof res.meta?.hasMore === 'boolean'
-          ? res.meta.hasMore
-          : page * Math.max(1, limit) < total;
-      return {
-        data: rows,
-        meta: { page, limit, total, totalPages, hasMore },
-      };
+      if (filters === null) return EMPTY_STOCK_LOGS_RESULT;
+      return fetchStockLogs(filters);
     },
   });
 }
@@ -2433,6 +2466,25 @@ export function useResolveFeedback() {
 /** Backend list endpoints cap limit at 100 (see ListCompensationQueryDto). */
 const INTERACTION_LIST_LIMIT = 100;
 
+/**
+ * One page of feedback, enquiries or compensations, for a CSV export that needs every row.
+ * Pages are at most INTERACTION_LIST_LIMIT rows, the backend's cap.
+ */
+export async function fetchInteractionPage(kind: 'feedback', page: number, limit: number): Promise<{ items: Feedback[]; totalPages: number }>;
+export async function fetchInteractionPage(kind: 'enquiries', page: number, limit: number): Promise<{ items: Enquiry[]; totalPages: number }>;
+export async function fetchInteractionPage(kind: 'compensations', page: number, limit: number): Promise<{ items: Compensation[]; totalPages: number }>;
+export async function fetchInteractionPage(kind: 'feedback' | 'enquiries' | 'compensations', page: number, limit: number) {
+  const size = Math.min(limit, INTERACTION_LIST_LIMIT);
+  const path = kind === 'feedback' ? 'feedbacks' : kind;
+  const raw = await axiosGet(`${path}${buildQuery({ page, limit: size })}`, true);
+  const items = kind === 'feedback'
+    ? paginatedList<ApiFeedback>(raw).map(mapFeedback)
+    : kind === 'enquiries'
+      ? paginatedList<ApiEnquiry>(raw).map(mapEnquiry)
+      : paginatedList<ApiCompensation>(raw).map(mapCompensation);
+  return { items, totalPages: readListMeta(raw, items.length, size).totalPages };
+}
+
 export function useEnquiries(filters?: { status?: string }, options?: UseQueryEnabledOptions) {
   return useQuery({
     queryKey: ['enquiries', filters],
@@ -2549,7 +2601,7 @@ export function useUpdateCompensationStatus() {
 }
 
 // --- Audit Logs ---
-export function useAuditLogs(filters?: {
+export type AuditLogFilters = {
   entity_type?: string;
   user_id?: string;
   module?: 'sales' | 'inventory' | 'customers' | 'system';
@@ -2561,28 +2613,33 @@ export function useAuditLogs(filters?: {
   import_type?: string;
   page?: number;
   limit?: number;
-}) {
+};
+
+/** One page of the audit trail. Shared by the list and its CSV export. */
+export async function fetchAuditLogs(filters?: AuditLogFilters): Promise<AuditLogListResult> {
+  if (!HAS_API) return EMPTY_AUDIT_LIST;
+  const hubMap = await fetchHubMap();
+  const params: Record<string, string | number | undefined> = {
+    entity_type: filters?.entity_type,
+    user_id: filters?.user_id,
+    module: filters?.module,
+    date_from: filters?.date_from,
+    date_to: filters?.date_to,
+    search: filters?.search,
+    category: filters?.category,
+    bulk_domain: filters?.bulk_domain,
+    import_type: filters?.import_type,
+    page: filters?.page,
+    limit: filters?.limit,
+  };
+  const raw = await axiosGet(`audit-trail${buildQuery(params)}`, true);
+  return parseAuditListResponse(raw, hubMap);
+}
+
+export function useAuditLogs(filters?: AuditLogFilters) {
   return useQuery({
     queryKey: ['auditLogs', filters],
-    queryFn: async (): Promise<AuditLogListResult> => {
-      if (!HAS_API) return EMPTY_AUDIT_LIST;
-      const hubMap = await fetchHubMap();
-      const params: Record<string, string | number | undefined> = {
-        entity_type: filters?.entity_type,
-        user_id: filters?.user_id,
-        module: filters?.module,
-        date_from: filters?.date_from,
-        date_to: filters?.date_to,
-        search: filters?.search,
-        category: filters?.category,
-        bulk_domain: filters?.bulk_domain,
-        import_type: filters?.import_type,
-        page: filters?.page,
-        limit: filters?.limit,
-      };
-      const raw = await axiosGet(`audit-trail${buildQuery(params)}`, true);
-      return parseAuditListResponse(raw, hubMap);
-    },
+    queryFn: () => fetchAuditLogs(filters),
   });
 }
 

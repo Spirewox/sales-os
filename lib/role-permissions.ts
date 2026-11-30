@@ -17,6 +17,7 @@ export const BACKEND_MODULE_SUBMODULES: Record<string, string[]> = {
     'view_inventory',
     'create_sku',
     'edit_product_detail',
+    'archive_sku',
     'adjust_stock',
     'transfer_btw_hubs',
     'request_inventory',

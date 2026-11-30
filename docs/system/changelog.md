@@ -3,8 +3,37 @@
 
 Changes to the design system docs and tokens, newest first.
 
+## 2026-11-27
+
+- Document the November features (`6350bf2`)
+
+## 2026-11-26
+
+- Export a report while building it (`485d571`)
+- Tidy the Reports screens (`864c5f0`)
+- Remove What if from Reports (`420699a`)
+- Fold Explore into Reports and drop Sales by staff (`933f337`)
+- Repoint the Button docs at the custom report's Try again (`7bb9c32`)
+- Add more data points to custom reports (`b30bcfd`)
+- Build custom reports in Reports (`4c3907f`)
+- Fix reports review findings (`6869144`)
+- Save Explore queries as reports (`a16adbe`)
+- Add the Reports tab to Analytics (`2882bc2`)
+- Fix multi-location review findings (`aa05a9a`)
+- Assign several locations to a user (`b7d8e74`)
+- Fix business contacts review findings (`edcea21`)
+- Show business contacts with WhatsApp on the customer profile (`2ddddcd`)
+- Edit several contacts on a business customer (`f67471e`)
+- Let products with stock be archived after a clear warning (`96f90d7`)
+- Fix archiving review findings (`8b14282`)
+- Archive and restore products from the stock list (`1578ca1`)
+- Move the Customers, Sales and Kitchen jobs exports onto the Export button (`e82a905`)
+- Put a visible Export button in every list's filter bar, with Excel, CSV and PDF (`0e616ff`)
+- Re-point design system citations after the export changes (`e81b444`)
+
 ## 2026-11-24
 
+- Migration run (partial): Sales detail and shared components onto the kit (`5cb0020`)
 - Add a Head to head comparison to Analytics > Locations (`9d36ee2`)
 - Redesign the sign-in screen with an animated brand panel (`fd62c91`)
 - Add a Locations tab to Analytics (`18705cf`)

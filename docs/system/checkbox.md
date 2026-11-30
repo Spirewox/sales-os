@@ -15,7 +15,7 @@ Foundation: `shadcn checkbox (base-nova, base)` on `@base-ui/react/checkbox`. Tr
 ## Examples
 Default: `docs/system/examples/checkbox/default.tsx`.
 
-Real uses, 1 call site: the figure chips of the Analytics Locations head to head, `app/(app)/analytics/location-head-to-head.tsx:187`, each a Checkbox inside its own `<label>`. The app still draws 16 raw native checkboxes instead (`rg -n 'type="checkbox"' app components lib --glob '*.tsx'`), such as `components/app/data-table.tsx:159`, `app/(app)/sales/sales-filter-bar.tsx:87` and `app/(app)/kitchen/settings.tsx:130`. Moving them onto Checkbox is migration work, not part of this spec.
+Real uses, 4 call sites: a custom report's columns in the Reports builder, `app/(app)/analytics/report-builder.tsx:103`, each a Checkbox inside its own `<label>`, disabled once eight are picked; a report filter's values as chips, `app/(app)/analytics/report-filters.tsx:66`; the figure chips of the Analytics Locations head to head, `app/(app)/analytics/location-head-to-head.tsx:187`, each a Checkbox inside its own `<label>`, and a user's locations in Settings, `app/(app)/settings/locations-picker.tsx:41`, a Checkbox with an `id` inside a `<label htmlFor>`, disabled for a location the editor cannot change. The app still draws 16 raw native checkboxes instead (`rg -n 'type="checkbox"' app components lib --glob '*.tsx'`), such as `components/app/data-table.tsx:159`, `app/(app)/sales/sales-filter-bar.tsx:90` and `app/(app)/kitchen/settings.tsx:130`. Moving them onto Checkbox is migration work, not part of this spec.
 
 ### Example files
 | File | Covers | Caption |
@@ -67,7 +67,7 @@ The base-ui `indeterminate` prop shows the dash and sets `aria-checked="mixed"`.
 - One choice out of a list. Use Select instead.
 
 ### Rules
-- Not applicable: Checkbox has 1 call site, too few for any rule to rest on app evidence yet. The raw-checkbox migration (G-04) brings the first ones.
+- Not applicable: Checkbox has 2 call sites, too few for any rule to rest on app evidence yet. The raw-checkbox migration (G-04) brings the first ones.
 
 ### Content
 - Not applicable: Checkbox renders no text. The label is the caller's Label, in sentence case, such as "Only show overdue jobs".

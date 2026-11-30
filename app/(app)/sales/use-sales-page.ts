@@ -1,5 +1,9 @@
 'use client';
 
+import { periodLabel } from '@/lib/period';
+import { useExport } from '@/hooks/use-export';
+import { filterLabels } from '@/lib/export';
+import { SALE_EXPORT_COLUMNS } from '@/lib/exports/sales';
 import { usePageSize } from '@/hooks/use-page-size';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +26,7 @@ import {
   useHubs,
   useDownloadSalesImportTemplate,
   useValidateSalesImport,
+  fetchSales,
   useExportSales,
   confirmSalesImport,
   invalidateSalesImportQueries,
@@ -44,7 +49,8 @@ export function useSalesPage() {
   const queryClient = useQueryClient();
 
   // SKU options for the "More filters" SKU picker (scoped to location and chosen categories).
-  const { data: skuInventory = [], isFetched: skuInventoryFetched } = useInventory(hubScope.hubIdForApi ? { hub_id: hubScope.hubIdForApi } : undefined);
+  // The product filter narrows past sales, so archived products stay choosable (and links to them keep working).
+  const { data: skuInventory = [], isFetched: skuInventoryFetched } = useInventory({ hub_id: hubScope.hubIdForApi, status: 'all' });
   const { data: agents = [] } = useAgents();
   const catParam = get('cat') ?? '';
   const { filterHub } = hubScope;
@@ -237,16 +243,19 @@ export function useSalesPage() {
   };
 
   // ── Export, template, import
-  const exportSales = useExportSales();
-  const handleExport = () => {
-    exportSales.mutate(
-      { ...filters.summaryFilters, ...filters.sortParams },
-      {
-        onSuccess: () => toast.success('Sales export downloaded'),
-        onError: (err) => toast.error(err.message || 'Export failed'),
-      },
-    );
-  };
+  // Every sale the filters match, paged from the same list the table reads.
+  const workbookExport = useExportSales();
+  const exportSales = useExport({
+    downloadXlsx: () => workbookExport.mutateAsync({ ...filters.summaryFilters, ...filters.sortParams }),
+    module: 'sales', title: 'Sales', noun: { one: 'sale', many: 'sales' }, columns: SALE_EXPORT_COLUMNS,
+    filters: () => filterLabels({ location: hubScope.filterHub, period: periodLabel(filters.period), chips: filters.chips }),
+    fetchPage: async (p, l) => {
+      const res = await fetchSales({ ...filters.summaryFilters, ...filters.sortParams, page: p, limit: l });
+      return { items: res.items, totalPages: res.meta.totalPages };
+    },
+    pageSize: 100,
+    disabled: !salesList?.meta.total,
+  });
 
   const downloadTemplate = useDownloadSalesImportTemplate();
   const handleDownloadTemplate = (type: 'catalog' | 'custom' = 'catalog') => {
@@ -363,7 +372,7 @@ export function useSalesPage() {
     detailTab, setDetailTab, isEditing, setIsEditing, editForm, setEditForm, showVoidConfirm, setShowVoidConfirm,
     saleStockLogs, customerSalesHistory, handleUpdateDeliveryStatus, startEditing, saveEdit, editBatchPriceError, handleVoidSale,
     savingEdit: updateSale.isPending, voidingSale: voidSale.isPending, updatingDelivery: updateDeliveryStatusMutation.isPending,
-    handleExport, exportingSales: exportSales.isPending,
+    exportMenu: exportSales.menu,
     handleDownloadTemplate, downloadingTemplate: downloadTemplate.isPending,
     importInputRef, handleImportFile, handleImportConfirm, closeImportModal,
     importFile, importPreview: validateImport.data, importPhase, importError: importError ?? validateImport.error?.message,
