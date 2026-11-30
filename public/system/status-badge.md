@@ -5,7 +5,7 @@
 StatusBadge names the state a record is in, such as Paid, Low or Resolved, in one word or two, with a tone that says how much it needs attention.
 
 `import { StatusBadge, STATUS_TONES, type Tone } from "@/components/app"`, source `components/app/status-badge.tsx`, status `ready-with-gaps`.
-Foundation: hand-rolled. Traps checked: `trap/color-only-status` (States and Accessibility: the state word is always the badge's text), `trap/numbers-shift` answered by the caller: the one badge whose label is a live due time, `app/(app)/kitchen/board.tsx:310`, passes `tabular-nums` through `className`, and the component itself sets none (finding in the run report), `trap/empty-value` n/a because a missing status renders no badge at the call sites rather than an empty one, `trap/table-divs`, `trap/list-dead-gap`, `trap/narrow-hidden-nav` n/a because it is an inline label, not a table, list or nav, `trap/icon-optical-size` and `trap/icon-optical-align` n/a because no call site puts an icon in a badge, `trap/loading-layout-shift`, `trap/loading-label-swap`, `trap/loader-small-dots` n/a because it has no loading state, `trap/toast-errors`, `trap/toast-timer`, `trap/live-region-double` n/a because it is not a toast and has no live region, `trap/decor-pointer` n/a because it is not interactive and sets no pointer cursor, `trap/demo-on-timers`, `trap/reduced-motion-ignored`, `trap/loop-offscreen`, `trap/motion-restart`, `trap/motion-layout-property`, `trap/motion-blocks-input` n/a because it has no motion.
+Foundation: hand-rolled. Traps checked: `trap/color-only-status` (States and Accessibility: the state word is always the badge's text), `trap/numbers-shift` answered by the caller: the one badge whose label is a live due time, `app/(app)/kitchen/board.tsx:455`, passes `tabular-nums` through `className`, and the component itself sets none (finding in the run report), `trap/empty-value` n/a because a missing status renders no badge at the call sites rather than an empty one, `trap/table-divs`, `trap/list-dead-gap`, `trap/narrow-hidden-nav` n/a because it is an inline label, not a table, list or nav, `trap/icon-optical-size` and `trap/icon-optical-align` n/a because no call site puts an icon in a badge, `trap/loading-layout-shift`, `trap/loading-label-swap`, `trap/loader-small-dots` n/a because it has no loading state, `trap/toast-errors`, `trap/toast-timer`, `trap/live-region-double` n/a because it is not a toast and has no live region, `trap/decor-pointer` n/a because it is not interactive and sets no pointer cursor, `trap/demo-on-timers`, `trap/reduced-motion-ignored`, `trap/loop-offscreen`, `trap/motion-restart`, `trap/motion-layout-property`, `trap/motion-blocks-input` n/a because it has no motion.
 
 ### Foundation
 Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TONES` table in `components/app/status-badge.tsx`, with no shadcn Badge underneath.
@@ -13,12 +13,12 @@ Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TON
 ## Examples
 Default: `docs/system/examples/status-badge/default.tsx`.
 
-Real uses, 100 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists 91 lines, some holding 2 tags; the check counts tags).
+Real uses, 114 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
 
-- Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:63`, `app/(app)/sales/sale-detail-panel.tsx:91`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
+- Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:64`, `app/(app)/sales/sale-detail-panel.tsx:91`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
 - Stock table and product drawer, stock domain: `app/(app)/inventory/stock-tab.tsx:100`, `app/(app)/inventory/product-drawer.tsx:90`, `app/(app)/analytics/inventory-tab.tsx:121`
 - Engagement, requests and supplier issues, work domain: `app/(app)/engagement/feedback-table.tsx:46`, `app/(app)/engagement/feedback-drawer.tsx:70`, `app/(app)/engagement/enquiry-table.tsx:50`, `app/(app)/engagement/enquiry-drawer.tsx:43`, `app/(app)/engagement/interaction-utils.tsx:41`, `app/(app)/inventory/requests-tab.tsx:104`, `app/(app)/inventory/request-drawer.tsx:31`, `app/(app)/suppliers/supplier-issues-tab.tsx:67`
-- Batch expiry with a computed label and `expiryTone`: `app/(app)/inventory/stock-tab.tsx:118`, `app/(app)/inventory/movements-tab.tsx:110`
+- Batch expiry with a computed label and `expiryTone`: `app/(app)/inventory/stock-tab.tsx:118`, `app/(app)/inventory/movements-tab.tsx:105`
 - Kitchen job stage and payment: `app/(app)/kitchen/kitchen-ui.tsx:40`, `app/(app)/kitchen/kitchen-ui.tsx:45`
 - Customer grades and interaction history: `app/(app)/customers/customer-grades.tsx:29`, `app/(app)/customers/customer-interactions-tab.tsx:62`, `app/(app)/customers/customer-interactions-tab.tsx:81`, `app/(app)/customers/customer-interactions-tab.tsx:100`
 - Customer import summary rows: `app/(app)/customers/customer-import-summary.tsx:65`
@@ -289,7 +289,7 @@ gen-docs writes the table from the types.
   - Do: `<StatusBadge tone="warning">Part paid</StatusBadge>`
 
 ### Anti-slop
-- `rule/status-badge-no-colour-class`: When a badge needs a different colour, pick another `tone` instead of passing colour classes through `className`, because the five tones hold the only status colours and a hand-picked hue breaks the one-accent rule. Evidence: app 96/96 call sites pass no colour class, and the 2 `className` uses set case, or figures and size at `app/(app)/kitchen/board.tsx:310`, read from the props of each `<StatusBadge` tag. Check: review.
+- `rule/status-badge-no-colour-class`: When a badge needs a different colour, pick another `tone` instead of passing colour classes through `className`, because the five tones hold the only status colours and a hand-picked hue breaks the one-accent rule. Evidence: app 96/96 call sites pass no colour class, and the 2 `className` uses set case, or figures and size at `app/(app)/kitchen/board.tsx:455`, read from the props of each `<StatusBadge` tag. Check: review.
   - Don't: `<StatusBadge tone="neutral" className="bg-blue-100 text-blue-700">Online</StatusBadge>`
   - Do: `<StatusBadge tone="neutral">Online</StatusBadge>`
 - `rule/status-badge-not-a-button`: When the person can change a record's state, put the control beside the badge, such as a `RowAction`, instead of making the badge clickable, because the badge is a `span` with no role, focus or keyboard path. Evidence: app 96/96 call sites render the badge as a plain label with no `onClick`. Check: review.

@@ -25,8 +25,8 @@ Real uses, 8 call sites (`rg -n "<SectionTabs\b" app components lib --glob '*.{t
 - Kitchen header: `app/(app)/kitchen/page.tsx:124`, URL mode, default "board".
 - Dashboard, needs attention card: `app/(app)/_dashboard/needs-attention.tsx:45`, controlled, danger, warning and neutral counts.
 - Inventory header: `app/(app)/inventory/page.tsx:236`, URL mode, warning count on Requests.
-- POS header: `app/(app)/pos/page.tsx:79`, controlled, so a tab change also clears the tab's filters.
-- Audit log header: `app/(app)/audit/page.tsx:185`, URL mode, default "all".
+- POS header: `app/(app)/pos/page.tsx:84`, controlled, so a tab change also clears the tab's filters.
+- Audit log header: `app/(app)/audit/page.tsx:189`, URL mode, default "all".
 
 ### Example files
 | File | Covers | Caption |
@@ -250,7 +250,7 @@ export default function SectionTabsNestedParam() {
 - `rule/section-tabs-nested-param`: When a URL-mode bar sits inside a section of another URL-mode bar, pass a distinct `param` such as "view", because both default to `?tab=` and the inner bar would switch the page's section. Evidence: single use `app/(app)/engagement/interactions.tsx:185`. Check: review pages with two `SectionTabs` tags.
   - Don't: `<SectionTabs label="Interaction types" tabs={views} defaultTab="feedback" />`
   - Do: `<SectionTabs label="Interaction types" tabs={views} param="view" defaultTab="feedback" />`
-- `rule/section-tabs-local-controlled`: When tabs sit inside a card or drawer, or a tab change must also reset other URL params, pass `value` and `onChange` instead of `defaultTab`, because URL mode writes only its own param. Evidence: app 2/2 controlled bars, `app/(app)/_dashboard/needs-attention.tsx:45` (a card) and `app/(app)/pos/page.tsx:50` (clears the tab's filters in one `set`). Check: review.
+- `rule/section-tabs-local-controlled`: When tabs sit inside a card or drawer, or a tab change must also reset other URL params, pass `value` and `onChange` instead of `defaultTab`, because URL mode writes only its own param. Evidence: app 2/2 controlled bars, `app/(app)/_dashboard/needs-attention.tsx:45` (a card) and `app/(app)/pos/page.tsx:54` (clears the tab's filters in one `set`). Check: review.
   - Don't: `<SectionTabs label="Needs attention" tabs={tabs} defaultTab="overdue" />`
   - Do: `<SectionTabs label="Needs attention" tabs={tabs} value={tab} onChange={setPicked} />`
 - `rule/section-tabs-hide-not-remove`: When a person may not see a section, pass the tab with `hidden: true` instead of filtering the array at the call site, because `useSectionTab` then treats a linked `?tab=` for it as unknown and falls back to `defaultTab`. Evidence: single use `app/(app)/engagement/page.tsx:36`; single use `components/app/section-tabs.tsx:30`. Check: review.
@@ -258,7 +258,7 @@ export default function SectionTabsNestedParam() {
   - Do: `<SectionTabs label="Engagement sections" tabs={[{ id: 'interactions', label: 'Interactions', hidden: !canSee }]} defaultTab="overview" />`
 
 ### Content
-- `rule/section-tabs-label`: When rendering SectionTabs, set `label` to the name of the group, "{Page} sections" for a page header bar, because it names the tablist and the phone select, and a screen reader hears it before the first tab. Evidence: app 6/6 page header bars use "{Page} sections", such as `app/(app)/audit/page.tsx:185`. Check: review.
+- `rule/section-tabs-label`: When rendering SectionTabs, set `label` to the name of the group, "{Page} sections" for a page header bar, because it names the tablist and the phone select, and a screen reader hears it before the first tab. Evidence: app 6/6 page header bars use "{Page} sections", such as `app/(app)/audit/page.tsx:189`. Check: review.
   - Don't: `<SectionTabs label="Tabs" tabs={tabs} defaultTab="all" />`
   - Do: `<SectionTabs label="Audit sections" tabs={tabs} defaultTab="all" />`
 
@@ -266,7 +266,7 @@ export default function SectionTabsNestedParam() {
 - `rule/section-tabs-count-tone`: When a tab count stands for items that need action, set `countTone` to "warning" for pending or low and "danger" for overdue or out, and leave other counts "neutral", because status colour is reserved for real state. Evidence: single use `app/globals.css:11`; app 9/9 `countTone` values follow it, such as `app/(app)/_dashboard/needs-attention.tsx:29`. Check: review `countTone` values.
   - Don't: `{ id: 'recipes', label: 'Recipes', count: 12, countTone: 'warning' }`
   - Do: `{ id: 'recipes', label: 'Recipes', count: 12 }`
-- `rule/section-tabs-no-hand-tablist`: When a page needs sections under its title, render `SectionTabs` in the PageHeader `tabs` slot instead of a hand-built `role="tablist"` row, because the hand-built row misses the URL sync, the phone select and the count tones. Evidence: app 6/7 section tab rows under a title use it, stray `app/(app)/kitchen/board.tsx:248` (board stage). Check: lint `rg -n 'role="tablist"' app components lib` outside `components/app/`.
+- `rule/section-tabs-no-hand-tablist`: When a page needs sections under its title, render `SectionTabs` in the PageHeader `tabs` slot instead of a hand-built `role="tablist"` row, because the hand-built row misses the URL sync, the phone select and the count tones. Evidence: app 6/7 section tab rows under a title use it, stray `app/(app)/kitchen/board.tsx:376` (board stage). Check: lint `rg -n 'role="tablist"' app components lib` outside `components/app/`.
   - Don't: `<div role="tablist"><button role="tab" aria-selected={tab === 'stock'}>Stock</button></div>`
   - Do: `<PageHeader title="Inventory" tabs={<SectionTabs label="Inventory sections" tabs={tabs} defaultTab="stock" />} />`
 

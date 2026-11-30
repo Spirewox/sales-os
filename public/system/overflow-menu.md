@@ -21,11 +21,11 @@ Foundation: `@base-ui/react` Menu, wrapped in `components/app/overflow-menu.tsx`
 Default: `docs/system/examples/overflow-menu/default.tsx`.
 
 Real uses, 24 call sites, plus one in `hooks/use-export.ts` that every list export shares (`rg -n "<OverflowMenu\b" app components lib --glob '!components/app/**'`):
-- Page headers, default size: Sales `app/(app)/sales/page.tsx:103`, Inventory `app/(app)/inventory/page.tsx:227`, Customers `app/(app)/customers/page.tsx:162`, POS `app/(app)/pos/page.tsx:78`, Dashboard phones `app/(app)/_dashboard/dashboard-content.tsx:93` and wider `app/(app)/_dashboard/dashboard-content.tsx:101`.
+- Page headers, default size: Sales `app/(app)/sales/page.tsx:104`, Inventory `app/(app)/inventory/page.tsx:227`, Customers `app/(app)/customers/page.tsx:162`, POS `app/(app)/pos/page.tsx:83`, Dashboard phones `app/(app)/_dashboard/dashboard-content.tsx:100` and wider `app/(app)/_dashboard/dashboard-content.tsx:108`.
 - Drawer and panel headers: customer `app/(app)/customers/customer-detail-panel.tsx:121` (sm), sale `app/(app)/sales/sale-detail-panel.tsx:103` (sm), supplier `app/(app)/suppliers/supplier-drawer.tsx:78`, product `app/(app)/inventory/product-drawer.tsx:101`, job `app/(app)/kitchen/job-panel.tsx:102`, location `app/(app)/settings/locations-section.tsx:163`, customer credit `components/credits/customer-credit-sheet.tsx:115`.
-- Table rows, all `sm`: customers `app/(app)/customers/customer-columns.tsx:105`, suppliers `app/(app)/suppliers/supplier-columns.tsx:125`, stock `app/(app)/inventory/stock-tab.tsx:152`, requests `app/(app)/inventory/requests-tab.tsx:130`, feedback `app/(app)/engagement/feedback-table.tsx:105`, churn `app/(app)/engagement/churn.tsx:162`, tills `app/(app)/pos/tills.tsx:77`, roles matrix `app/(app)/settings/roles-matrix.tsx:54` (with `className="size-6 border-0 bg-transparent"`).
-- Export, with the worded `trigger`: `hooks/use-export.ts:94` builds one menu (Excel, CSV, PDF) that each list puts in its filter bar's `trailing`: customers, sales, kitchen jobs, suppliers, credits, interactions, stock, movements, requests, POS transactions, audit trail and users.
-- Section and settings menus: roles reset `app/(app)/settings/roles-section.tsx:129`, the settings list wrapper `app/(app)/settings/settings-ui.tsx:25` (sm).
+- Table rows, all `sm`: customers `app/(app)/customers/customer-columns.tsx:105`, suppliers `app/(app)/suppliers/supplier-columns.tsx:125`, stock `app/(app)/inventory/stock-tab.tsx:152`, requests `app/(app)/inventory/requests-tab.tsx:130`, feedback `app/(app)/engagement/feedback-table.tsx:105`, churn `app/(app)/engagement/churn.tsx:162`, tills `app/(app)/pos/tills.tsx:77`, roles matrix `app/(app)/settings/roles-matrix.tsx:58` (with `className="size-6 border-0 bg-transparent"`).
+- Export, with the worded `trigger`: `hooks/use-export.ts:100` builds one menu (Excel, CSV, PDF) that each list puts in its filter bar's `trailing`: customers, sales, kitchen jobs, suppliers, credits, interactions, stock, movements, requests, POS transactions, audit trail and users.
+- Section and settings menus: roles reset `app/(app)/settings/roles-section.tsx:152`, the settings list wrapper `app/(app)/settings/settings-ui.tsx:25` (sm).
 
 ### Example files
 | File | Covers | Caption |
@@ -150,7 +150,7 @@ export default function OverflowMenuSizeSm() {
 
 ### trigger
 - `icon`: no `trigger` prop, the `⋯` icon button, for secondary and destructive actions.
-- `worded`: `trigger={{ text, icon, disabled }}`, an outline button that shows its words, such as Download plus "Export", at the same 36px (or 32px) height, for a menu people come looking for. `label` stays its accessible name, and must start with the visible words ("Export suppliers"). `disabled` turns the whole trigger off, such as while an export runs. Used once, in `hooks/use-export.ts:94`.
+- `worded`: `trigger={{ text, icon, disabled }}`, an outline button that shows its words, such as Download plus "Export", at the same 36px (or 32px) height, for a menu people come looking for. `label` stays its accessible name, and must start with the visible words ("Export suppliers"). `disabled` turns the whole trigger off, such as while an export runs. Used once, in `hooks/use-export.ts:100`.
 
 Example: The Export menu in a filter bar, a worded trigger over the Excel, CSV and PDF formats (`docs/system/examples/overflow-menu/export-trigger.tsx`)
 
@@ -181,11 +181,11 @@ export default function OverflowMenuExportTrigger() {
 | Focus visible | Keyboard focus on the trigger | Enter, Space or Down Arrow to open | 2px outline in `--ring` | by hand |
 | Open | Trigger pressed or opened by key | Move through items, select one, close with Escape or an outside press | Popup under the trigger, right edges aligned; trigger keeps the `bg-muted` fill; `aria-expanded="true"` | by hand |
 | Item highlighted | Pointer over an item, or arrow keys | Select it with Enter or a press | `data-highlighted` fill behind the row | by hand |
-| Item disabled | `disabled: true`, such as the export formats while an export runs, `hooks/use-export.ts:87` | Nothing: the item takes no selection | 50% opacity, `aria-disabled="true"`, `data-disabled` | by hand |
+| Item disabled | `disabled: true`, such as the export formats while an export runs, `hooks/use-export.ts:93` | Nothing: the item takes no selection | 50% opacity, `aria-disabled="true"`, `data-disabled` | by hand |
 | Destructive | `destructive: true` on 14 items across 10 menus | Select it, which opens a confirm at 13 of 14 | Listed last, after a separator line | screenshot |
 | Item link | `href` set, `app/(app)/kitchen/job-panel.tsx:107` | Open it, or open it in a new tab from the browser | Renders `a`; `external` adds `target="_blank"` | by hand |
 | All hidden | Every item has `hidden: true`, such as the request row at `app/(app)/inventory/requests-tab.tsx:118` for someone else's request | Nothing | No trigger renders at all | by hand |
-| Item pending | A call site sets the label to "Exporting…" or "Preparing template…" and `disabled` while a file builds, `app/(app)/sales/page.tsx:107` | Wait | Label text changes and the item dims (`trap/loading-label-swap`, see findings) | by hand |
+| Item pending | A call site sets the label to "Exporting…" or "Preparing template…" and `disabled` while a file builds, `app/(app)/sales/page.tsx:109` | Wait | Label text changes and the item dims (`trap/loading-label-swap`, see findings) | by hand |
 
 Example: Job menu, then Archive and Cancel job after the separator in destructive text (`docs/system/examples/overflow-menu/destructive.tsx`)
 

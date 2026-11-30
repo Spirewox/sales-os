@@ -18,19 +18,19 @@ Foundation: hand-rolled on the native `table` element, with `Skeleton` from `com
 ## Examples
 Default: `docs/system/examples/data-table/default.tsx`.
 
-Real uses, 35 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, so 35 tables render in all.
+Real uses, 38 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 41 call sites in total.
 
-- Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:177`
+- Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:172`
 - Customers, server pages and server sort: `app/(app)/customers/page.tsx:219`
-- Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:168`
+- Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:170`
 - Inventory stock, the one table with bulk selection: `app/(app)/inventory/stock-tab.tsx:231`
-- Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:155`, `app/(app)/inventory/requests-tab.tsx:168`
+- Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:150`, `app/(app)/inventory/requests-tab.tsx:168`
 - Suppliers list and a supplier's product performance (fixed 10 rows): `app/(app)/suppliers/page.tsx:234`, `app/(app)/suppliers/supplier-performance-tab.tsx:180`
 - Engagement tables with row actions: `app/(app)/engagement/feedback-table.tsx:90`, `app/(app)/engagement/enquiry-table.tsx:84`, `app/(app)/engagement/compensation-table.tsx:55`, `app/(app)/engagement/churn.tsx:143`
 - Kitchen: `app/(app)/kitchen/jobs.tsx:178` (server pages), `app/(app)/kitchen/ingredients.tsx:123`, `app/(app)/kitchen/recipes.tsx:74`, `components/kitchen-analytics-tab.tsx:124`
 - POS: `app/(app)/pos/overview.tsx:77`, `app/(app)/pos/tills.tsx:70`, `app/(app)/pos/transactions.tsx:98`, `app/(app)/pos/shifts-reviews.tsx:60`, `app/(app)/pos/shifts-reviews.tsx:100`, `components/live-pos-panel.tsx:55` (fixed page size)
 - Analytics tabs, rows from the Analytics page query: `app/(app)/analytics/customers-tab.tsx:152`, `app/(app)/analytics/sales-tab.tsx:217`, `app/(app)/analytics/credit-tab.tsx:127`, `app/(app)/analytics/inventory-tab.tsx:189`, `app/(app)/analytics/suppliers-tab.tsx:239`, `app/(app)/analytics/products-tab.tsx:132`, `app/(app)/analytics/products-tab.tsx:150`
-- Settings and audit: `app/(app)/settings/locations-section.tsx:127`, `app/(app)/settings/users-section.tsx:149`, `app/(app)/audit/page.tsx:215`
+- Settings and audit: `app/(app)/settings/locations-section.tsx:127`, `app/(app)/settings/users-section.tsx:149`, `app/(app)/audit/page.tsx:219`
 - Dashboard needs attention, the three typed tables above
 
 Prop use across the 32 counted tags, from the props of each `<DataTable` tag: `onRowClick` 24, `loading` 24, `empty` 28, `defaultSort` 22, `pageSize` 16, `rowActions` 14, `resetPageKey` 12, `pagination` 8, `manualSort` 3, `fixedPageSize` 2, `bulkActions` 1.
@@ -85,7 +85,7 @@ RowAction's only axis. DataTable itself has no variant prop: its modes come from
 |---|---|---|---|---|
 | Row hover in and out | announce | `transition-colors` (Tailwind default 150ms, no app preset) | background-color | same, colour only |
 | RowAction hover in and out | announce | `transition-colors` (Tailwind default 150ms, no app preset) | background-color, border-color, color | same, colour only |
-| Skeleton rows while loading | announce | `animate-pulse` with `skeleton-shimmer` | opacity | static muted blocks: `.skeleton-shimmer { animation: none }` under `prefers-reduced-motion: reduce` in `app/globals.css:299` |
+| Skeleton rows while loading | announce | `animate-pulse` with `skeleton-shimmer` | opacity | static muted blocks: `.skeleton-shimmer { animation: none }` under `prefers-reduced-motion: reduce` in `app/globals.css:301` |
 
 ## Props
 gen-docs writes the tables for DataTable, RowAction and TableFooter from the types.
@@ -111,7 +111,7 @@ gen-docs writes the tables for DataTable, RowAction and TableFooter from the typ
 - `rule/data-table-loading-prop`: When the rows come from a query, pass `loading={isLoading}` and `rows={data}` to DataTable instead of wrapping it in a spinner or a hand-made `Skeleton`, because the table keeps its header, draws 6 skeleton rows and holds back the empty slot until the fetch ends (`components/app/data-table.tsx:129`). Evidence: app 24/24 call sites with fetched rows pass `loading`, counted in the props of each `<DataTable` tag, and the 8 without it render rows handed down by a parent that shows its own loading state, such as the Analytics page. Check: review.
   - Don't: `{isLoading ? <Spinner /> : <DataTable label="Sales" columns={columns} rows={data} getRowId={(r) => r.id} />}`
   - Do: `<DataTable label="Sales" columns={columns} rows={data} loading={isLoading} getRowId={(r) => r.id} />`
-- `rule/data-table-reset-page`: When the rows are filtered on the client, pass the active filters as `resetPageKey` instead of remounting the table with a `key`, because `resetPageKey` returns to page 1 and keeps the sort and selection, while a remount drops both. Evidence: app 12/14 client-filtered call sites pass `resetPageKey`, with strays `app/(app)/inventory/movements-tab.tsx:134` and `app/(app)/inventory/stock-tab.tsx:232` use `key` and are strays. Check: review.
+- `rule/data-table-reset-page`: When the rows are filtered on the client, pass the active filters as `resetPageKey` instead of remounting the table with a `key`, because `resetPageKey` returns to page 1 and keeps the sort and selection, while a remount drops both. Evidence: app 12/14 client-filtered call sites pass `resetPageKey`, with strays `app/(app)/inventory/movements-tab.tsx:152` and `app/(app)/inventory/stock-tab.tsx:232` use `key` and are strays. Check: review.
   - Don't: `<DataTable key={filterKey} label="Stock movements" columns={columns} rows={rows} getRowId={(r) => r.id} />`
   - Do: `<DataTable resetPageKey={filterKey} label="Stock movements" columns={columns} rows={rows} getRowId={(r) => r.id} />`
 - `rule/data-table-row-padding`: When a row needs more room or a divider, add padding inside the cells through `className` or `rowClassName` instead of a margin between rows, because the rows share `divide-y` borders and touch, so every pixel between two rows belongs to one of them and opens it. Evidence: principle heuristic: Fitts's law, the hit areas of adjacent rows touch with no dead gap (`trap/list-dead-gap`); app 32/32 call sites leave the row spacing to the component, and the 5 that pass `rowClassName` only mute, fade or tint the row. Check: review.
@@ -123,7 +123,7 @@ gen-docs writes the tables for DataTable, RowAction and TableFooter from the typ
 - `rule/data-table-right-figures`: When a column holds amounts, counts or percentages, set `align: "right"` on it instead of left-aligning figures, because right-aligned cells get `tabular-nums` (`components/app/data-table.tsx:202`), so digits line up down the column and do not jitter on re-sort. Evidence: principle platform: tabular figures in Geist, the visual rule "Figures use tabular-nums" in `app/globals.css:10`. Check: review.
   - Don't: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed) }`
   - Do: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed), align: "right", mobile: "value" }`
-- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:190`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:72`, calls a supplier and is in the run report. Check: review.
+- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:185`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:72`, calls a supplier and is in the run report. Check: review.
   - Don't: `<RowAction href={`tel:${r.phone}`}>Call</RowAction>`
   - Do: `<RowAction href={whatsAppHref(r.phone)} external ariaLabel={`WhatsApp ${r.customerName}`}>WhatsApp</RowAction>`
 

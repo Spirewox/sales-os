@@ -27,7 +27,7 @@ Real uses, 17 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --
 - Kitchen, recipe drawer, md: `app/(app)/kitchen/recipes.tsx:151`
 - Kitchen, job loading or failed shell, lg: `app/(app)/kitchen/job-panel.tsx:41`
 - Kitchen, job drawer, lg, locked while a confirm is open: `app/(app)/kitchen/job-panel.tsx:134`
-- Audit, audit entry drawer, md or lg for bulk uploads: `app/(app)/audit/audit-drawer.tsx:47`
+- Audit, audit entry drawer, md or lg for bulk uploads: `app/(app)/audit/audit-drawer.tsx:53`
 - Sales, sale drawer, lg, with tabs: `app/(app)/sales/sale-detail-panel.tsx:87`
 - POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:11`
 - Engagement, compensation drawer, md: `app/(app)/engagement/compensation-drawer.tsx:39`
