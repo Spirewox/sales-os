@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosDelete, axiosGet, axiosPost, axiosPut } from '@/lib/api';
 import { HAS_API } from '@/lib/require-api';
 import type { InsightScopeParams } from '@/hooks/use-insights-api';
@@ -81,31 +81,34 @@ export type CustomReportQuery = { dataset: string; groupBy: string; filters: Fil
 type ExploreAnswer = { rows: { key: string; label: string; value: number }[]; total: number; measureLabel: string; groupLabel: string; measureKind: 'money' | 'number' };
 
 /**
- * A custom report: one Explore query per column for the period and location in scope, merged into one
- * row per group. Each column is cached by its own query, so adding a column fetches only that one.
+ * A custom report: all its columns in one Explore request for the period and location in scope, merged
+ * into one row per group. The server reads the data once for every column (and serves it from its
+ * cache when nothing changed), so adding a column costs one quick request. While a changed report
+ * loads, the previous result stays on screen.
  */
 export function useCustomReport(q: CustomReportQuery, scope: InsightScopeParams, options: { enabled?: boolean } = {}) {
-  const queries = useQueries({
-    queries: q.measures.map((measure) => ({
-      queryKey: ['custom-report', q.dataset, q.groupBy, measure, q.filters, scope],
-      enabled: HAS_API && (options.enabled ?? true),
-      queryFn: async (): Promise<ExploreAnswer> => {
-        const raw = await axiosPost('insights/explore/query', { dataset: q.dataset, measure, groupBy: q.groupBy, filters: q.filters, ...scope }, true, REPORT_TIMEOUT_MS);
-        const res = unwrap<ExploreAnswer | null>(raw);
-        if (!res || !Array.isArray(res.rows)) throw new Error('This report did not load. Try again.');
-        return res;
-      },
-    })),
+  const query = useQuery({
+    queryKey: ['custom-report', q.dataset, q.groupBy, q.measures, q.filters, scope],
+    enabled: HAS_API && q.measures.length > 0 && (options.enabled ?? true),
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<ExploreAnswer[]> => {
+      const raw = await axiosPost('insights/explore/query-many', { dataset: q.dataset, measures: q.measures, groupBy: q.groupBy, filters: q.filters, ...scope }, true, REPORT_TIMEOUT_MS);
+      const res = unwrap<ExploreAnswer[] | null>(raw);
+      if (!Array.isArray(res) || res.length !== q.measures.length || res.some((a) => !a || !Array.isArray(a.rows))) {
+        throw new Error('This report did not load. Try again.');
+      }
+      return res;
+    },
   });
-  const answers = queries.map((x) => x.data);
-  const ready = queries.length > 0 && answers.every(Boolean);
+  // Previous data from another set of columns doesn't line up with these columns, so don't use it.
+  const answers = query.data?.length === q.measures.length ? query.data : undefined;
   return {
-    columns: q.measures.map((measure, i) => ({ measure, label: answers[i]?.measureLabel ?? '', kind: answers[i]?.measureKind ?? 'number', total: answers[i]?.total ?? 0, rows: answers[i]?.rows ?? [] })),
-    rows: ready ? mergeMeasureRows(q.measures.map((measure, i) => ({ measure, rows: answers[i]!.rows }))) : null,
-    groupLabel: answers.find(Boolean)?.groupLabel ?? '',
-    isPending: queries.some((x) => x.isPending),
-    isFetching: queries.some((x) => x.isFetching),
-    isError: queries.some((x) => x.isError),
-    refetch: () => queries.forEach((x) => { if (x.isError) void x.refetch(); }),
+    columns: q.measures.map((measure, i) => ({ measure, label: answers?.[i]?.measureLabel ?? '', kind: answers?.[i]?.measureKind ?? 'number', total: answers?.[i]?.total ?? 0, rows: answers?.[i]?.rows ?? [] })),
+    rows: answers ? mergeMeasureRows(q.measures.map((measure, i) => ({ measure, rows: answers[i].rows }))) : null,
+    groupLabel: answers?.[0]?.groupLabel ?? '',
+    isPending: q.measures.length > 0 && !answers && query.isPending,
+    isFetching: query.isFetching,
+    isError: query.isError,
+    refetch: () => { void query.refetch(); },
   };
 }
