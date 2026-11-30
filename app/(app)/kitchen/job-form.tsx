@@ -139,10 +139,13 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
     const rest: KitchenJobInput = { ...input };
     delete rest.hub_id;
     const out: KitchenJobInput = { ...rest, due_at: input.due_at || null };
+    // "Add labour" and "Add cost" start a blank row; one left blank is dropped, not sent (the API needs a role or name).
+    if (input.overheads) out.overheads = input.overheads.filter((o) => o.name?.trim());
+    if (input.labour) out.labour = input.labour.filter((l) => l.role?.trim());
     if (!canCosts) {
       // Without cost access the API keeps stored unit costs and rates; never send blanks over them.
-      out.overheads = input.overheads?.map((o) => ({ name: o.name, qty: o.qty, per: o.per }));
-      out.labour = input.labour?.map((l) => ({ role: l.role, people: l.people, days: l.days }));
+      out.overheads = out.overheads?.map((o) => ({ name: o.name, qty: o.qty, per: o.per }));
+      out.labour = out.labour?.map((l) => ({ role: l.role, people: l.people, days: l.days }));
     }
     if (quick) out.bill_lines = (input.bill_lines ?? []).filter((b) => b.desc.trim() && b.qty > 0);
     return mode === 'edit' ? out : { ...out, hub_id: hubId };
