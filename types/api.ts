@@ -605,6 +605,8 @@ export interface DashboardMetricsData {
 }
 
 export interface AnalyticsOverviewData {
+  /** When the server worked these figures out (they may come from its cache). */
+  updated_at?: string;
   sales: {
     monthlyTrend: { key?: string; month: string; revenue: number; orders: number }[];
     weeklyTrend: { key?: string; month: string; revenue: number; orders: number }[];

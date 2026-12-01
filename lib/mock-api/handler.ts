@@ -517,7 +517,7 @@ const GET_ROUTES: Route[] = [
   })],
   [/^dashboard\/sales-summary$/, (_m, q) => dashboardSalesSummary(q)],
   [/^dashboard\/revenue-by-category$/, (_m, q) => revenueByCategory(q)],
-  [/^analytics\/overview$/, (_m, q) => ok(analyticsOverview(q))],
+  [/^analytics\/overview$/, (_m, q) => ok({ ...analyticsOverview(q), updated_at: new Date().toISOString() })],
   [/^analytics\/reports\/saved$/, () => ok(savedReports)],
   [/^analytics\/reports\/([^/]+)$/, (m, q) => ok(buildReport(m[1], db, { inRange: (d) => inRange(d, q), inScope: (h) => inScope(q, h), now: NOW, periodEnd: periodEnd(q) }))],
   [/^customers$/, (_m, q) => customerList(q)],

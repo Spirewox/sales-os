@@ -61,6 +61,17 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   return d.toLocaleString('en-GB', { timeZone: APP_TIMEZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+/** "Updated just now", "Updated 5 min ago", or the time for anything older than an hour. */
+export function formatUpdatedAgo(value: string | null | undefined, now = Date.now()): string | null {
+  if (!value) return null;
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) return null;
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) return 'Updated just now';
+  if (minutes < 60) return `Updated ${minutes} min ago`;
+  return `Updated ${formatDateTime(value)}`;
+}
+
 /** Shared Recharts tooltip styling (themed through CSS variables). */
 export const CHART_TOOLTIP = {
   contentStyle: { backgroundColor: 'var(--popover)', borderColor: 'var(--border)', color: 'var(--popover-foreground)', borderRadius: 'var(--radius)', fontSize: 12 },

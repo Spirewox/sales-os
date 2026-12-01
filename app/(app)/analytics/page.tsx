@@ -1,13 +1,13 @@
 'use client';
 
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { BarChart3, RotateCcw } from 'lucide-react';
 import { useAnalyticsOverview } from '@/hooks/use-queries';
 import { DEFAULT_PERIOD, useInsightScope } from '@/hooks/use-insights-api';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useUrlState } from '@/hooks/use-url-state';
 import { HAS_API } from '@/lib/require-api';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatUpdatedAgo } from '@/lib/format';
 import { periodRange, type Period } from '@/lib/period';
 import { ENTITY_KINDS, type EntityKind } from '@/lib/insights';
 import { AnalyticsPageSkeleton } from '@/components/ui/loading-skeletons';
@@ -105,7 +105,7 @@ function Analytics() {
       />
       <PeriodSelect value={period} onChange={setPeriod} />
       {/* The exact days, as the old "Active range" line showed them. */}
-      <span className="text-xs text-muted-foreground tabular-nums">{activeRange(period)}</span>
+      <span className="text-xs text-muted-foreground tabular-nums">{activeRange(period)}</span>{usesOverview && <UpdatedAgo at={overview.data?.updated_at} />}
       {!isDefaultPeriod && (
         <button
           type="button"
@@ -170,4 +170,15 @@ function Analytics() {
       </SectionErrorBoundary>
     </div>
   );
+}
+
+/** How fresh the figures are. Ticks every 30 seconds; the figures refresh themselves when data changes. */
+function UpdatedAgo({ at }: Readonly<{ at?: string }>) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const label = formatUpdatedAgo(at, now);
+  return label ? <span className="text-xs text-muted-foreground">{label}</span> : null;
 }
