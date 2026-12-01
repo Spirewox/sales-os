@@ -19,7 +19,7 @@ Default: `docs/system/examples/entity-drawer/default.tsx`.
 
 Real uses, 17 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
 - Customers, customer drawer, opened from a list row, md, with stats and tabs: `app/(app)/customers/customer-detail-panel.tsx:107`
-- Credits, customer credit sheet, lg: `components/credits/customer-credit-sheet.tsx:85`
+- Credits, customer credit sheet, lg: `components/credits/customer-credit-sheet.tsx:98`
 - Inventory, request drawer, md: `app/(app)/inventory/request-drawer.tsx:27`
 - Inventory, product drawer, lg, with tabs: `app/(app)/inventory/product-drawer.tsx:85`
 - Kitchen, job form loading or failed shell, md: `app/(app)/kitchen/job-form.tsx:99`
@@ -103,7 +103,7 @@ gen-docs writes the table from `EntityDrawerProps` in `components/app/entity-dra
   - Do: `<EntityDrawer onClose={onClose} title={job.isError ? 'Job unavailable' : 'Loading job…'}>{body}</EntityDrawer>`
 
 ### Anti-slop
-- `rule/entity-drawer-whatsapp-not-call`: When the drawer shows a customer, put a "WhatsApp" action that opens `whatsappHref(phone)` in `actions` instead of a "Call" action on `tel:`, because customers are contacted by WhatsApp only and Call buttons were taken off every customer screen. Evidence: app 2/2 customer drawers carry WhatsApp and no Call, `app/(app)/customers/customer-detail-panel.tsx:114`, `components/credits/customer-credit-sheet.tsx:109`, the removal is the first left-out row of `docs/restoration/README.md`. Check: review, plus `rg -n "tel:" app/(app)/customers components/credits`.
+- `rule/entity-drawer-whatsapp-not-call`: When the drawer shows a customer, put a "WhatsApp" action that opens `whatsappHref(phone)` in `actions` instead of a "Call" action on `tel:`, because customers are contacted by WhatsApp only and Call buttons were taken off every customer screen. Evidence: app 2/2 customer drawers carry WhatsApp and no Call, `app/(app)/customers/customer-detail-panel.tsx:114`, `components/credits/customer-credit-sheet.tsx:122`, the removal is the first left-out row of `docs/restoration/README.md`. Check: review, plus `rg -n "tel:" app/(app)/customers components/credits`.
   - Don't: `<EntityDrawer onClose={onClose} title="Mama Put Kitchen" actions={<RowAction href="tel:08031234567">Call</RowAction>}>{body}</EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} title="Mama Put Kitchen" actions={<RowAction href={whatsappHref(phone)} external>WhatsApp</RowAction>}>{body}</EntityDrawer>`
 - `rule/entity-drawer-stat-tone-state`: When a stat's value is not in a real state (overdue, out, low, pending), leave `tone` unset instead of setting `tone: 'good'` to make a figure stand out, because status colour is kept for state and one green accent. Evidence: app 8/8 stat tones in the call sites are conditions on state, such as `tone: overdue ? 'danger' : 'default'` at `app/(app)/customers/customer-detail-panel.tsx:130` and `tone: openIssues > 0 ? 'warning' : 'default'` at `app/(app)/suppliers/supplier-drawer.tsx:47`, found by `rg -n "tone: "` over the call-site files. Check: review.
