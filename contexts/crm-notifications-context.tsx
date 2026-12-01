@@ -16,6 +16,9 @@ import type { CrmNotification } from '@/lib/kitchen-types';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
 
 const INBOX_KEY = ['crm-notifications'] as const;
+/** Screens whose figures the server reports as changed ('metrics.changed' on the live stream). */
+const METRICS_QUERY_KEYS = ['dashboardMetrics', 'dashboardSalesSummary', 'dashboardRevenueByCategory', 'analyticsOverview', 'analytics-report', 'custom-report'];
+const METRICS_REFRESH_MS = 15_000;
 type Inbox = { data: CrmNotification[]; unread: number; live: boolean };
 
 const Ctx = createContext<{ connected: boolean; unread: number; inbox: Inbox | undefined; loading: boolean }>({ connected: false, unread: 0, inbox: undefined, loading: true });
@@ -46,6 +49,8 @@ export function CrmNotificationsProvider({ children }: { children: React.ReactNo
     let retry: ReturnType<typeof setTimeout> | undefined;
     let attempts = 0;
     let boardTimer: ReturnType<typeof setTimeout> | undefined;
+    let metricsTimer: ReturnType<typeof setTimeout> | undefined;
+    let metricsAt = 0;
 
     const connect = () => {
       source = new EventSource(`${process.env.NEXT_PUBLIC_API_URL}notifications/stream`, { withCredentials: true });
@@ -84,7 +89,19 @@ export function CrmNotificationsProvider({ children }: { children: React.ReactNo
       });
       source.addEventListener('kitchen.board', () => {
         clearTimeout(boardTimer);
+      clearTimeout(metricsTimer);
         boardTimer = setTimeout(() => void qc.invalidateQueries({ queryKey: ['kitchen', 'jobs'] }), 400);
+      });
+      // Figures changed at a location this person sees: refetch the open dashboard, Analytics and reports.
+      // Busy times send many of these, so refresh at most every 15 seconds.
+      source.addEventListener('metrics.changed', () => {
+        if (metricsTimer) return;
+        const wait = Math.max(2_000, metricsAt + METRICS_REFRESH_MS - Date.now());
+        metricsTimer = setTimeout(() => {
+          metricsTimer = undefined;
+          metricsAt = Date.now();
+          for (const key of METRICS_QUERY_KEYS) void qc.invalidateQueries({ queryKey: [key] });
+        }, wait);
       });
       source.onerror = () => {
         setConnected(false);
