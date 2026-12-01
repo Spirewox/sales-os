@@ -7,6 +7,9 @@ export { NAIRA };
 /** Exact money for credit amounts (shared formatter). */
 export const fmt = (n: number) => formatMoney(n);
 
+/** Money with kobo when there are any (₦0.10), for balances where whole-naira rounding would hide them. */
+export { formatNairaExact as fmtExact } from '@/lib/credit-status';
+
 export function daysUntil(dateStr?: string | null): number | null {
   if (!dateStr) return null;
   const today = new Date();

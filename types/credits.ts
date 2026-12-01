@@ -6,7 +6,9 @@ export interface CreditPayment {
   id: string;
   date: string;
   amount: number;
-  method?: 'Cash' | 'Transfer' | 'POS';
+  method?: 'Cash' | 'Transfer' | 'POS' | 'Write-off';
+  /** 'write_off' when a balance under ₦1 was cleared without a payment. */
+  kind?: 'payment' | 'write_off';
   recordedBy?: string;
   recordedByName?: string;
   note?: string;

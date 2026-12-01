@@ -2367,6 +2367,19 @@ export function useExtendDueDate() {
   });
 }
 
+/** Clears a balance under ₦1 on one credit without a payment (recorded as a write-off). */
+export function useWriteOffCredit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ creditId, note }: { creditId: string; note?: string }) => {
+      requireApi();
+      const res = await axiosPost(`credits/${creditId}/write-off`, { note }, true) as ApiListResponse<ApiCreditRecord>;
+      return mapCreditRecord(res.data);
+    },
+    onSuccess: () => invalidateCredits(qc),
+  });
+}
+
 export function useFlagCredit() {
   const qc = useQueryClient();
   return useMutation({

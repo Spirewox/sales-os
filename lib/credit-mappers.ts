@@ -78,6 +78,7 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
       amount: p.amount,
       method: p.method as SaleCreditRecord['payments'][0]['method'],
       recordedByName: p.recorded_by_name,
+      kind: (p as { kind?: 'payment' | 'write_off' }).kind ?? 'payment',
       note: p.note,
       referenceId: p.reference_id,
       balanceAfter: p.balance_after,
