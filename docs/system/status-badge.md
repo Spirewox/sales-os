@@ -12,7 +12,8 @@ Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TON
 ## Examples
 Default: `docs/system/examples/status-badge/default.tsx`.
 
-Real uses, 114 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
+Real uses, 117 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
+- Credits, flagged credit reviews, warning for a pause and good for an approval: Under review on an item `components/credits/credit-item-card.tsx:52`, the review's status `components/credits/credit-review-drawer.tsx:66`, Needs your review in the list `app/(app)/credits/credit-columns.tsx:152`
 
 - Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:64`, `app/(app)/sales/sale-detail-panel.tsx:91`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
 - Stock table and product drawer, stock domain: `app/(app)/inventory/stock-tab.tsx:100`, `app/(app)/inventory/product-drawer.tsx:90`, `app/(app)/analytics/inventory-tab.tsx:121`
@@ -21,7 +22,7 @@ Real uses, 114 call sites (`rg -n "<StatusBadge\b" app components lib -g '!compo
 - Kitchen job stage and payment: `app/(app)/kitchen/kitchen-ui.tsx:40`, `app/(app)/kitchen/kitchen-ui.tsx:45`
 - Customer grades and interaction history: `app/(app)/customers/customer-grades.tsx:29`, `app/(app)/customers/customer-interactions-tab.tsx:62`, `app/(app)/customers/customer-interactions-tab.tsx:81`, `app/(app)/customers/customer-interactions-tab.tsx:100`
 - Customer import summary rows: `app/(app)/customers/customer-import-summary.tsx:65`
-- Credit cards: `components/credits/credit-item-card.tsx:45`
+- Credit cards: `components/credits/credit-item-card.tsx:51`
 - 70 more uses with a literal `tone`, mostly neutral category labels in tables and drawers, found by the same rg command
 
 Tone use across the 95 tags: `domain` 16 (payment 4, stock 4, work 8), literal `tone` 54 (neutral 29, good 10, warning 12, danger 3, info 0), computed `tone` 25.

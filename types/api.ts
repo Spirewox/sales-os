@@ -115,6 +115,7 @@ export interface ApiCreditRecord {
   extension_count: number;
   flagged?: boolean;
   flag_reason?: string;
+  review_id?: string | null;
   payments: ApiCreditPayment[];
   due_date_extensions: ApiDueDateExtension[];
 }

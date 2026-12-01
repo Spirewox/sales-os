@@ -51,6 +51,8 @@ export interface SaleCreditRecord {
   extensionCount: number;
   flagged?: boolean;
   flagReason?: string;
+  /** The open review on this item; payments and changes are paused while set. */
+  reviewId?: string | null;
   payments: CreditPayment[];
   dueDateExtensions: DueDateExtension[];
 }

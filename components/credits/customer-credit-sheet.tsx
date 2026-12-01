@@ -11,6 +11,8 @@ import { ConfirmDialog, EmptyState, EntityDrawer, OverflowMenu, StatusBadge } fr
 import { CreditSheetSkeleton } from '@/components/ui/loading-skeletons';
 import { CreditItemCard } from './credit-item-card';
 import { ExtendDueDateForm, GeneralRepaymentForm, RecordPaymentForm } from './credit-forms';
+import { CreditReviewDrawer } from './credit-review-drawer';
+import { FlagCreditForm } from './flag-credit-form';
 import { creditProductLabel, fmt, fmtExact, formatDate, whatsAppHref } from './credit-utils';
 
 interface CustomerCreditSheetProps {
@@ -41,6 +43,8 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
   const [extendCredit, setExtendCredit] = useState<SaleCreditRecord | null>(null);
   const [showGeneralPayment, setShowGeneralPayment] = useState(false);
   const [writeOffTarget, setWriteOffTarget] = useState<SaleCreditRecord | null>(null);
+  const [flagTarget, setFlagTarget] = useState<SaleCreditRecord | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
 
   const openItems = useMemo(
     () => credits.filter(isOpenCredit).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
@@ -65,12 +69,17 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
   const whatsapp = whatsAppHref(phone);
   const location = customer?.location || summary?.hubName;
 
+  // Flagging opens a review (reason and advised action). An old flag with no review behind it can only be removed.
   const handleFlag = async (credit: SaleCreditRecord) => {
+    if (!credit.flagged) {
+      setFlagTarget(credit);
+      return;
+    }
     try {
       await flagCredit.mutateAsync({ creditId: credit.id });
-      toast.success(credit.flagged ? 'Flag removed.' : 'Flagged for review.');
-    } catch {
-      toast.error('Could not update flag.');
+      toast.success('Flag removed.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not remove the flag.');
     }
   };
 
@@ -172,6 +181,8 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
                       onFlag={() => handleFlag(credit)}
                       flagging={flagCredit.isPending}
                       onWriteOff={() => setWriteOffTarget(credit)}
+                      canFlag={can('credits.view')}
+                      onViewReview={credit.reviewId ? () => setReviewId(credit.reviewId ?? null) : undefined}
                     />
                   ))}
                 </ul>
@@ -205,6 +216,8 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
 
       {/* Forms sit above the drawer and are non-dismissible (Escape and backdrop do nothing). */}
       {paymentCredit && <RecordPaymentForm credit={paymentCredit} onClose={() => setPaymentCredit(null)} />}
+      {flagTarget && <FlagCreditForm credit={flagTarget} onClose={() => setFlagTarget(null)} />}
+      <CreditReviewDrawer reviewId={reviewId} onClose={() => setReviewId(null)} />
       {extendCredit && <ExtendDueDateForm credit={extendCredit} onClose={() => setExtendCredit(null)} />}
       {writeOffTarget && (
         <ConfirmDialog
