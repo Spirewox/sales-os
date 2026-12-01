@@ -17,7 +17,7 @@ Foundation: `@base-ui/react Popover` for the "More filters" panel, the rest hand
 Default: `docs/system/examples/filter-bar/default.tsx`, search for ingredients with one inline status filter and "24 ingredients".
 
 Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
-- Credits, customers owing: `app/(app)/credits/page.tsx:162`, search, filters, chips, Clear all, result count.
+- Credits, customers owing: `app/(app)/credits/page.tsx:168`, search, filters, chips, Clear all, result count.
 - Sales list, through the sales wrapper: `app/(app)/sales/sales-filter-bar.tsx:24`, search, period, five fields in `more`.
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
@@ -115,7 +115,7 @@ Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-search-label`: When `search` is passed, set `search.label` to "Search {records}" and the placeholder to the fields searched, because the placeholder disappears once someone types and the label is the field's only lasting name. Evidence: app 17/18 bars with search set a label apart from the placeholder, such as `app/(app)/customers/page.tsx:192`, stray `app/(app)/pos/pos-filter-bar.tsx:29`; principle wcag: 3.3.2 labels or instructions. Check: review.
   - Don't: `<FilterBar search={{ value: q, onChange: setQ }} />`
   - Do: `<FilterBar search={{ value: q, onChange: setQ, placeholder: 'Search name, phone, email, company', label: 'Search customers' }} />`
-- `rule/filter-bar-chip-label`: When a chip stands for a field filter, label it `{Field}: {value}` in sentence case, and a search chip `"{query}"` in quotes, because the chip row is the only place a filter set inside the closed panel stays visible. Evidence: app 9/11 chip builders use `{Field}: {value}` or `"{query}"`, such as `app/(app)/pos/transactions.tsx:54` and `app/(app)/credits/page.tsx:145`, strays `app/(app)/audit/page.tsx:147` ("By {name}") and `app/(app)/inventory/stock-tab.tsx:172` ("{n} SKUs"). Check: review.
+- `rule/filter-bar-chip-label`: When a chip stands for a field filter, label it `{Field}: {value}` in sentence case, and a search chip `"{query}"` in quotes, because the chip row is the only place a filter set inside the closed panel stays visible. Evidence: app 9/11 chip builders use `{Field}: {value}` or `"{query}"`, such as `app/(app)/pos/transactions.tsx:54` and `app/(app)/credits/page.tsx:151`, strays `app/(app)/audit/page.tsx:147` ("By {name}") and `app/(app)/inventory/stock-tab.tsx:172` ("{n} SKUs"). Check: review.
   - Don't: `{ key: 'till', label: tillLabel(till), onRemove }`
   - Do: `{ key: 'till', label: \`Till: ${tillLabel(till)}\`, onRemove }`
 - `rule/filter-bar-result-label`: When `resultLabel` is passed, write `{count} {noun}` with the singular noun for 1, and pass `undefined` while the list loads, because the line is announced on every change and a stale "0 sales" during a fetch is read as a result. Evidence: single use `components/app/filter-bar.tsx:80`; app 6/6 counted callers pass `undefined` while loading, such as `app/(app)/kitchen/jobs.tsx:172` and `app/(app)/audit/page.tsx:214`. Check: review.

@@ -8,6 +8,7 @@ import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
 import { currentMockUser } from '@/lib/mock-auth';
 import { hubInScope } from './scope';
 import * as db from './data';
+import { createReviewStore } from './credit-reviews';
 import { kitchenJobList, kitchenJobs } from './kitchen-fixtures';
 import { archiveProduct, filterProducts, restoreProduct } from './products';
 import { customerSearchFields, saveCustomer } from './customers';
@@ -20,6 +21,9 @@ import type { SavedReport } from '@/lib/reports';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
+// Flagged-credit reviews, kept in memory with the sample credits.
+const creditReviews = createReviewStore(db.credits as never);
+const reviewer = () => { const u = currentMockUser(); return { id: u.id, name: u.name, role: u.role }; };
 
 const { NOW, DAY } = db;
 
@@ -554,6 +558,8 @@ const GET_ROUTES: Route[] = [
   }],
   [/^suppliers\/([^/]+)$/, (m) => db.suppliers.find((s) => s._id === m[1]) ?? db.suppliers[0]],
   [/^credits\/summary$/, (_m, q) => creditSummary(q)],
+  [/^credit-reviews$/, (_m, q) => creditReviews.list(q, reviewer())],
+  [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
   [/^credits$/, (_m, q) => ok(db.credits.filter((c) => !q.get('customer_id') || c.customer_id === q.get('customer_id')))],
   [/^credits\/([^/]+)$/, (m) => ok(db.credits.find((c) => c.id === m[1]) ?? null)],
   [/^feedbacks$/, (_m, q) => ok(db.feedbacks.filter((f) => !q.get('status') || f.status === q.get('status')))],
@@ -616,6 +622,14 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     return { status: 200, data: ok([], { meta: { page: 1, limit: 20, total: 0, totalPages: 1, hasMore: false } }) };
   }
   if (path === 'auth/login') return { status: 200, data: ok({ ...currentMockUser() }) };
+  // Flagged-credit reviews: read one, raise, decide, withdraw.
+  if (path.startsWith('credit-reviews/') || path === 'credit-reviews') {
+    const one = path.match(/^credit-reviews\/([^/]+)$/);
+    if (method === 'get' && one) return creditReviews.get(one[1], reviewer());
+    if (method === 'post' && path === 'credit-reviews') return creditReviews.raise((body ?? {}) as never, reviewer());
+    const act = path.match(/^credit-reviews\/([^/]+)\/(decide|cancel)$/);
+    if (method === 'post' && act) return act[2] === 'decide' ? creditReviews.decide(act[1], (body ?? {}) as never, reviewer()) : creditReviews.cancel(act[1], reviewer());
+  }
   if (path === 'pos/live-ticket') return { status: 200, data: ok(null) };
   // Explore Build: the Sales dataset over the sample sales, for the period and location in the body.
   if (method === 'post' && (path === 'insights/explore/query' || path === 'insights/explore/query-many' || path === 'insights/explore/field-values')) {

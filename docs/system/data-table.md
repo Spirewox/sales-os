@@ -18,9 +18,9 @@ Foundation: hand-rolled on the native `table` element, with `Skeleton` from `com
 ## Examples
 Default: `docs/system/examples/data-table/default.tsx`.
 
-Real uses, 38 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 41 call sites in total.
+Real uses, 39 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 42 call sites in total. The newest is the Credits page's flagged credits waiting for review, `app/(app)/credits/page.tsx:183`.
 
-- Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:172`
+- Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:183`
 - Customers, server pages and server sort: `app/(app)/customers/page.tsx:219`
 - Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:170`
 - Inventory stock, the one table with bulk selection: `app/(app)/inventory/stock-tab.tsx:231`
@@ -123,7 +123,7 @@ gen-docs writes the tables for DataTable, RowAction and TableFooter from the typ
 - `rule/data-table-right-figures`: When a column holds amounts, counts or percentages, set `align: "right"` on it instead of left-aligning figures, because right-aligned cells get `tabular-nums` (`components/app/data-table.tsx:202`), so digits line up down the column and do not jitter on re-sort. Evidence: principle platform: tabular figures in Geist, the visual rule "Figures use tabular-nums" in `app/globals.css:10`. Check: review.
   - Don't: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed) }`
   - Do: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed), align: "right", mobile: "value" }`
-- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:185`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:72`, calls a supplier and is in the run report. Check: review.
+- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:210`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:72`, calls a supplier and is in the run report. Check: review.
   - Don't: `<RowAction href={`tel:${r.phone}`}>Call</RowAction>`
   - Do: `<RowAction href={whatsAppHref(r.phone)} external ariaLabel={`WhatsApp ${r.customerName}`}>WhatsApp</RowAction>`
 

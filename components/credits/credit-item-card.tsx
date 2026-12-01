@@ -21,12 +21,16 @@ type Props = {
   flagging?: boolean;
   /** Clears a balance under ₦1 without a payment. Shown only when the balance qualifies. */
   onWriteOff?: () => void;
+  /** Can flag this item for review. */
+  canFlag?: boolean;
+  /** Opens the item's open review. */
+  onViewReview?: () => void;
 };
 
 const btn = 'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5';
 
 /** One credit item: summary row, inline Pay / Extend / Flag, and an expandable history. */
-export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false, onWriteOff }: Readonly<Props>) {
+export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false, onWriteOff, canFlag = canRecordPayment, onViewReview }: Readonly<Props>) {
   const late = credit.status === 'Overdue' ? daysLate(credit.dueDate) : null;
   const paidSoFar = credit.originalAmount - credit.amountOwed;
   const rawPct = credit.originalAmount > 0 ? Math.round((paidSoFar / credit.originalAmount) * 100) : 0;
@@ -34,7 +38,9 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
   const paidPct = credit.amountOwed > 0 ? Math.min(rawPct, 99) : rawPct;
   const isOpen = credit.status !== 'Clear' && credit.status !== 'Voided';
   const detailsId = `credit-${credit.id}-details`;
-  const showWriteOff = isOpen && canRecordPayment && !!onWriteOff && canWriteOffBalance(credit.status, credit.amountOwed);
+  // An open review pauses payments, write-offs and due-date changes until a reviewer decides.
+  const underReview = !!credit.reviewId;
+  const showWriteOff = isOpen && !underReview && canRecordPayment && !!onWriteOff && canWriteOffBalance(credit.status, credit.amountOwed);
 
   return (
     <li className={cn('overflow-hidden rounded-xl border bg-card', credit.status === 'Overdue' && 'border-destructive/40')}>
@@ -43,7 +49,8 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-sm font-medium">{creditProductLabel(credit)}</span>
             <StatusBadge tone={creditTone(credit.status)}>{credit.status}</StatusBadge>
-            {credit.flagged && <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Flagged</StatusBadge>}
+            {underReview ? <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Under review</StatusBadge>
+              : credit.flagged && <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Flagged</StatusBadge>}
             {credit.extensionCount > 0 && (
               <StatusBadge tone="neutral">{credit.extensionCount} extension{credit.extensionCount !== 1 ? 's' : ''}</StatusBadge>
             )}
@@ -64,7 +71,8 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2">
-        {isOpen && canRecordPayment && (
+        {isOpen && underReview && <span className="text-xs text-muted-foreground">Payments paused while under review</span>}
+        {isOpen && !underReview && canRecordPayment && (
           <button type="button" onClick={onRecordPayment} className={cn(btn, 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10')}>
             <Wallet aria-hidden /> Pay
           </button>
@@ -74,15 +82,20 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
             <CircleSlash aria-hidden /> Write off {fmtExact(credit.amountOwed)}
           </Button>
         )}
-        {isOpen && canExtend && (
+        {isOpen && !underReview && canExtend && (
           <button type="button" onClick={onExtend} className={cn(btn, 'bg-background hover:bg-muted')}>
             <CalendarClock aria-hidden /> Extend
           </button>
         )}
-        {isOpen && canRecordPayment && (
-          <button type="button" onClick={onFlag} disabled={flagging} aria-pressed={!!credit.flagged} className={cn(btn, 'bg-background hover:bg-muted', credit.flagged && 'border-warning/50 text-warning')}>
+        {isOpen && underReview && onViewReview && (
+          <Button variant="outline" onClick={onViewReview} className="text-xs [&_svg]:size-3.5">
+            <Flag aria-hidden /> View review
+          </Button>
+        )}
+        {isOpen && !underReview && canFlag && (
+          <button type="button" onClick={onFlag} disabled={flagging} className={cn(btn, 'bg-background hover:bg-muted', credit.flagged && 'border-warning/50 text-warning')}>
             {flagging ? <Loader2 aria-hidden className="animate-spin" /> : <Flag aria-hidden />}
-            {credit.flagged ? 'Remove flag' : 'Flag'}
+            {credit.flagged ? 'Remove flag' : 'Flag for review'}
           </button>
         )}
         <button type="button" onClick={onToggle} aria-expanded={expanded} aria-controls={detailsId} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">

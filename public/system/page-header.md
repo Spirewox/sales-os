@@ -19,7 +19,7 @@ Default: `docs/system/examples/page-header/default.tsx`.
 
 Real uses, 13 call sites (`rg -n "<PageHeader\b" app components lib --glob '!components/app/**'`):
 - Analytics, title, description and tabs: `app/(app)/analytics/page.tsx:93`.
-- Credits, title and description only: `app/(app)/credits/page.tsx:154`.
+- Credits, title and description only: `app/(app)/credits/page.tsx:160`.
 - Kitchen, one secondary and one primary button, tabs: `app/(app)/kitchen/page.tsx:109`.
 - Dashboard, two secondary links and one primary link, two overflow menus split by width: `app/(app)/_dashboard/dashboard-content.tsx:75`.
 - Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:99`.

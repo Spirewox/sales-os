@@ -1,0 +1,77 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { axiosGet, axiosPost } from '@/lib/api';
+import { HAS_API, requireApi } from '@/lib/require-api';
+import { mapCreditReview, type ApiCreditReview, type ReviewActionInput, type ReviewReason } from '@/lib/credit-reviews';
+
+export const CREDIT_REVIEWS_KEY = ['creditReviews'] as const;
+
+/** A decision can move or void a sale, so refresh everything that shows credits, sales or customers. */
+function invalidateAfterReview(qc: ReturnType<typeof useQueryClient>) {
+  for (const key of ['creditReviews', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'customers', 'customer']) {
+    void qc.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/** Reviews at the person's locations: open ones by default, or one credit's history. */
+export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'rejected' | 'cancelled' | 'all'; creditId?: string } = {}, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...CREDIT_REVIEWS_KEY, filters],
+    enabled: HAS_API && (options.enabled ?? true),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (filters.status) params.set('status', filters.status);
+      if (filters.creditId) params.set('credit_id', filters.creditId);
+      const qs = params.toString();
+      const res = await axiosGet(`credit-reviews${qs ? `?${qs}` : ''}`, true) as { data?: ApiCreditReview[]; can_review?: boolean };
+      return { reviews: (res.data ?? []).map(mapCreditReview), canReview: !!res.can_review };
+    },
+  });
+}
+
+export function useCreditReview(id: string | null) {
+  return useQuery({
+    queryKey: [...CREDIT_REVIEWS_KEY, 'one', id],
+    enabled: HAS_API && !!id,
+    queryFn: async () => {
+      const res = await axiosGet(`credit-reviews/${encodeURIComponent(id!)}`, true) as { data: ApiCreditReview };
+      return mapCreditReview(res.data);
+    },
+  });
+}
+
+export function useRaiseCreditReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { creditId: string; reason: ReviewReason; note: string; advised: ReviewActionInput }) => {
+      requireApi();
+      const res = await axiosPost('credit-reviews', { credit_id: input.creditId, reason: input.reason, note: input.note, advised: input.advised }, true) as { data: ApiCreditReview };
+      return mapCreditReview(res.data);
+    },
+    onSuccess: () => invalidateAfterReview(qc),
+  });
+}
+
+export function useDecideCreditReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; decision: 'approve' | 'reject'; action?: ReviewActionInput; note?: string }) => {
+      requireApi();
+      const res = await axiosPost(`credit-reviews/${encodeURIComponent(input.id)}/decide`, { decision: input.decision, action: input.action, note: input.note || undefined }, true) as { message?: string; data: ApiCreditReview };
+      return { review: mapCreditReview(res.data), message: res.message };
+    },
+    onSuccess: () => invalidateAfterReview(qc),
+  });
+}
+
+export function useCancelCreditReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      requireApi();
+      await axiosPost(`credit-reviews/${encodeURIComponent(id)}/cancel`, {}, true);
+    },
+    onSuccess: () => invalidateAfterReview(qc),
+  });
+}

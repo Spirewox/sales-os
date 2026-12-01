@@ -72,6 +72,7 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
     extensionCount: row.extension_count ?? 0,
     flagged: row.flagged,
     flagReason: row.flag_reason,
+    reviewId: row.review_id ?? null,
     payments: (row.payments ?? []).map((p) => ({
       id: p.id,
       date: toDateStr(p.date),

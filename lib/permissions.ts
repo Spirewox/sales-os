@@ -40,6 +40,7 @@ export const ALL_PERMISSIONS = [
   'credits.view',
   'credits.record_payment',
   'credits.set_due_date',
+  'credits.review_flags',
   'interactions.view',
   'interactions.create',
   'interactions.resolve',
@@ -149,6 +150,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'credits.view', label: 'View credit records' },
       { key: 'credits.record_payment', label: 'Record payment' },
       { key: 'credits.set_due_date', label: 'Set due dates' },
+      { key: 'credits.review_flags', label: 'Review flagged credits' },
     ],
   },
   {
@@ -218,6 +220,7 @@ export const PERMISSION_MAP: Record<Permission, string> = {
   'credits.view': 'view_credit',
   'credits.record_payment': 'record_payment',
   'credits.set_due_date': 'set_due_date',
+  'credits.review_flags': 'review_credit_flags',
   'interactions.view': 'view_interactions',
   'interactions.create': 'log_interaction',
   'interactions.resolve': 'resolve_interaction',
