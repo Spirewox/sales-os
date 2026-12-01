@@ -571,6 +571,10 @@ const GET_ROUTES: Route[] = [
     const { rows: page, meta } = paginate(rows, q, 25);
     return ok({ items: page, pagination: meta, summary: { total: rows.length, bulk: 0, sales: rows.filter((l) => l.entity_type === 'Sale').length, inventory: 0, customers: rows.filter((l) => l.entity_type === 'Customer').length } });
   }],
+  [/^kitchen\/recipes$/, () => ok([
+    { _id: 'rec_noodles', name: 'Noodles', category: 'Mains', yield_qty: 40, yield_unit: 'Portion', lines: [], notes: '', archived: false, batch_cost: 52_000, cost_per_portion: 1_300, price_at_100_markup: 2_600 },
+    { _id: 'rec_akara', name: 'Akara and Custard', category: 'Breakfast', yield_qty: 60, yield_unit: 'scoops', lines: [], notes: '', archived: false, batch_cost: 30_000, cost_per_portion: 500, price_at_100_markup: 1_000 },
+  ])],
   [/^kitchen\/jobs$/, (_m, q) => kitchenJobList(q)],
   [/^kitchen\/jobs\/([^/]+)$/, (m) => ok(kitchenJobs().find((j) => j._id === m[1]) ?? null)],
   [/^kitchen\/jobs\/([^/]+)\/events$/, (m) => ok([{ _id: `ev-${m[1]}`, job: m[1], at: new Date().toISOString(), by: 'u-1', by_name: 'Ada', type: 'create', text: 'Job created', data: null }])],
