@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { StatusBadge, type Tone } from '@/components/app';
 import { cn } from '@/lib/utils';
@@ -85,24 +85,54 @@ export function MoneyInput({ id, value, onChange, placeholder = '0', disabled, c
   );
 }
 
-export function NumberInput({ id, value, onChange, min = 0, step = 1, disabled, className, ariaLabel, suffix }: {
-  id?: string; value: number | null | undefined; onChange: (v: number) => void; min?: number; step?: number; disabled?: boolean; className?: string; ariaLabel?: string; suffix?: string;
+const DECIMAL_DRAFT = /^\d*\.?\d*$/;
+
+/**
+ * A number field with an optional unit shown beside the number, never on top of it, so what is
+ * typed always shows whatever the unit's length. A text field with a decimal keypad: no spin
+ * arrows to nudge by accident, and it can be emptied while typing; an empty field becomes `min`
+ * when it loses focus.
+ */
+export function NumberInput({ id, value, onChange, min = 0, disabled, className, ariaLabel, suffix, invalid }: {
+  id?: string; value: number | null | undefined; onChange: (v: number) => void; min?: number;
+  /** Kept for call sites; the field no longer has spin arrows. */
+  step?: number;
+  disabled?: boolean; className?: string; ariaLabel?: string; suffix?: string; invalid?: boolean;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? (value == null || Number.isNaN(value) ? '' : String(value));
   return (
-    <div className={cn('relative', className)}>
+    <div
+      className={cn(
+        inputClass,
+        'flex items-center gap-2 focus-within:outline-2 focus-within:outline-primary',
+        invalid && 'border-warning',
+        disabled && 'opacity-60',
+        className,
+      )}
+    >
       <input
         id={id}
-        type="number"
+        type="text"
         inputMode="decimal"
+        autoComplete="off"
         aria-label={ariaLabel}
-        min={min}
-        step={step}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
-        className={cn(inputClass, 'tabular-nums', suffix && (suffix.length > 4 ? 'pr-24' : 'pr-9'))}
-        value={value == null || Number.isNaN(value) ? '' : value}
-        onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))}
+        className="h-full min-w-0 flex-1 bg-transparent tabular-nums outline-none"
+        value={shown}
+        onChange={(e) => {
+          const text = e.target.value.replace(/,/g, '').trim();
+          if (!DECIMAL_DRAFT.test(text)) return;
+          setDraft(text);
+          if (text !== '' && text !== '.') onChange(Number(text));
+        }}
+        onBlur={() => {
+          if (draft === '' || draft === '.') onChange(min);
+          setDraft(null);
+        }}
       />
-      {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 whitespace-nowrap text-xs text-muted-foreground">{suffix}</span>}
+      {suffix && <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{suffix}</span>}
     </div>
   );
 }

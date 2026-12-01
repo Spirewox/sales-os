@@ -181,6 +181,20 @@ function NoRecipes() {
   );
 }
 
+/** The most of one dish the server takes per pack, guest or tray. */
+export const MAX_PER_UNIT = 1000;
+/** Above this, ask the person to check: more is possible but usually a typo. */
+const LIKELY_PER_UNIT = 20;
+
+/** A note under a dish whose amount per pack is too high to save, or high enough to be a typo. */
+export function perUnitCheck(amount: number | null | undefined, unit: string | null | undefined, per: string): string | null {
+  if (amount == null || !Number.isFinite(amount) || amount <= LIKELY_PER_UNIT) return null;
+  const what = `${amount.toLocaleString('en-NG')} ${(unit || 'portions').toLowerCase()} ${per}`;
+  return amount > MAX_PER_UNIT
+    ? `${what} is more than the ${MAX_PER_UNIT.toLocaleString('en-NG')} the kitchen allows. Check the amount.`
+    : `${what}. Check this is right.`;
+}
+
 export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInput }) {
   const recipes = useKitchenRecipes();
   const menu = input.menu ?? [];
@@ -194,17 +208,21 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
       <div className="space-y-2">
         {menu.map((m, i) => {
           const r = options.find((o) => String(o._id) === m.recipe);
+          const check = perUnitCheck(m.per_unit, r?.yield_unit, per);
           return (
-            <div key={i} className="grid grid-cols-[1fr_7rem_auto] items-end gap-2">
-              <RowField index={i} noun="Dish" label="Dish" htmlFor={`dish-${i}`}>
-                <select id={`dish-${i}`} className={inputClass} value={m.recipe} onChange={(e) => update(i, { recipe: e.target.value })}>
-                  {options.map((o) => <option key={o._id} value={o._id}>{o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}</option>)}
-                </select>
-              </RowField>
-              <RowField index={i} noun="Dish" label={`Amount ${per}`} htmlFor={`per-${i}`}>
-                <NumberInput id={`per-${i}`} value={m.per_unit} step={0.5} onChange={(v) => update(i, { per_unit: v })} suffix={r?.yield_unit?.slice(0, 6)} />
-              </RowField>
-              <button type="button" className={btnGhost} aria-label={`Remove dish ${i + 1}${r ? `, ${r.name}` : ''}`} onClick={() => set({ menu: menu.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></button>
+            <div key={i} className="space-y-1">
+              <div className="flex items-end gap-2">
+                <RowField index={i} noun="Dish" label="Dish" htmlFor={`dish-${i}`} className="min-w-0 flex-1">
+                  <select id={`dish-${i}`} className={inputClass} value={m.recipe} onChange={(e) => update(i, { recipe: e.target.value })}>
+                    {options.map((o) => <option key={o._id} value={o._id}>{o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}</option>)}
+                  </select>
+                </RowField>
+                <RowField index={i} noun="Dish" label={`Amount ${per}`} htmlFor={`per-${i}`} className="w-36 shrink-0">
+                  <NumberInput id={`per-${i}`} value={m.per_unit} onChange={(v) => update(i, { per_unit: v })} suffix={r?.yield_unit ?? undefined} invalid={!!check} />
+                </RowField>
+                <button type="button" className={btnGhost} aria-label={`Remove dish ${i + 1}${r ? `, ${r.name}` : ''}`} onClick={() => set({ menu: menu.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></button>
+              </div>
+              {check && <p className="text-xs text-warning" aria-live="polite">{check}</p>}
             </div>
           );
         })}

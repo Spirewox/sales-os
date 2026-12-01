@@ -11,7 +11,7 @@ import type { KitchenMode } from '@/lib/kitchen-costing';
 import { isEditableStage, MODE_LABELS, type KitchenJob, type KitchenJobInput, type KitchenLabourLine, type KitchenOverheadLine } from '@/lib/kitchen-types';
 import { btnGhost, btnSecondary } from './kitchen-ui';
 import { useJobCosting } from './use-job-costing';
-import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MenuFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
+import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MAX_PER_UNIT, MenuFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
 
 export type JobFormMode = 'new' | 'quick' | 'edit';
 
@@ -151,7 +151,10 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
     return mode === 'edit' ? out : { ...out, hub_id: hubId };
   };
 
-  const confirmBlocker = noOutlet
+  const tooMuch = !quick && (input.menu ?? []).some((m) => (m.per_unit ?? 0) > MAX_PER_UNIT);
+  const confirmBlocker = tooMuch
+    ? `Each dish can have up to ${MAX_PER_UNIT.toLocaleString('en-NG')} ${MODE_LABELS[input.mode ?? 'packs'].per}. Check the amounts.`
+    : noOutlet
     ? 'Add an outlet (Settings › Hubs) before taking kitchen jobs.'
     : !(ticket.total > 0) ? 'Add a menu or dishes with a price first.' : !input.customer_name?.trim() && !input.customer_id ? 'Add the customer first.' : null;
 
@@ -189,11 +192,11 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const secondary = (
     <span className="flex flex-wrap items-center gap-2">
       {mode === 'edit' ? (
-        isDraftish && <button type="button" className={btnSecondary} disabled={saving} onClick={() => void save('draft')}>Save changes</button>
+        isDraftish && <button type="button" className={btnSecondary} disabled={saving || tooMuch} onClick={() => void save('draft')}>Save changes</button>
       ) : (
         <>
-          <button type="button" className={btnGhost} disabled={saving || noOutlet} onClick={() => void save('draft')}>Save draft</button>
-          {!quick && <button type="button" className={btnSecondary} disabled={saving || noOutlet || !(ticket.total > 0)} onClick={() => void save('quote')}>Save as quote</button>}
+          <button type="button" className={btnGhost} disabled={saving || noOutlet || tooMuch} onClick={() => void save('draft')}>Save draft</button>
+          {!quick && <button type="button" className={btnSecondary} disabled={saving || noOutlet || tooMuch || !(ticket.total > 0)} onClick={() => void save('quote')}>Save as quote</button>}
         </>
       )}
     </span>
