@@ -1,4 +1,4 @@
-import { DataBundle, EntityKind, listEntities } from './insights';
+import { DataBundle, EntityKind, listEntities, type CompareResult } from './insights';
 import { DATASETS, Dataset, Filter, fieldValues, runQuery, FieldDef, NumFilter, DateRange, FoundRecord, findRecords, latestActivity } from './explore';
 
 /**
@@ -219,6 +219,24 @@ function detectCompare(q: string, bundle: DataBundle): { kind: EntityKind; aId: 
   return null;
 }
 
+export type AskValueKind = 'money' | 'number';
+/** How a figure in an answer is shown: percentages are stored as numbers and shown with a % sign. */
+export type AskShowKind = AskValueKind | 'percent';
+export type AskBlock =
+  | { type: 'text'; text: string }
+  | { type: 'kpis'; periodLabel: string; compareLabel?: string; items: { label: string; kind: AskShowKind | 'label'; value: number; text?: string; deltaPct?: number | null }[] }
+  | { type: 'chart'; title: string; kind: 'column' | 'bar' | 'line' | 'grouped_column' | 'stacked_column'; measureLabel: string; measureKind: AskValueKind; groupLabel: string; points?: { label: string; value: number }[]; categories?: string[]; series?: { label: string; values: number[] }[] }
+  | { type: 'table'; title: string; columns: { label: string; kind: 'text' | AskShowKind }[]; rows: (string | number)[][]; truncated: boolean }
+  | { type: 'records'; title: string; records: FoundRecord[]; matched: number; shown: number; entityLabel: string; sortLabel: string };
+
+/** One saved conversation in the Ask list. */
+export interface AskThreadSummary { id: string; title: string; archived: boolean; turn_count: number; last_asked_at: string; user_name: string; mine: boolean }
+/** A saved conversation with its turns. A stale turn was answered under access the person no longer has. */
+export interface AskThreadDetail {
+  id: string; title: string; archived: boolean; user_name: string; mine: boolean;
+  turns: { id: string; question: string; asked_at: string; stale: boolean; answer: AskResult | null; scope: { hub_id?: string; period?: string; date_from?: string; date_to?: string } }[];
+}
+
 export interface AskResult {
   ok: boolean;
   mode: 'aggregate' | 'find';
@@ -232,6 +250,18 @@ export interface AskResult {
   narrative: string;
   understoodAs: string;
   compare?: { kind: EntityKind; aId: string; bId: string };
+  /** The comparison worked out by the server, with metrics the person cannot see left out. */
+  compareResult?: CompareResult;
+  /** Agent answers: what to show, in order. Rule-engine answers leave it out. */
+  blocks?: AskBlock[];
+  /** "How I worked this out": what the server actually queried, in plain words. */
+  steps?: string[];
+  followUps?: string[];
+  engine?: 'agent' | 'rules';
+  /** The answer as a report to open or save, when it maps onto one exactly. */
+  report?: { dataset: string; measures: string[]; groupBy: string; filters: Filter[]; chart: 'column' | 'line' };
+  thread_id?: string;
+  turn_id?: string;
   // find mode
   records?: FoundRecord[];
   find?: { matched: number; shown: number; totalAmount: number; amountKind: 'money' | 'number'; entityLabel: string; sortLabel: string };

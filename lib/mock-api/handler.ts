@@ -16,11 +16,14 @@ import { filterUsers, saveUser } from './users';
 import { buildReport } from './reports';
 import { deleteSavedReport, saveReport, updateSavedReport } from './saved-reports';
 import { mockFieldValues, runMockExplore, type ExploreBody, type ExploreContext } from './explore';
+import { askInThread, createAskStore, getThread, listThreads, updateThread } from './ask';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
+/** Ask threads for this browser session, kept in memory until a reload. */
+const askStore = createAskStore();
 // Flagged-credit reviews, kept in memory with the sample credits.
 const creditReviews = createReviewStore(db.credits as never);
 const reviewer = () => { const u = currentMockUser(); return { id: u.id, name: u.name, role: u.role }; };
@@ -617,6 +620,25 @@ const GET_ROUTES: Route[] = [
 ];
 
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
+  // Ask: agent-shaped answers from the sample sales, and the persona's saved threads (no model called).
+  if (path === 'insights/ask' || path.startsWith('insights/ask/')) {
+    const u = currentMockUser();
+    const asker = { id: u.id, name: u.name, permissions: u.permissions, isAdmin: u.roleName === 'company_admin' };
+    const notFound = { status: 404, data: { message: 'Thread not found' } };
+    if (method === 'post' && path === 'insights/ask') {
+      const b = (body ?? {}) as Record<string, unknown>;
+      const scope = new URLSearchParams(['hub_id', 'period', 'date_from', 'date_to'].flatMap((k) => (typeof b[k] === 'string' ? [[k, b[k] as string]] : [])));
+      const ctx: ExploreContext = { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h ?? undefined) };
+      return { status: 200, data: ok(askInThread(askStore, db, asker, b, ctx, new Date().toISOString())) };
+    }
+    if (method === 'get' && path === 'insights/ask/threads') {
+      const list = listThreads(askStore, asker, q);
+      return list ? { status: 200, data: ok(list) } : { status: 403, data: { message: 'Only a company admin can see everyone\'s questions' } };
+    }
+    const id = path.match(/^insights\/ask\/threads\/([^/]+)$/)?.[1];
+    if (id && method === 'get') { const t = getThread(askStore, asker, id); return t ? { status: 200, data: ok(t) } : notFound; }
+    if (id && method === 'patch') { const t = updateThread(askStore, asker, id, (body ?? {}) as { archived?: boolean; title?: string }); return t ? { status: 200, data: ok(t) } : notFound; }
+  }
   if (method === 'get') {
     for (const [re, fn] of GET_ROUTES) {
       const m = path.match(re);
@@ -710,8 +732,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     try { body = JSON.parse(body); } catch { /* keep string */ }
   }
   const method = (config.method ?? 'get').toLowerCase();
-  // Small delay so loading states are visible but brief.
-  await new Promise((r) => setTimeout(r, 150 + Math.random() * 200));
+  // Small delay so loading states are visible but brief. Ask takes a little longer, like the agent.
+  await new Promise((r) => setTimeout(r, path === 'insights/ask' ? 1_500 : 150 + Math.random() * 200));
   const res = route(method, path.replace(/\/$/, ''), q, body);
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });

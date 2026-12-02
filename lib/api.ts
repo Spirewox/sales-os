@@ -13,8 +13,13 @@ const authConfig = (withAuth?: boolean) => ({
   timeout: REQUEST_TIMEOUT_MS,
 });
 
+/** A request that got no answer in time. Says what happened, not what the person did wrong. */
+const TIMEOUT_MESSAGE = 'Sales OS took too long to respond. Check your connection and try again.';
+/** The same for uploads, where a smaller file is a real way out. */
+const UPLOAD_TIMEOUT_MESSAGE = 'The upload took too long. Check your connection, or try a smaller file.';
+
 /** Prefer Nest `message` (string or validation array); fall back for timeouts/network. */
-function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred'): string {
+function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred', timeoutMessage = TIMEOUT_MESSAGE): string {
   const data = error.response?.data as { message?: string | string[] } | string | undefined;
   if (typeof data === 'string' && data.trim()) return data;
   const raw =
@@ -30,7 +35,7 @@ function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred'): s
   }
   if (typeof raw === 'string' && raw.trim()) return raw;
   if (error.code === 'ECONNABORTED' || /timeout/i.test(error.message)) {
-    return 'Request timed out. Try again with a smaller file or a stronger connection.';
+    return timeoutMessage;
   }
   if (!error.response && error.message) return error.message;
   return fallback;
@@ -153,7 +158,7 @@ export const axiosPostForm = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw new Error(axiosErrorMessage(error, undefined, UPLOAD_TIMEOUT_MESSAGE));
     }
     throw error;
   }
