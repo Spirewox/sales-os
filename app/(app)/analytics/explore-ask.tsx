@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, Bookmark, Calendar, ChevronRight, Loader2, Plus, RotateCcw, Search, Send, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Bookmark, Calendar, ChevronRight, History, Loader2, Plus, RotateCcw, Search, Send, Sparkles } from 'lucide-react';
 import {
   useArchiveAskThread,
   useAskInsight,
@@ -23,9 +23,10 @@ import { InsightButton } from '@/components/insight-button';
 import { EmptyState, KpiStrip, Segmented, StatusBadge } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { Panel } from './analytics-ui';
 import { SaveReportDialog } from './save-report-dialog';
-import { Chip, DataGrid, ExampleList, MultiSeriesChart, Pending, ResultChart, TwoPane, fmtShort, toChartKind } from './explore-shared';
+import { Chip, DataGrid, ExampleList, MultiSeriesChart, Pending, ResultChart, TwoPane, fmtPercent, fmtShort, toChartKind } from './explore-shared';
 
 export type SeedQuery = { dataset: string; measure: string; measures?: string[]; groupBy: string; filters: Filter[] };
 
@@ -41,12 +42,14 @@ export function ExploreAsk({ scope, initialQ, onRefine }: Readonly<{ scope: Insi
   const [view, setView] = useState<AskThreadView>('mine');
   const [asking, setAsking] = useState<string | null>(null);
   const [lastAsked, setLastAsked] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
   const askMut = useAskInsight();
   const compareMut = useCompareInsight();
   const threads = useAskThreads(view);
   const thread = useAskThread(threadId);
   const archive = useArchiveAskThread();
   const pending = askMut.isPending;
+  const latestRef = useRef<HTMLElement>(null);
   // Another person's thread is read-only: a question asked while it is open starts a thread of your own.
   const ownThread = !threadId || !thread.data || thread.data.mine;
 
@@ -72,7 +75,8 @@ export function ExploreAsk({ scope, initialQ, onRefine }: Readonly<{ scope: Insi
     setQ('');
     submit(question, into);
   };
-  const startNew = () => { setThreadId(null); askMut.reset(); compareMut.reset(); setQ(''); };
+  const startNew = () => { setThreadId(null); askMut.reset(); compareMut.reset(); setQ(''); setHistoryOpen(false); };
+  const open = (id: string) => { setThreadId(id); askMut.reset(); setHistoryOpen(false); };
 
   // A question in the URL (?ask=, e.g. from an old /insights link) runs once on arrival.
   useEffect(() => {
@@ -80,50 +84,77 @@ export function ExploreAsk({ scope, initialQ, onRefine }: Readonly<{ scope: Insi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialQ]);
 
+  // A new answer scrolls into view from its question, as in a chat.
+  useEffect(() => {
+    if (!askMut.data) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    latestRef.current?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  }, [askMut.data]);
+
   const error = (askMut.error instanceof Error && askMut.error.message) || null;
   const turns = thread.data?.turns ?? [];
   // The answer just given, until the thread reloads with it.
-  const latest = askMut.data && askMut.data.thread_id === threadId && !turns.some((t) => t.id === askMut.data?.turn_id) ? askMut.data : null;
-  const answerFor = (r: AskResult) => <AskAnswer result={r} cmp={r.compareResult ?? (r === askMut.data ? compareMut.data : undefined)} comparing={r === askMut.data && compareMut.isPending} onRefine={onRefine} onAsk={(f) => run(f)} disabled={pending} />;
+  const latest = askMut.data && (!threadId || askMut.data.thread_id === threadId) && !turns.some((t) => t.id === askMut.data?.turn_id) ? askMut.data : null;
+  const answerFor = (r: AskResult) => <AskAnswer result={r} cmp={r.compareResult ?? (r === askMut.data ? compareMut.data : undefined)} comparing={r === askMut.data && compareMut.isPending} onRefine={onRefine} />;
+  // Suggested next questions come from the newest answer only, and sit above the box, like suggested replies.
+  const newest = latest ?? [...turns].reverse().find((t) => t.answer)?.answer ?? null;
+  const followUps = !pending && ownThread ? newest?.followUps ?? [] : [];
+  const conversation = !!threadId || !!asking || !!askMut.data;
 
   const viewOptions = [
     { id: 'mine' as const, label: 'Mine' },
     { id: 'archived' as const, label: 'Archived' },
     ...(isAdmin ? [{ id: 'everyone' as const, label: 'Everyone' }] : []),
   ];
-  const controls = (
-    <>
-      <ExampleList title="Try asking" featured={EXAMPLES} all={ASK_EXAMPLES} onPick={(x) => run(x)} disabled={pending} />
-      <section className="rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Your questions</h3>
-          <Segmented value={view} onChange={setView} options={viewOptions} label="Which questions" />
-        </div>
-        <ThreadList threads={threads.data} loading={threads.isLoading} activeId={threadId} showOwner={view === 'everyone'} onOpen={(id) => { setThreadId(id); askMut.reset(); }} />
-      </section>
-    </>
+  const history = (
+    <section className="rounded-xl border bg-card p-4" aria-label="Your questions">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Your questions</h3>
+        <Button type="button" variant="ghost" size="xs" onClick={startNew}>
+          <Plus aria-hidden /> Ask a new question
+        </Button>
+      </div>
+      <Segmented className="mt-3" value={view} onChange={setView} options={viewOptions} label="Which questions" />
+      <ThreadList threads={threads.data} loading={threads.isLoading} activeId={threadId} showOwner={view === 'everyone'} onOpen={open} />
+    </section>
   );
 
-  let results;
-  if (threadId) {
-    const t = thread.data;
-    results = (
-      <>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="min-w-0 truncate text-sm font-semibold">{t?.title ?? 'Loading the conversation…'}</h3>
-          <div className="flex shrink-0 items-center gap-3">
-            {t && !t.mine && <span className="text-xs text-muted-foreground">Asked by {t.user_name}</span>}
-            {t?.mine && (
-              <Button type="button" variant="ghost" size="xs" disabled={archive.isPending} onClick={() => archive.mutate({ id: t.id, archived: !t.archived }, { onSuccess: startNew })}>
-                {t.archived ? 'Restore conversation' : 'Archive conversation'}
-              </Button>
-            )}
-            <Button type="button" variant="ghost" size="xs" onClick={startNew}>
-              <Plus aria-hidden /> Ask a new question
+  const t = thread.data;
+  const welcome = (
+    <div className="space-y-4">
+      <div className="rounded-xl border bg-card">
+        <EmptyState icon={<Sparkles />} title="Ask about your business" description="Sales, customers, stock, suppliers, credit, kitchen jobs or the tills. Answers use the location and period above." size="compact" />
+      </div>
+      <ExampleList title="Try asking" featured={EXAMPLES} all={ASK_EXAMPLES} onPick={(x) => run(x)} disabled={pending} />
+    </div>
+  );
+
+  const results = (
+    <div className="flex min-h-full flex-col gap-4">
+      {/* On phones the list of questions sits behind a button, so the conversation gets the screen. */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button type="button" variant="outline" size="sm" className="lg:hidden" aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>
+          <History aria-hidden /> Your questions
+        </Button>
+        <div className="ml-auto flex items-center gap-3">
+          {t && !t.mine && <span className="text-xs text-muted-foreground">Asked by {t.user_name}</span>}
+          {t?.mine && (
+            <Button type="button" variant="ghost" size="xs" disabled={archive.isPending} onClick={() => archive.mutate({ id: t.id, archived: !t.archived }, { onSuccess: startNew })}>
+              {t.archived ? 'Restore conversation' : 'Archive conversation'}
             </Button>
-          </div>
+          )}
+          {conversation && (
+            <Button type="button" variant="ghost" size="xs" className="lg:hidden" onClick={startNew}>
+              <Plus aria-hidden /> New question
+            </Button>
+          )}
         </div>
-        {thread.isLoading && <Pending text="Loading the conversation…" />}
+      </div>
+      {historyOpen && <div className="lg:hidden">{history}</div>}
+
+      <div className="flex-1 space-y-6">
+        {!conversation && welcome}
+        {threadId && thread.isLoading && <Pending text="Loading the conversation…" />}
         {turns.map((turn) => (
           <article key={turn.id} className="space-y-3" aria-label={turn.question}>
             <Question text={turn.question} />
@@ -139,30 +170,72 @@ export function ExploreAsk({ scope, initialQ, onRefine }: Readonly<{ scope: Insi
             )}
           </article>
         ))}
-        {latest && <article className="space-y-3"><Question text={lastAsked} />{answerFor(latest)}</article>}
-        {asking && <article className="space-y-3" aria-busy="true"><Question text={asking} /><Pending text={askMut.statusText ? `${askMut.statusText}…` : "Working out the answer…"} /></article>}
-      </>
-    );
-  } else if (asking) results = <article className="space-y-3" aria-busy="true"><Question text={asking} /><Pending text={askMut.statusText ? `${askMut.statusText}…` : "Working out the answer…"} /></article>;
-  else if (askMut.data) results = answerFor(askMut.data);
-  else results = (
-    <div className="rounded-xl border bg-card">
-      <EmptyState icon={<Sparkles />} title="Ask about your business" description="Sales, customers, stock, suppliers or credit. Answers use the location and period above." size="compact" />
+        {latest && <article ref={latestRef} className="scroll-mt-4 space-y-3" aria-label={lastAsked}><Question text={lastAsked} />{answerFor(latest)}</article>}
+        {asking && <article className="space-y-3" aria-busy="true"><Question text={asking} /><AnswerLoading status={askMut.statusText} /></article>}
+      </div>
+
+      <Composer
+        value={q}
+        onChange={setQ}
+        onSend={() => run(q)}
+        pending={pending}
+        followUp={!!threadId && ownThread}
+        suggestions={followUps}
+        onSuggest={(f) => run(f)}
+        error={error && !pending ? error : null}
+      />
     </div>
   );
 
+  // On desktop the list of questions stays in view while the conversation scrolls, like a chat's
+  // history: both columns run the full height, and the list sticks to the top.
+  return <TwoPane className="lg:items-stretch" controls={<div className="hidden lg:sticky lg:top-4 lg:block">{history}</div>} results={results} />;
+}
+
+/**
+ * The question box, pinned to the bottom of the screen as in a chat. It grows with the text:
+ * Enter sends, Shift+Enter starts a new line. Suggested next questions sit just above it.
+ */
+function Composer({ value, onChange, onSend, pending, followUp, suggestions, onSuggest, error }: Readonly<{
+  value: string;
+  onChange: (v: string) => void;
+  onSend: () => void;
+  pending: boolean;
+  followUp: boolean;
+  suggestions: string[];
+  onSuggest: (q: string) => void;
+  error: string | null;
+}>) {
+  const label = followUp ? 'Ask a follow-up question' : 'Ask a question';
   return (
-    <div className="space-y-5">
-      <form className="flex items-center gap-2 rounded-xl border bg-card p-2 pl-4" onSubmit={(e) => { e.preventDefault(); run(q); }}>
-        <Sparkles size={16} className="shrink-0 text-muted-foreground" aria-hidden />
-        <label htmlFor="explore-question" className="sr-only">{threadId && ownThread ? 'Ask a follow-up question' : 'Ask a question'}</label>
-        <input id="explore-question" value={q} onChange={(e) => setQ(e.target.value)} placeholder={threadId && ownThread ? 'Ask a follow-up in this conversation' : 'Ask anything, e.g. what do Sunday customers buy?'} className="h-10 min-w-0 flex-1 bg-transparent text-sm focus:outline-none" />
-        <button type="submit" disabled={!q.trim() || pending} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-          {pending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Send size={14} aria-hidden />} Ask
-        </button>
+    // Pinned to the bottom with the page colour behind it, so answers scrolling underneath stay hidden.
+    <div className="sticky bottom-0 z-20 space-y-2 bg-background pt-2 pb-4">
+      {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
+          {suggestions.map((s) => (
+            <Button key={s} type="button" variant="outline" size="sm" onClick={() => onSuggest(s)}>{s}</Button>
+          ))}
+        </div>
+      )}
+      <form className="flex items-end gap-2 rounded-xl border bg-card p-2 shadow-lg" onSubmit={(e) => { e.preventDefault(); onSend(); }}>
+        <label htmlFor="explore-question" className="sr-only">{label}</label>
+        <Textarea
+          id="explore-question"
+          rows={1}
+          value={value}
+          maxLength={500}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSend(); }
+          }}
+          placeholder={followUp ? 'Ask a follow-up' : 'Ask about your business, e.g. what do Sunday customers buy?'}
+          className="max-h-40 min-h-10 resize-none"
+        />
+        <Button type="submit" size="control" disabled={!value.trim() || pending} aria-busy={pending || undefined}>
+          {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />} Ask
+        </Button>
       </form>
-      {error && !pending && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}</p>}
-      <TwoPane controls={controls} results={results} />
     </div>
   );
 }
@@ -172,6 +245,28 @@ function OpenAsReport({ onClick }: Readonly<{ onClick: () => void }>) {
     <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted">
       <ArrowUpRight size={14} aria-hidden /> Open as a report
     </button>
+  );
+}
+
+/**
+ * The reply being written, as in a chat: three dots that pulse in turn (still when the device asks
+ * for reduced motion) and what the agent is doing now, announced once per change.
+ */
+function AnswerLoading({ status }: Readonly<{ status: string }>) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, []);
+  return (
+    <div ref={ref} className="flex w-fit max-w-full items-center gap-3 rounded-xl border bg-card px-4 py-3">
+      <span className="flex items-center gap-1" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="size-1.5 animate-pulse rounded-full bg-muted-foreground motion-reduce:animate-none" style={{ animationDelay: `${i * 200}ms` }} />
+        ))}
+      </span>
+      <span role="status" className="text-sm text-muted-foreground">{status ? `${status}…` : 'Working on it…'}</span>
+    </div>
   );
 }
 
@@ -198,12 +293,12 @@ function ThreadList({ threads, loading, activeId, showOwner, onOpen }: Readonly<
   );
 }
 
-function AskAnswer({ result, cmp, comparing, onRefine, onAsk, disabled }: Readonly<{ result: AskResult; cmp?: CompareResult; comparing: boolean; onRefine: (q: SeedQuery) => void; onAsk: (q: string) => void; disabled: boolean }>) {
-  if (result.blocks?.length) return <AgentAnswer result={result} onRefine={onRefine} onAsk={onAsk} disabled={disabled} />;
+function AskAnswer({ result, cmp, comparing, onRefine }: Readonly<{ result: AskResult; cmp?: CompareResult; comparing: boolean; onRefine: (q: SeedQuery) => void }>) {
+  if (result.blocks?.length) return <AgentAnswer result={result} onRefine={onRefine} />;
   return <RulesAnswer result={result} cmp={cmp} comparing={comparing} onRefine={onRefine} />;
 }
 
-function AgentAnswer({ result, onRefine, onAsk, disabled }: Readonly<{ result: AskResult; onRefine: (q: SeedQuery) => void; onAsk: (q: string) => void; disabled: boolean }>) {
+function AgentAnswer({ result, onRefine }: Readonly<{ result: AskResult; onRefine: (q: SeedQuery) => void }>) {
   const blocks = result.blocks ?? [];
   const text = blocks.filter((b): b is Extract<AskBlock, { type: 'text' }> => b.type === 'text');
   const rest = blocks.filter((b) => b.type !== 'text');
@@ -242,12 +337,6 @@ function AgentAnswer({ result, onRefine, onAsk, disabled }: Readonly<{ result: A
           onSaved={() => setSaving(false)}
         />
       )}
-      {!!result.followUps?.length && (
-        <section className="rounded-xl border bg-card p-4">
-          <h3 className="text-sm font-semibold">Ask next</h3>
-          <div className="mt-3 space-y-2">{result.followUps.map((f) => <Chip key={f} onClick={() => onAsk(f)} disabled={disabled}>{f}</Chip>)}</div>
-        </section>
-      )}
     </>
   );
 }
@@ -259,8 +348,9 @@ function Block({ block }: Readonly<{ block: AskBlock }>) {
         <KpiStrip
           label={`Key figures, ${block.periodLabel}`}
           cells={block.items.map((it) => (it.kind === 'label'
-            ? { label: it.label, value: it.text ?? '', detail: fmtShort(it.value, 'money') }
-            : { label: it.label, value: fmtShort(it.value, it.kind), change: it.deltaPct == null ? null : { pct: it.deltaPct, goodWhen: 'up' as const, label: block.compareLabel ? `vs ${block.compareLabel}` : undefined } }))}
+            // A name, not a figure: shown in full at a smaller size, wrapping if it is long.
+            ? { label: it.label, value: <span title={it.text} className="block text-base leading-snug break-words whitespace-normal">{it.text ?? ''}</span>, detail: fmtShort(it.value, 'money') }
+            : { label: it.label, value: it.kind === 'percent' ? fmtPercent(it.value) : fmtShort(it.value, it.kind), change: it.deltaPct == null ? null : { pct: it.deltaPct, goodWhen: 'up' as const, label: block.compareLabel ? `vs ${block.compareLabel}` : undefined } }))}
         />
       );
     case 'chart':

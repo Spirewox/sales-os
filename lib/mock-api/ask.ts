@@ -46,6 +46,7 @@ export function mockAskAnswer(db: Db, question: string, user: AskUser, ctx: Expl
       { label: 'Revenue', kind: 'money', value: byProduct.total, deltaPct: null },
       { label: 'Orders', kind: 'number', value: orderCount, deltaPct: null },
       { label: 'Distinct customers', kind: 'number', value: customers, deltaPct: null },
+      { label: 'Credit share', kind: 'percent', value: 18.4, deltaPct: null },
       ...(top ? [{ label: 'Top product', kind: 'label' as const, value: top.value, text: top.label }] : []),
     ] },
     { type: 'chart', title: 'Revenue by product', kind: 'column', measureLabel: 'Revenue', measureKind: 'money', groupLabel: 'Product', points: byProduct.rows.slice(0, 12).map((r) => ({ label: r.label, value: r.value })) },

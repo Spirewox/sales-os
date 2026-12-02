@@ -220,11 +220,13 @@ function detectCompare(q: string, bundle: DataBundle): { kind: EntityKind; aId: 
 }
 
 export type AskValueKind = 'money' | 'number';
+/** How a figure in an answer is shown: percentages are stored as numbers and shown with a % sign. */
+export type AskShowKind = AskValueKind | 'percent';
 export type AskBlock =
   | { type: 'text'; text: string }
-  | { type: 'kpis'; periodLabel: string; compareLabel?: string; items: { label: string; kind: AskValueKind | 'label'; value: number; text?: string; deltaPct?: number | null }[] }
+  | { type: 'kpis'; periodLabel: string; compareLabel?: string; items: { label: string; kind: AskShowKind | 'label'; value: number; text?: string; deltaPct?: number | null }[] }
   | { type: 'chart'; title: string; kind: 'column' | 'bar' | 'line' | 'grouped_column' | 'stacked_column'; measureLabel: string; measureKind: AskValueKind; groupLabel: string; points?: { label: string; value: number }[]; categories?: string[]; series?: { label: string; values: number[] }[] }
-  | { type: 'table'; title: string; columns: { label: string; kind: 'text' | AskValueKind }[]; rows: (string | number)[][]; truncated: boolean }
+  | { type: 'table'; title: string; columns: { label: string; kind: 'text' | AskShowKind }[]; rows: (string | number)[][]; truncated: boolean }
   | { type: 'records'; title: string; records: FoundRecord[]; matched: number; shown: number; entityLabel: string; sortLabel: string };
 
 /** One saved conversation in the Ask list. */

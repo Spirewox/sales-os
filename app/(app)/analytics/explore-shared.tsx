@@ -97,8 +97,11 @@ export function MultiSeriesChart({ categories, series, stacked, measureKind }: R
   );
 }
 
+/** A percentage to one decimal place at most: "44%", "12.5%". */
+export const fmtPercent = (v: number) => `${Math.round(v * 10) / 10}%`;
+
 /** A plain table of labelled columns; figures right-aligned. */
-export function DataGrid({ columns, rows }: Readonly<{ columns: { label: string; kind: 'text' | ValueKind }[]; rows: (string | number)[][] }>) {
+export function DataGrid({ columns, rows }: Readonly<{ columns: { label: string; kind: 'text' | ValueKind | 'percent' }[]; rows: (string | number)[][] }>) {
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full text-sm">
@@ -112,7 +115,7 @@ export function DataGrid({ columns, rows }: Readonly<{ columns: { label: string;
                 const kind = columns[j]?.kind ?? 'text';
                 return kind === 'text'
                   ? <td key={j} className="px-4 py-2 font-medium">{String(cell)}</td>
-                  : <td key={j} className="px-4 py-2 text-right tabular-nums">{fmtExact(Number(cell), kind)}</td>;
+                  : <td key={j} className="px-4 py-2 text-right tabular-nums">{kind === 'percent' ? fmtPercent(Number(cell)) : fmtExact(Number(cell), kind)}</td>;
               })}
             </tr>
           ))}

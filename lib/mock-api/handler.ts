@@ -732,8 +732,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     try { body = JSON.parse(body); } catch { /* keep string */ }
   }
   const method = (config.method ?? 'get').toLowerCase();
-  // Small delay so loading states are visible but brief.
-  await new Promise((r) => setTimeout(r, 150 + Math.random() * 200));
+  // Small delay so loading states are visible but brief. Ask takes a little longer, like the agent.
+  await new Promise((r) => setTimeout(r, path === 'insights/ask' ? 1_500 : 150 + Math.random() * 200));
   const res = route(method, path.replace(/\/$/, ''), q, body);
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
