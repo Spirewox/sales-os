@@ -66,7 +66,7 @@ export function ReportsTab({ scope, rangeLabel, locationLabel }: Readonly<{ scop
           scope={scope}
           initialQ={get('ask') ?? undefined}
           onRefine={(q) => {
-            setSeed((prev) => ({ key: (prev?.key ?? 0) + 1, value: { dataset: q.dataset, groupBy: q.groupBy, measures: [q.measure], filters: q.filters } }));
+            setSeed((prev) => ({ key: (prev?.key ?? 0) + 1, value: { dataset: q.dataset, groupBy: q.groupBy, measures: q.measures?.length ? q.measures : [q.measure], filters: q.filters } }));
             set({ mode: null, ask: null, report: 'new' });
           }}
         />

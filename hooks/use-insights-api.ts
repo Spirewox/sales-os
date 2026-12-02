@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { axiosGet, axiosPost } from '@/lib/api';
-import { requireApi, HAS_API } from '@/lib/require-api';
+import { useCallback, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { axiosGet, axiosPatch, axiosPost } from '@/lib/api';
+import { requireApi, HAS_API, REAL_API } from '@/lib/require-api';
+import { streamAsk } from '@/lib/ask-stream';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useUrlState } from '@/hooks/use-url-state';
 import { parsePeriod, periodLabel, periodRange, periodToParams, previousRange, type Period, type PeriodPreset } from '@/lib/period';
-import type { AskResult } from '@/lib/ask';
+import type { AskResult, AskThreadDetail, AskThreadSummary } from '@/lib/ask';
 import type { Filter, QueryResult } from '@/lib/explore';
 import type { CompareResult, EntityKind } from '@/lib/insights';
 
@@ -70,13 +71,63 @@ export function useInsightScope() {
   return { hubScope, period, setPeriod, scope, prevScope, periodLabel: periodLabel(period) };
 }
 
+/**
+ * Asks a question. With a real backend the answer streams, and `statusText` follows what the agent
+ * is doing ("Reading sales"); the dev mock answers in one go.
+ */
 export function useAskInsight() {
-  return useMutation({
-    mutationFn: async (payload: InsightScopeParams & { question: string }) => {
+  const qc = useQueryClient();
+  const [statusText, setStatusText] = useState('');
+  const mutation = useMutation({
+    mutationFn: async (payload: InsightScopeParams & { question: string; thread_id?: string }) => {
       requireApi();
-      const res = await axiosPost('insights/ask', payload, true, INSIGHTS_TIMEOUT_MS);
-      return expectShape(unwrapData<AskResult>(res), (r) => typeof r.narrative === 'string' && Array.isArray(r.rows));
+      setStatusText('');
+      const result = REAL_API
+        ? await streamAsk(`${process.env.NEXT_PUBLIC_API_URL}insights/ask/stream`, payload, setStatusText)
+        : unwrapData<AskResult>(await axiosPost('insights/ask', payload, true, INSIGHTS_TIMEOUT_MS));
+      return expectShape(result, (r) => typeof r.narrative === 'string' && Array.isArray(r.rows));
     },
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['ask-threads'] });
+      if (r.thread_id) qc.invalidateQueries({ queryKey: ['ask-thread', r.thread_id] });
+    },
+    onSettled: () => setStatusText(''),
+  });
+  return { ...mutation, statusText };
+}
+
+export type AskThreadView = 'mine' | 'archived' | 'everyone';
+
+/** Saved Ask conversations: the person's own, their archived ones, or (company admins) everyone's. */
+export function useAskThreads(view: AskThreadView) {
+  return useQuery({
+    queryKey: ['ask-threads', view],
+    enabled: HAS_API,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const qs = view === 'everyone' ? '?all=true' : view === 'archived' ? '?archived=true' : '';
+      const res = await axiosGet(`insights/ask/threads${qs}`, true);
+      return unwrapData<AskThreadSummary[]>(res) ?? [];
+    },
+  });
+}
+
+export function useAskThread(id: string | null) {
+  return useQuery({
+    queryKey: ['ask-thread', id],
+    enabled: HAS_API && !!id,
+    queryFn: async () => unwrapData<AskThreadDetail>(await axiosGet(`insights/ask/threads/${id}`, true)),
+  });
+}
+
+export function useArchiveAskThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, archived }: { id: string; archived: boolean }) => {
+      requireApi();
+      return unwrapData(await axiosPatch(`insights/ask/threads/${id}`, { archived }, true));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ask-threads'] }),
   });
 }
 
