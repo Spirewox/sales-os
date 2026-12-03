@@ -23,6 +23,7 @@ import type {
 } from '@/types/api';
 import type { CrmNotification } from '@/lib/kitchen-types';
 import { PRODUCT_CATEGORY_COLORS } from '@/lib/product-categories';
+import { partnerPayout, shelfUnitPrice, statementMonth, type StatementPayment } from '@/lib/partner-suppliers';
 
 // ── Seeded RNG so the data is stable across reloads ─────────────────────────
 let seed = 20261120;
@@ -575,6 +576,120 @@ export const notifications: CrmNotification[] = [
   readAt: i > 2 ? daysAgo(i) : null,
   createdAt: daysAgo(i * 0.4),
 }));
+
+// ── Partner suppliers ───────────────────────────────────────────────────────
+// Built last so the sample data above is unchanged. Every supplier above buys up front.
+suppliers.forEach((s) => { s.terms = 'upfront'; });
+
+const PARTNERS: [id: string, name: string, type: string, cats: string[], pct: number][] = [
+  ['sup_7', 'Ade Farms', 'Producer', ['Fish'], 15],
+  ['sup_8', 'Mama Tee Snacks', 'Processor', ['Snacks'], 20],
+];
+PARTNERS.forEach(([id, name, type, cats, pct]) => suppliers.push({
+  _id: id, code: `SUP-00${id.slice(-1)}`, name, business_name: name, business_type: type, categories: cats, rating: 4.5,
+  contact_person: `${pick(FIRST)} ${pick(LAST)}`, phone: `0805${int(1000000, 9999999)}`, email: `hello@${name.toLowerCase().replace(/[^a-z]/g, '')}.ng`,
+  address: id === 'sup_7' ? 'Epe, Lagos' : 'Ikorodu, Lagos', payment_terms: 'Net 30 Days', lead_time_days: 3, is_active: true,
+  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, createdAt: daysAgo(120), terms: 'partner', commission_pct: pct,
+}));
+
+type PartnerSeed = [name: string, category: string, uom: string, price: number, partner: string, stock: number, extra: Partial<ApiProduct>];
+const hakeSku = products.find((p) => p.name === 'Hake Fish')?.sku;
+const PARTNER_PRODUCTS: PartnerSeed[] = [
+  ['Smoked Catfish (Ade Farms)', 'Fish', 'Kg', 7_500, 'sup_7', 40, {}],
+  ['Dried Stockfish Bale', 'Fish', 'Cartons', 85_000, 'sup_7', 12, { allow_credit: true, compare_with_sku: hakeSku, carton_weight: 20 }],
+  ['Coconut Candy', 'Snacks', 'Units', 500, 'sup_8', 300, { commission_pct: 25 }],
+  ['Kokoro Sticks', 'Snacks', 'Units', 700, 'sup_8', 8, {}],
+];
+const partnerName = (id: string) => suppliers.find((s) => s._id === id)!.name;
+const partnerProducts: ApiProduct[] = PARTNER_PRODUCTS.map(([name, category, uom, price, partner, stock, extra], i) => ({
+  _id: `prod_p${i + 1}`,
+  sku: `${category.slice(0, 3).toUpperCase()}-P${String(10 + i)}`,
+  name, category, unit_of_measure: uom,
+  min_stock_level: uom === 'Cartons' ? 5 : uom === 'Units' ? 40 : 10,
+  current_stock: stock, avg_unit_cost: 0, base_selling_price: price,
+  carton_price: uom === 'Cartons' ? price : undefined,
+  last_stock_update: daysAgo(int(0, 6)),
+  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, is_active: true,
+  supplier: partnerName(partner), supplier_id: partner,
+  partner_supplier_id: partner, partner_supplier_name: partnerName(partner), allow_credit: false,
+  price_history: [{ date: daysAgo(100), cost: 0, price }],
+  ...extra,
+}));
+products.push(...partnerProducts);
+
+const commissionOf = (p: ApiProduct) => p.commission_pct ?? suppliers.find((s) => s._id === p.partner_supplier_id)!.commission_pct ?? 15;
+const logBase = (p: ApiProduct, i: number) => ({
+  item: { _id: p._id, sku: p.sku, name: p.name, category: p.category, unit_of_measure: p.unit_of_measure },
+  item_name: p.name, uom: p.unit_of_measure, unit_cost: 0, unit_price: shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }),
+  agent: { _id: users[i % users.length]._id, full_name: users[i % users.length].full_name },
+  supplier: p.partner_supplier_name, supplier_id: p.partner_supplier_id, to_hub: 'hub_lagos',
+});
+partnerProducts.forEach((p, i) => {
+  [95, 60, 25, 4].forEach((d, k) => stockLogs.push({
+    ...logBase(p, i + k), _id: `log_p${i + 1}_${k + 1}`, type: 'CONSIGNMENT_IN',
+    quantity: p.unit_of_measure === 'Cartons' ? int(4, 10) : p.unit_of_measure === 'Units' ? int(120, 300) : int(20, 50),
+    batch_number: `PB${int(1000, 9999)}`, expiry_date: daysAhead(int(30, 120)), date: daysAgo(d),
+  }));
+});
+stockLogs.push(
+  { ...logBase(partnerProducts[2], 1), _id: 'log_p_ret', type: 'CONSIGNMENT_RETURN', quantity: -20, reason: 'Expired', date: daysAgo(12) },
+  { ...logBase(partnerProducts[0], 2), _id: 'log_p_loss', type: 'ADJUSTMENT', quantity: -2, reason: 'Damaged in the freezer', date: daysAgo(40) },
+);
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+// Partner sales: the payout and cost are worked out at the time of sale, at the shelf price.
+for (let i = 0; i < 32; i++) {
+  const d = i < 5 ? i % 3 : int(3, 95);
+  const p = i === 7 ? partnerProducts[1] : pick(partnerProducts);
+  const cust = pick(customers);
+  const qty = p.unit_of_measure === 'Cartons' ? int(1, 3) : p.unit_of_measure === 'Units' ? int(5, 40) : int(1, 8);
+  const shelf = shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price });
+  const gross = qty * shelf;
+  const discount = chance(0.15) ? round(gross * 0.05) : 0;
+  const amount = gross - discount;
+  const pct = commissionOf(p);
+  const payout = partnerPayout({ listUnitPrice: shelf, quantity: qty, commissionPct: pct });
+  const credit = i === 7; // the bale: the partner agreed to credit on it
+  const agent = pick(salesAgents);
+  const date = daysAgo(d);
+  sales.push({
+    _id: `sale_p${i + 1}`, customer: cust._id, customer_name: customerLabel(cust), amount, discount,
+    profit_amount: amount - payout, profit_margin: Math.round(((amount - payout) / amount) * 1000) / 10,
+    date, agent: agent._id, agent_name: agent.full_name, hub: 'hub_lagos', hub_name: hubName('hub_lagos'),
+    status: credit ? 'Pending' : 'Paid', product_details: `${qty} ${p.unit_of_measure} ${p.name}`,
+    payment_mode: credit ? 'Full Credit' : 'Full Payment', payment_type: pick(PAYMENT_TYPES), amount_paid: credit ? 0 : amount,
+    payment_terms: credit ? 'Net 30 Days' : undefined, channel: 'Walk-In', source: 'crm', delivery_status: 'N/A',
+    item: {
+      product_id: p._id, product_name: p.name, quantity: qty, unit: p.unit_of_measure, category: p.category,
+      unit_cost: Math.round((payout / qty) * 100) / 100, unit_price: shelf,
+      partner_supplier_id: p.partner_supplier_id, commission_pct: pct, partner_payout: payout,
+    },
+    createdAt: date, updatedAt: date,
+  });
+}
+// Last month's Ade Farms catfish sale voided after that statement was paid: reversed on this month's statement.
+const lastMonth = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 1, 15));
+const voidedLate = sales.find((s) => !!s._id?.startsWith('sale_p') && s.item?.partner_supplier_id === 'sup_7' && statementMonth(s.date) === lastMonth);
+if (voidedLate) { voidedLate.status = 'Voided'; voidedLate.updatedAt = daysAgo(0); }
+sales.sort((a, b) => b.date.localeCompare(a.date));
+
+/** Payments recorded against partner statements: supplier → month → payments. */
+export const statementPayments: Record<string, Record<string, StatementPayment[]>> = {};
+const monthOwed = (supplierId: string, month: string) => sales
+  .filter((s) => s.item?.partner_supplier_id === supplierId && statementMonth(s.date) === month && (s.status !== 'Voided' || s === voidedLate))
+  .reduce((t, s) => t + (s.item?.partner_payout ?? 0), 0)
+  + stockLogs.filter((l) => l._id === 'log_p_loss' && supplierId === 'sup_7' && statementMonth(String(l.date)) === month)
+    .reduce((t, l) => t + Math.abs(l.quantity) * l.unit_price * (1 - commissionOf(partnerProducts[0]) / 100), 0);
+const twoMonthsAgo = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 2, 15));
+const firstOfMonth = `${statementMonth(NOW)}-01`;
+const pay = (sup: string, month: string, amount: number, ref: string, paidOn: string) => {
+  if (amount <= 0) return;
+  ((statementPayments[sup] ??= {})[month] ??= []).push({ id: newId('spay'), amount: Math.round(amount * 100) / 100, paidOn, reference: ref, recordedBy: 'Funmi Balogun' });
+};
+// Ade Farms: last month paid in full, the month before part paid. Mama Tee: last month due, the month before paid.
+pay('sup_7', lastMonth, monthOwed('sup_7', lastMonth), 'TRF-ADE-' + lastMonth, firstOfMonth);
+pay('sup_7', twoMonthsAgo, monthOwed('sup_7', twoMonthsAgo) / 2, 'TRF-ADE-' + twoMonthsAgo, `${lastMonth}-03`);
+pay('sup_8', twoMonthsAgo, monthOwed('sup_8', twoMonthsAgo), 'TRF-MT-' + twoMonthsAgo, `${lastMonth}-04`);
 
 export const categoryColor = (name: string) => PRODUCT_CATEGORY_COLORS[name] ?? '#64748b';
 export { NOW, DAY };

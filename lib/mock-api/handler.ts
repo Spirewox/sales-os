@@ -17,6 +17,9 @@ import { deleteSavedReport, saveReport, updateSavedReport } from './saved-report
 import { mockFieldValues, runMockExplore, type ExploreBody } from './explore';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
+import { checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
+import { owedToPartners } from '@/lib/partner-suppliers';
+import { lagosDay } from '@/lib/period';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -541,14 +544,23 @@ const GET_ROUTES: Route[] = [
   }],
   [/^inventory\/([^/]+)\/suppliers$/, () => ok([])],
   [/^inventory\/([^/]+)\/sales-performance$/, () => ok(null)],
-  [/^suppliers$/, (_m, q) => ({
-    data: db.suppliers.filter((s) => matches(q, s.name, s.contact_person)),
-    summary: { total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length },
-  })],
+  [/^suppliers$/, (_m, q) => {
+    const withOwed = db.suppliers.map((s) => (s.terms === 'partner' ? { ...s, owed: owedToPartners(partnerStatements(db, s._id, lagosDay())) } : s));
+    return {
+      data: withOwed.filter((s) => matches(q, s.name, s.contact_person) && (!q.get('terms') || s.terms === q.get('terms'))),
+      summary: {
+        total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length,
+        owed_to_partners: withOwed.reduce((t, s) => t + (s.owed ?? 0), 0),
+      },
+    };
+  }],
+  [/^suppliers\/([^/]+)\/statements$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).map(({ lines: _l, ...st }) => st))],
+  [/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).find((st) => st.month === m[2]) ?? null)],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {
     const name = db.suppliers.find((s) => s._id === m[1])?.name;
-    const rows = db.stockLogs.filter((l) => l.supplier === name);
+    // Partners' deliveries are partner stock in and out; they carry no cost.
+    const rows = db.stockLogs.filter((l) => l.supplier === name && ['PURCHASE', 'CONSIGNMENT_IN', 'CONSIGNMENT_RETURN'].includes(String(l.type).toUpperCase()));
     const total = sum(rows.map((l) => l.quantity * l.unit_cost));
     return { data: rows, summary: { order_count: rows.length, total_spend: total, avg_order: rows.length ? Math.round(total / rows.length) : 0 } };
   }],
@@ -648,6 +660,24 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     const isPos = (roleId: string) => roleId === 'role_cashier';
     const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, (body ?? {}) as Parameters<typeof saveUser>[3], isPos);
     return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+  }
+  // Suppliers keep their terms in memory until a reload; partner rules refuse bad stock moves and credit sales.
+  const supplierEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)$/) : null;
+  if (supplierEdit || (method === 'post' && path === 'suppliers')) {
+    return saveSupplier(db.suppliers, supplierEdit ? supplierEdit[1] : null, (body ?? {}) as Record<string, unknown>, () => db.newId('sup'));
+  }
+  const statementPay = method === 'post' ? path.match(/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})\/payments$/) : null;
+  if (statementPay) {
+    const res = recordStatementPayment(db, statementPay[1], statementPay[2], (body ?? {}) as Parameters<typeof recordStatementPayment>[3], currentMockUser().name, lagosDay(), () => db.newId('spay'));
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  if (method === 'post' && path === 'inventory/stock-logs') {
+    const err = checkStockMove(db.products, (body ?? {}) as Parameters<typeof checkStockMove>[1]);
+    if (err) return { status: 400, data: { message: err } };
+  }
+  if (method === 'post' && path === 'sales') {
+    const err = checkSale(db.products, db.suppliers, (body ?? {}) as Parameters<typeof checkSale>[2]);
+    if (err) return { status: 400, data: { message: err } };
   }
   // Saving a customer keeps it, contacts included, in memory until a reload.
   if (method === 'post' && path === 'customers') {
