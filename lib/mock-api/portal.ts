@@ -197,6 +197,8 @@ export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[
       lastSold: lastSold || undefined,
       estimated,
       comparison,
+      // Commission is agreed per product; only partners have one.
+      ...(p.partner_supplier_id ? { commissionPct: effectiveCommission({ commissionPct: p.commission_pct }, { commissionPct: sup?.commission_pct }) } : {}),
     } satisfies PortalProduct;
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -301,7 +303,7 @@ export function portalMe(db: PortalDb, userId: string | null): Result {
   const me: PortalMe = {
     user: { id: u._id, name: u.name, email: u.email },
     supplier: {
-      id: s._id, name: s.name, terms: isPartner(s) ? 'partner' : 'upfront', ...(isPartner(s) ? { commissionPct: s.commission_pct } : {}),
+      id: s._id, name: s.name, terms: isPartner(s) ? 'partner' : 'upfront',
       // Until the supplier completes their profile (bank details included) the portal shows only that form.
       profileComplete: isProfileComplete(s),
     },

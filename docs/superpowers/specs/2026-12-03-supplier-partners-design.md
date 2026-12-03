@@ -306,3 +306,11 @@ supplier. The client never filters.
 
 Screen layout within the design system kit, component choice, file structure, how the statement view and portal pages
 are laid out, the exact wording of empty and error states (sentence case, no em-dashes), and test cases.
+
+## Changed after the build: commission per product (3 Dec)
+
+At the user's request, commission is agreed **per product**, not per partner. A partner supplier has no rate; every
+partner product carries its own (required, 15% or more, starting at 15). The supplier form, list, drawer, export and
+portal now say just "Partner", and the portal shows each product's commission. Products saved before this fall back
+to the partner's old rate until edited. `docs/features/partner-suppliers.md` describes what is built.
+

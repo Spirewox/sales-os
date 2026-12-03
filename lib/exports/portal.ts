@@ -8,6 +8,7 @@ export const PORTAL_PRODUCT_COLUMNS: ExportColumn<PortalProduct>[] = [
   { header: 'Product', value: (p) => p.name },
   { header: 'SKU', value: (p) => p.sku },
   { header: 'Unit', value: (p) => p.unit },
+  { header: 'Commission %', value: (p) => p.commissionPct },
   { header: 'Stock left', value: (p) => p.stockLeft },
   { header: 'Low stock', value: (p) => (p.low ? 'Yes' : 'No') },
   { header: 'Units sold', value: (p) => p.unitsSold },

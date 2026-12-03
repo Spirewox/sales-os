@@ -32,9 +32,9 @@ describe('SUPPLIER_EXPORT_COLUMNS', () => {
   });
 
   it('names a partner\'s terms and what we owe them', () => {
-    const partner = { ...row, supplier: { ...row.supplier, terms: 'partner' as const, commissionPct: 15, owed: 42500 } };
+    const partner = { ...row, supplier: { ...row.supplier, terms: 'partner' as const, owed: 42500 } };
     const cells = buildCsv(SUPPLIER_EXPORT_COLUMNS, [partner]).split('\r\n')[1].split(',');
-    assert.equal(cells[4], '"Partner · 15%"');
+    assert.equal(cells[4], '"Partner"');
     assert.equal(cells[5], '"42500"');
   });
 

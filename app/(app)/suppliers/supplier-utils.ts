@@ -58,7 +58,7 @@ export function supplierPayload(form: Partial<Supplier>, hubId: string | undefin
     notes: form.notes?.trim() || undefined,
     registration_number: form.registrationNumber?.trim() || undefined,
     tin: form.tin?.trim() || undefined,
-    ...partnerSupplierBody(form.terms ?? 'upfront', form.commissionPct, canSetTerms),
+    ...partnerSupplierBody(form.terms ?? 'upfront', canSetTerms),
   };
 }
 

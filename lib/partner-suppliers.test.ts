@@ -92,13 +92,14 @@ test('partner margin is the commission, owned products return null', () => {
 
 test('supplier body sends commission only for partners', async () => {
   const { partnerSupplierBody } = await import('./partner-suppliers');
-  assert.deepEqual(partnerSupplierBody('upfront', 30), { terms: 'upfront' });
-  assert.deepEqual(partnerSupplierBody('partner', 20), { terms: 'partner', commission_pct: 20 });
+  assert.deepEqual(partnerSupplierBody('upfront'), { terms: 'upfront' });
+  // Commission is set per product, so a partner supplier carries none.
+  assert.deepEqual(partnerSupplierBody('partner'), { terms: 'partner' });
 });
 
 test('supplier terms label', async () => {
   const { supplierTermsLabel } = await import('./partner-suppliers');
-  assert.equal(supplierTermsLabel({ terms: 'partner', commissionPct: 15 }), 'Partner · 15%');
+  assert.equal(supplierTermsLabel({ terms: 'partner' }), 'Partner');
   assert.equal(supplierTermsLabel({ terms: 'upfront' }), 'Pay up front');
   assert.equal(supplierTermsLabel({}), 'Pay up front');
 });
@@ -119,17 +120,17 @@ test('product margin: commission for partner products, price less cost for owned
   assert.equal(productMarginPct({ avgUnitCost: 10, baseSellingPrice: 0 }), 0);
 });
 
-test('a product commission override may be blank but not below 15', async () => {
+test('every partner product needs its own commission of 15% or more', async () => {
   const { productCommissionError } = await import('./partner-suppliers');
-  assert.equal(productCommissionError(undefined), null);
+  assert.equal(productCommissionError(undefined), 'Enter a commission rate.');
   assert.equal(productCommissionError(10), 'Commission must be at least 15%.');
   assert.equal(productCommissionError(30), null);
 });
 
 test('partner product body', async () => {
   const { partnerProductBody } = await import('./partner-suppliers');
-  assert.deepEqual(partnerProductBody('sup_7', { commissionPct: undefined, allowCredit: true, compareWithSku: 'FIS-102' }), {
-    partner_supplier_id: 'sup_7', commission_pct: null, allow_credit: true, compare_with_sku: 'FIS-102', avg_unit_cost: 0,
+  assert.deepEqual(partnerProductBody('sup_7', { commissionPct: 20, allowCredit: true, compareWithSku: 'FIS-102' }), {
+    partner_supplier_id: 'sup_7', commission_pct: 20, allow_credit: true, compare_with_sku: 'FIS-102', avg_unit_cost: 0,
   });
   assert.deepEqual(partnerProductBody(undefined, { allowCredit: true }), {});
 });
@@ -166,7 +167,7 @@ test('stock value counts owned stock at cost; partner stock is shown apart at sh
 
 test('#5 supplier body leaves terms out for someone who may not set them', async () => {
   const { partnerSupplierBody } = await import('./partner-suppliers');
-  assert.deepEqual(partnerSupplierBody('partner', 20, false), {});
+  assert.deepEqual(partnerSupplierBody('partner', false), {});
 });
 
 test('#8 list price follows the unit actually sold', async () => {

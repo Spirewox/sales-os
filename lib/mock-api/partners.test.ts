@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ApiProduct, ApiSale, ApiStockLog, ApiSupplier } from '@/types/api';
-import { checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier, type PartnerDb } from './partners';
+import { checkProductCommission, checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier, type PartnerDb } from './partners';
 
 let n = 0;
 const id = () => `t_${(n += 1)}`;
@@ -38,10 +38,11 @@ function fixture(): PartnerDb {
 }
 
 describe('saveSupplier', () => {
-  it('refuses a partner commission below 15%', () => {
-    const res = saveSupplier([], null, { name: 'X', terms: 'partner', commission_pct: 10 }, id);
-    assert.equal(res.status, 400);
-    assert.deepEqual(res.data, { message: 'Commission must be at least 15%.' });
+  it('saves a partner without a rate: commission is set per product', () => {
+    const list: ApiSupplier[] = [];
+    const res = saveSupplier(list, null, { name: 'X', terms: 'partner', commission_pct: 10 }, id);
+    assert.equal(res.status, 200);
+    assert.deepEqual([list[0].terms, list[0].commission_pct], ['partner', undefined]);
   });
   it('keeps terms and drops commission for pay up front', () => {
     const list: ApiSupplier[] = [];
@@ -50,10 +51,29 @@ describe('saveSupplier', () => {
     assert.equal(list[0].terms, 'upfront');
     assert.equal(list[0].commission_pct, undefined);
   });
-  it('switches an existing supplier to partner with a rate', () => {
+  it('switches an existing supplier to partner', () => {
     const list = [{ _id: 'a', name: 'A', terms: 'upfront' }] as ApiSupplier[];
-    assert.equal(saveSupplier(list, 'a', { terms: 'partner', commission_pct: 18 }, id).status, 200);
-    assert.deepEqual([list[0].terms, list[0].commission_pct], ['partner', 18]);
+    assert.equal(saveSupplier(list, 'a', { terms: 'partner' }, id).status, 200);
+    assert.equal(list[0].terms, 'partner');
+  });
+});
+
+describe('checkProductCommission', () => {
+  it('needs a commission of 15% or more on every partner product', () => {
+    assert.equal(checkProductCommission({ partner_supplier_id: 'ade' }), 'Enter a commission rate.');
+    assert.equal(checkProductCommission({ partner_supplier_id: 'ade', commission_pct: 12 }), 'Commission must be at least 15%.');
+    assert.equal(checkProductCommission({ partner_supplier_id: 'ade', commission_pct: 20 }), null);
+    assert.equal(checkProductCommission({ name: 'Hake' }), null);
+  });
+});
+
+describe('sample partner products', () => {
+  it('each carry their own commission', async () => {
+    const db = await import('./data');
+    const partnerProducts = db.products.filter((p) => p.partner_supplier_id);
+    assert.ok(partnerProducts.length > 0);
+    for (const p of partnerProducts) assert.ok((p.commission_pct ?? 0) >= 15, p.name);
+    assert.ok(db.suppliers.filter((s) => s.terms === 'partner').every((s) => s.commission_pct === undefined));
   });
 });
 

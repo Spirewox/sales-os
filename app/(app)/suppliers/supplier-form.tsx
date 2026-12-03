@@ -9,7 +9,7 @@ import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 import { FormField, FormSection, FormSheet, Segmented, fieldClass } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
 import { Input } from '@/components/ui/input';
-import { DEFAULT_COMMISSION, SUPPLIER_TERMS_LABEL, commissionError, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
+import { SUPPLIER_TERMS_LABEL, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
 import { NIGERIAN_BANKS, profileErrors, supplierBankBody } from '@/lib/supplier-profile';
 import { FilterSelect } from '@/components/filter-select';
 import { cn } from '@/lib/utils';
@@ -50,7 +50,6 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
   const canSetTerms = can('suppliers.manage_terms');
   const terms: SupplierTerms = form.terms ?? 'upfront';
   const termsChanged = isEdit && terms !== supplier!.terms;
-  const commissionProblem = terms === 'partner' ? commissionError(form.commissionPct) : null;
   // Bank details: only with "Edit supplier bank details". A change is emailed to the supplier and kept in a history.
   const canEditBank = can('suppliers.edit_bank');
   const [bank, setBank] = useState(() => ({ bankName: supplier?.bank?.bankName, accountNumber: supplier?.bank?.accountNumber, accountName: supplier?.bank?.accountName }));
@@ -64,7 +63,7 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
   const hubId = form.hubId || hubs.find((h) => h.name === form.location)?.id || (isEdit ? undefined : activeHubs[0]?.id);
   const name = form.name?.trim() ?? '';
   const duplicate = !!name && existing.some((s) => s.id !== supplier?.id && s.name.toLowerCase() === name.toLowerCase());
-  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : commissionProblem ?? bankProblem;
+  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : bankProblem;
   const pending = createSupplier.isPending || updateSupplier.isPending;
 
   const submit = () => {
@@ -121,28 +120,22 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
         </div>
       </FormSection>
 
-      <FormSection title="How you work with them" description="Pay up front: we buy their stock. Partner: they stock our shelves and we keep a commission on what sells.">
+      <FormSection title="How you work with them" description="Pay up front: we buy their stock. Partner: they stock our shelves and we keep a commission on what sells, agreed for each product.">
         {canSetTerms ? (
           <>
             <Segmented
               label="How you work with them"
               value={terms}
-              onChange={(t) => patch({ terms: t, commissionPct: t === 'partner' ? form.commissionPct ?? DEFAULT_COMMISSION : form.commissionPct })}
+              onChange={(t) => patch({ terms: t })}
               options={(['upfront', 'partner'] as const).map((t) => ({ id: t, label: SUPPLIER_TERMS_LABEL[t] }))}
             />
             {terms === 'partner' && (
-              <FormField label="Commission (%)" htmlFor={`${id}-commission`} required hint="At least 15%. We pay the partner the shelf price less this, monthly, for what sold." error={commissionProblem}>
-                <Input
-                  id={`${id}-commission`} type="number" inputMode="decimal" min={15} max={100} step={0.5}
-                  value={form.commissionPct ?? ''} onChange={(e) => patch({ commissionPct: e.target.value === '' ? undefined : Number(e.target.value) })}
-                  className={fieldClass} aria-invalid={!!commissionProblem || undefined}
-                />
-              </FormField>
+              <p className="text-xs text-muted-foreground">Commission is set on each of their products (15% or more), when you add the product in Inventory.</p>
             )}
             {termsChanged && <p className="text-xs text-muted-foreground">Products already linked keep their type. New products follow the new terms.</p>}
           </>
         ) : (
-          <p className="text-sm">{supplierTermsLabel({ terms, commissionPct: form.commissionPct })}</p>
+          <p className="text-sm">{supplierTermsLabel({ terms })}</p>
         )}
       </FormSection>
 

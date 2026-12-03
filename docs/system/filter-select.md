@@ -21,7 +21,7 @@ Real uses, 75 call sites (`<FilterSelect` tags in app, components and lib outsid
 - Sales filter bar, 7 filters, all with `ariaLabel` and an All option: `app/(app)/sales/sales-filter-bar.tsx:30` to `app/(app)/sales/sales-filter-bar.tsx:56`.
 - Audit log filters, record type, module and user: `app/(app)/audit/page.tsx:194`, `app/(app)/audit/page.tsx:198`, `app/(app)/audit/page.tsx:202`.
 - Other list filters: customers `app/(app)/customers/page.tsx:196`, suppliers `app/(app)/suppliers/page.tsx:199`, stock `app/(app)/inventory/stock-tab.tsx:213`, movements `app/(app)/inventory/movements-tab.tsx:145`, requests `app/(app)/inventory/requests-tab.tsx:155`, POS `app/(app)/pos/pos-filter-bar.tsx:50`, kitchen `app/(app)/kitchen/jobs.tsx:166`, engagement `app/(app)/engagement/feedback-table.tsx:77`, users `app/(app)/settings/users-section.tsx:133`, locations `app/(app)/settings/locations-section.tsx:121`.
-- Form fields tied to a label by `id`: inventory forms such as `app/(app)/inventory/forms/create-sku-form.tsx:235` and `app/(app)/inventory/forms/request-form.tsx:117`, customer form `app/(app)/customers/customer-form.tsx:291`, engagement forms `app/(app)/engagement/feedback-form.tsx:107`, settings sheets `app/(app)/settings/sheet-select.tsx:18`.
+- Form fields tied to a label by `id`: inventory forms such as `app/(app)/inventory/forms/create-sku-form.tsx:236` and `app/(app)/inventory/forms/request-form.tsx:117`, customer form `app/(app)/customers/customer-form.tsx:291`, engagement forms `app/(app)/engagement/feedback-form.tsx:107`, settings sheets `app/(app)/settings/sheet-select.tsx:18`.
 - Mobile section switcher: `app/(app)/settings/settings-nav.tsx:41`.
 
 ### Example files
@@ -103,7 +103,7 @@ Real uses, 75 call sites (`<FilterSelect` tags in app, components and lib outsid
   - Do: `{ value: 'All', label: 'All channels' }`
 
 ### Anti-slop
-- `rule/filter-select-no-empty-fallback`: When a record's field can be missing, default `value` to a real option such as `'none'` with the label "Choose a product" instead of `?? ''`, because `''` matches no option and the field renders blank with no check. Evidence: app 60/64 call sites hold a value from their options, such as `app/(app)/inventory/forms/form-bits.tsx:24` with `'none'`, and the 4 strays are `app/(app)/inventory/forms/edit-sku-form.tsx:167`, `app/(app)/inventory/forms/edit-sku-form.tsx:170`, `app/(app)/inventory/forms/edit-sku-form.tsx:177` and `app/(app)/inventory/forms/create-sku-form.tsx:292`. Check: review `?? ''` inside `value=` on a `<FilterSelect`.
+- `rule/filter-select-no-empty-fallback`: When a record's field can be missing, default `value` to a real option such as `'none'` with the label "Choose a product" instead of `?? ''`, because `''` matches no option and the field renders blank with no check. Evidence: app 60/64 call sites hold a value from their options, such as `app/(app)/inventory/forms/form-bits.tsx:24` with `'none'`, and the 4 strays are `app/(app)/inventory/forms/edit-sku-form.tsx:168`, `app/(app)/inventory/forms/edit-sku-form.tsx:171`, `app/(app)/inventory/forms/edit-sku-form.tsx:178` and `app/(app)/inventory/forms/create-sku-form.tsx:293`. Check: review `?? ''` inside `value=` on a `<FilterSelect`.
   - Don't: `<FilterSelect id="edit-category" value={product.category ?? ''} onChange={setCategory} options={CATEGORIES} />`
   - Do: `<FilterSelect id="edit-category" value={product.category ?? 'none'} onChange={setCategory} options={[{ value: 'none', label: 'Choose a category' }, ...CATEGORIES]} />`
 

@@ -39,7 +39,7 @@ function PortalHome() {
       <PageHeader
         title={me.supplier.name}
         description={partner
-          ? `How your products sell at Fudfarmer, what we owe you each month, and the stock left on our shelves. We keep ${me.supplier.commissionPct ?? 15}% of each sale.`
+          ? `How your products sell at Fudfarmer, what we owe you each month, and the stock left on our shelves. We keep a commission on each sale, agreed for each product (see Products).`
           : 'How your products sell at Fudfarmer, the stock left on our shelves, and how your prices compare.'}
         tabs={<SectionTabs tabs={tabs} defaultTab="overview" label="Portal sections" />}
       />

@@ -55,7 +55,7 @@ real API needs these changes. Each page has the full contract.
 | Multi-location managers | `hub_ids` on users, `hubs` on `GET users`, `visible_hub_ids` scoping on every list and metric |
 | Supplier profiles | `registration_number`, `tin`, `bank`, `bank_history`, `profile_completed_at` on suppliers; `GET/PUT portal/profile`; `profileComplete` on `portal/me`; the bank change email and notification; one permission |
 | Supplier portal | Portal users and invites, a separate portal session, `portal/*` calls built from allow-lists, `supplier_note` on issues, one permission |
-| Partner suppliers | `terms` and `commission_pct` on suppliers, partner fields on products, `CONSIGNMENT_IN`/`CONSIGNMENT_RETURN` movements, payout on sale lines, the credit rule, statements and payments, two permissions |
+| Partner suppliers | `terms` on suppliers, partner fields on products (commission is per product), `CONSIGNMENT_IN`/`CONSIGNMENT_RETURN` movements, payout on sale lines, the credit rule, statements and payments, two permissions |
 | Reports | `GET analytics/reports/:key` for 9 reports, saved reports (`GET`, `POST`, `PUT`, `DELETE`) with `measures`, new Explore measure keys, `insights/explore/field-values`. The `insights/simulate/*` endpoints are no longer called. |
 
 ## Trying it locally

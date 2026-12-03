@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Alert the old email on bank and contact changes, flag recent bank changes before paying, merge partial bank updates (`071b9f3`)
 - Show and edit supplier bank details (`f2744bd`)
 - Ask suppliers to complete their profile (`80b9485`)
 - Add the supplier portal screens (`fe46cd9`)

@@ -4,8 +4,8 @@ FudFarmer works with two kinds of supplier:
 
 - **Pay up front:** we buy their stock before we pick it up and keep the whole margin. Every supplier before 3 Dec 2026
   is this kind, and nothing changes for them.
-- **Partner:** they put products on our shelves at a shelf price they give us. We keep a commission of 15% or more on
-  each sale and pay them the rest **monthly for what sold**.
+- **Partner:** they put products on our shelves at a shelf price they give us. We keep a commission, **agreed for each
+  product** (15% or more), on each sale and pay them the rest **monthly for what sold**.
 
 Design: [2026-12-03-supplier-partners-design.md](../superpowers/specs/2026-12-03-supplier-partners-design.md). Plan:
 [2026-12-03-partner-suppliers.md](../superpowers/plans/2026-12-03-partner-suppliers.md). This page is stage 1, partners
@@ -15,17 +15,17 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
 
 ### Suppliers
 
-- **Add or edit a supplier:** *How you work with them*, either **Pay up front** or **Partner**. A partner has a
-  **Commission (%)**, 15 by default. Below 15 shows "Commission must be at least 15%." and the supplier can't be saved.
-  Only people with *Set partner terms and commission* can change it; others see it read-only. Switching an existing
-  supplier says "Products already linked keep their type. New products follow the new terms."
-- **List:** a partner's type reads "Producer · Partner · 15%". *More filters* → **Terms** (Pay up front, Partners), and
+- **Add or edit a supplier:** *How you work with them*, either **Pay up front** or **Partner**. A partner has no rate
+  of its own: "Commission is set on each of their products (15% or more), when you add the product in Inventory."
+  Only people with *Set partner terms and commission* can change the terms; others see them read-only. Switching an
+  existing supplier says "Products already linked keep their type. New products follow the new terms."
+- **List:** a partner's type reads "Producer · Partner". *More filters* → **Terms** (Pay up front, Partners), and
   the export has **Terms** and **Owed to partner** columns.
 - **Supplier base strip:** a fourth figure, **Owed to partners**, the unpaid balance of every Due and Part paid
   statement. Clicking it shows the partners.
 - **No purchase in 60 days** counts only suppliers we buy from: partners are never purchased from.
 - **A partner's drawer:**
-  - the subtitle ends "Partner · 15% commission"
+  - the subtitle ends "Partner"
   - the first stat is **Owed now** instead of Total spend; Orders and Last purchase read **Deliveries** and
     **Last delivery**
   - **Receive stock** replaces Record purchase
@@ -37,7 +37,8 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
 ### Inventory
 
 - **Create SKU:** choosing a partner as the supplier makes it a partner product. **Partner terms** appear:
-  - **Commission for this product (%)**, blank to use the partner's rate
+  - **Commission (%)**, required, starting at 15 and never below it (changed 3 Dec: commission is agreed per
+    product; until then a partner had one rate that a product could override)
   - **Partner allows credit sales**, off by default, turned on for the bulk products the partner agreed to sell on
     credit
   - **Compare with**, an owned product for the portal's price comparison
@@ -98,7 +99,8 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
 
 All of these live in `lib/partner-suppliers.ts` (tested).
 
-- **Commission:** 15 to 100 (`commissionError`). A product's own rate overrides the partner's (`effectiveCommission`).
+- **Commission:** set on each partner product, 15 to 100 (`productCommissionError`). A product saved before that falls
+  back to its partner's old rate, then 15% (`effectiveCommission`), until it is next edited.
 - **What we owe for a sale line:** the list price for the unit sold × quantity × (1 − commission), to 2 places
   (`partnerPayout`). The list price follows the sale unit: by the carton at the carton price, by the kg at the base
   price (`listUnitPriceForSaleUnit`).
@@ -128,10 +130,10 @@ All of these live in `lib/partner-suppliers.ts` (tested).
 | Item | Shape and behaviour |
 |------|---------------------|
 | `ApiSupplier.terms` | `'upfront' \| 'partner'`. Existing suppliers `upfront`. `GET suppliers?terms=` filters. |
-| `ApiSupplier.commission_pct` | Partners only, 15 to 100. 400 "Commission must be at least 15%." / "Commission cannot be more than 100%." on `POST`/`PATCH suppliers`. `terms` and `commission_pct` need `manage_supplier_terms`; the form leaves both out for anyone without it. |
+| `ApiSupplier.commission_pct` | No longer set: commission is per product. Kept only as the fallback rate for partner products saved before 3 Dec. `terms` needs `manage_supplier_terms`; the form leaves it out for anyone without it. |
 | `ApiSupplier.owed` | Read only, on any supplier with partner sales (a partner switched to pay up front included): the unpaid balance of Due and Part paid statements. `GET suppliers` summary gains `owed_to_partners`. |
 | `ApiProduct.partner_supplier_id`, `partner_supplier_name` | Set on a partner product. Accepted on `POST inventory` and `PATCH inventory/:id` with `avg_unit_cost: 0`. |
-| `ApiProduct.commission_pct` | Optional own rate (null uses the partner's). `partner_commission_pct` is read only, the partner's current rate. |
+| `ApiProduct.commission_pct` | **Required** on a partner product, 15 to 100: 400 "Enter a commission rate." / "Commission must be at least 15%." on `POST inventory` and `PATCH inventory/:id`. `partner_commission_pct` is no longer sent. |
 | `ApiProduct.allow_credit`, `compare_with_sku` | Boolean, default false; an owned SKU or null. |
 | Movement types `CONSIGNMENT_IN`, `CONSIGNMENT_RETURN` | On `POST inventory/stock-logs`. `unit_cost` 0, `unit_price` the shelf price, `supplier_id` the partner. Returns carry `reason` and a negative quantity. 400 on `PURCHASE` of a partner product ("Smoked Catfish is a partner product. Receive it from the partner instead.") and on `CONSIGNMENT_*` for an owned product. |
 | Adjustments of partner stock | A reduction needs a reason (400 "Give a reason: partner stock lost in our care is paid to the partner."), sent as `reason` on `inventory/stock-logs` or in `notes` on `inventory/batch`. Each adds a loss line to that month's statement. |

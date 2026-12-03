@@ -7,7 +7,7 @@ export type PriceComparisonPosition = 'lower' | 'same' | 'higher' | 'none';
 
 export type PortalMe = {
   user: { id: string; name: string; email: string };
-  supplier: { id: string; name: string; terms: PortalTerms; commissionPct?: number; profileComplete: boolean };
+  supplier: { id: string; name: string; terms: PortalTerms; profileComplete: boolean };
 };
 
 /** What a supplier keeps up to date themselves: business, main contact and bank details. */
@@ -66,6 +66,8 @@ export type PortalProduct = {
   lastSold?: string;
   /** Shared with other suppliers: units and stock are this supplier's share. */
   estimated: boolean;
+  /** Partners only: the commission agreed for this product. */
+  commissionPct?: number;
   /** The lowest price another supplier gives us, and who that is (name only: never an id or a link). */
   comparison: { own: number; lowestOther: number | null; lowestSupplier?: string; position: PriceComparisonPosition };
 };

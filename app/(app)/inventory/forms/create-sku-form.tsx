@@ -19,7 +19,7 @@ import {
 } from '../inventory-utils';
 import { Hint, selectClass } from './form-bits';
 import { PartnerProductFields, type PartnerProductDraft } from './partner-product-fields';
-import { partnerProductBody, productCommissionError } from '@/lib/partner-suppliers';
+import { DEFAULT_COMMISSION, partnerProductBody, productCommissionError } from '@/lib/partner-suppliers';
 
 type NewProductForm = Partial<InventoryItem> & {
   hubId?: string;
@@ -55,7 +55,8 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
   const { data: supplierList } = useSuppliers({ is_active: true, limit: 200 });
   const activeSuppliers = supplierList?.items ?? [];
   const { data: inventoryItems = [] } = useInventory();
-  const [partnerDraft, setPartnerDraft] = useState<PartnerProductDraft>({});
+  // Commission is agreed per product; it starts at the minimum.
+  const [partnerDraft, setPartnerDraft] = useState<PartnerProductDraft>({ commissionPct: DEFAULT_COMMISSION });
 
   const [newProduct, setNewProduct] = useState<NewProductForm>(() => {
     const picked = hubScope.activeHubs.find((h) => h.name === hubScope.filterHub);
@@ -319,7 +320,6 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
         <PartnerProductFields
           idPrefix="sku-partner"
           partnerName={partner.name}
-          partnerCommission={partner.commissionPct}
           value={partnerDraft}
           onChange={setPartnerDraft}
           owned={inventoryItems.filter((i) => !i.partnerSupplierId)}

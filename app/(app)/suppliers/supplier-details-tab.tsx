@@ -52,7 +52,7 @@ export function SupplierDetailsTab({ supplier: s }: Readonly<{ supplier: Supplie
         <dl className="divide-y">
           <Row label="Business name">{s.businessName || '-'}</Row>
           <Row label="Business type">{s.businessType || '-'}</Row>
-          <Row label="How you work with them">{supplierTermsLabel(s)}{s.terms === 'partner' ? ' commission, paid monthly for what sold' : ''}</Row>
+          <Row label="How you work with them">{supplierTermsLabel(s)}{s.terms === 'partner' ? ': commission agreed per product, paid monthly for what sold' : ''}</Row>
           <Row label="Payment terms">{s.paymentTerms || '-'}</Row>
           <Row label="Lead time">{s.leadTimeDays != null ? `${s.leadTimeDays} days` : '-'}</Row>
           <Row label="Rating"><StarRating value={s.rating} size={14} /></Row>

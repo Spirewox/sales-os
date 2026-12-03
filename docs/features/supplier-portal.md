@@ -44,7 +44,8 @@ New suppliers first complete their profile, bank details included, before the po
 - **Deliveries:** every delivery in the period, with the price we paid (pay up front) or the shelf price (partner),
   location, expiry and stock returned to them with its reason. Export.
 - **Products:**
-  - stock left, low stock, sell-through and last sold for each product
+  - stock left, low stock, sell-through and last sold for each product; for partners, each product's commission
+    ("FIS-P10, 15% commission"), since commission is agreed per product
   - **your price** (what we pay them per unit) against the lowest price another supplier gives us for the same
     product, laid out in the Your price column as:
     - the price, with a **Lower**, **Same** or **Higher** badge beside it
@@ -105,10 +106,10 @@ New suppliers first complete their profile, bank details included, before the po
 | `GET portal/auth/invite?token=` | `{ state: 'valid' \| 'expired' \| 'used' \| 'removed', name, supplier }`, for the accept page; 404 for an unknown token. |
 | `POST portal/auth/accept-invite` | `{ token, password }` (8 characters or more). Signs in. 400 with the expired, used, removed or short-password message. |
 | `POST portal/auth/forgot-password`, `reset-password`, `logout` | As for staff, for portal users. |
-| `GET portal/me` | `{ user: { id, name, email }, supplier: { id, name, terms, commissionPct? } }`; 401 once removed or the supplier is inactive. |
+| `GET portal/me` | `{ user: { id, name, email }, supplier: { id, name, terms, profileComplete } }`; 401 once removed or the supplier is inactive. |
 | `GET portal/overview?date_from=&date_to=` | `PortalOverview` (`lib/portal-types.ts`). Partners also get `salesValue` and `earned`. |
 | `GET portal/deliveries?date_from=&date_to=` | `PortalDelivery[]`: purchases (pay up front, at the price we paid) or partner stock received and returned (at shelf price). |
-| `GET portal/products` | `PortalProduct[]`, with `comparison` (`own`, `lowestOther`, `lowestSupplier` name, `position`) and `estimated`. |
+| `GET portal/products` | `PortalProduct[]`, with `comparison` (`own`, `lowestOther`, `lowestSupplier` name, `position`), `estimated`, and for partners `commissionPct`. |
 | `GET portal/performance?date_from=&date_to=` | `PortalPerformance`; `salesValue` only for partners. |
 | `GET portal/issues` | `PortalIssue[]`, where `note` is `supplier_note`. |
 | `GET portal/statements`, `portal/statements/:yyyy-mm` | Partners only (404 otherwise). The stage 1 statement in Lagos days, with `saleId` replaced by a short reference (`S-` and the last 5 characters), no `flag`, loss notes as "Lost in our care", and payments as `{ id, paid, paidOn, reference, note? }`. |

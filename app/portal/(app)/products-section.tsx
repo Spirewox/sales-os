@@ -29,7 +29,11 @@ export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
       cell: (p) => (
         <span className="flex min-w-0 flex-col">
           <span>{p.name}</span>
-          <span className="text-xs font-normal text-muted-foreground"><span className="font-mono">{p.sku}</span>{p.estimated ? ', estimated, shared with other suppliers' : ''}</span>
+          <span className="text-xs font-normal text-muted-foreground">
+            <span className="font-mono">{p.sku}</span>
+            {p.commissionPct != null && <>, {p.commissionPct}% commission</>}
+            {p.estimated ? ', estimated, shared with other suppliers' : ''}
+          </span>
         </span>
       ),
     },

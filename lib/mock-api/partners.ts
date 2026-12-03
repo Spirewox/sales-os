@@ -28,28 +28,30 @@ export type PartnerDb = {
 /** POST suppliers (id null) or PATCH suppliers/:id, keeping terms and commission. */
 export function saveSupplier(list: ApiSupplier[], id: string | null, body: Record<string, unknown>, newId: () => string): Result {
   const terms = body.terms === 'partner' ? 'partner' : body.terms === 'upfront' ? 'upfront' : undefined;
-  const pct = body.commission_pct == null ? undefined : Number(body.commission_pct);
   const existing = id ? list.find((s) => s._id === id) : undefined;
   if (id && !existing) return { status: 404, data: { message: 'Supplier not found.' } };
   const finalTerms = terms ?? existing?.terms ?? 'upfront';
-  const finalPct = finalTerms === 'partner' ? pct ?? existing?.commission_pct : undefined;
-  if (finalTerms === 'partner') {
-    const err = commissionError(finalPct);
-    if (err) return bad(err);
-  }
+  // Commission is set on each partner product, never on the supplier.
   const rest = { ...body };
   delete rest.hub_id;
+  delete rest.commission_pct;
   if (existing) {
-    Object.assign(existing, rest, { terms: finalTerms, commission_pct: finalPct });
+    Object.assign(existing, rest, { terms: finalTerms, commission_pct: undefined });
     return { status: 200, data: existing };
   }
   const n = list.length + 1;
-  const created = { is_active: true, code: `SUP-${String(n).padStart(3, '0')}`, createdAt: new Date().toISOString(), ...rest, _id: newId(), terms: finalTerms, commission_pct: finalPct } as ApiSupplier;
+  const created = { is_active: true, code: `SUP-${String(n).padStart(3, '0')}`, createdAt: new Date().toISOString(), ...rest, _id: newId(), terms: finalTerms } as ApiSupplier;
   list.push(created);
   return { status: 200, data: created };
 }
 
 const isPartnerProduct = (p?: ApiProduct) => !!p?.partner_supplier_id;
+
+/** POST inventory, PATCH inventory/:id: a partner product needs its own commission of 15% or more. */
+export function checkProductCommission(body: { partner_supplier_id?: string | null; commission_pct?: number | null; name?: string }): string | null {
+  if (!body.partner_supplier_id) return null;
+  return commissionError(body.commission_pct == null ? undefined : Number(body.commission_pct));
+}
 
 /** POST inventory/stock-logs and POST inventory/batch: the partner rules a movement must follow. */
 export function checkStockMove(

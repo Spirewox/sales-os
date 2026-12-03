@@ -73,7 +73,7 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
       onClose={onClose}
       dismissible={!resolve.issueId}
       title={s.name}
-      subtitle={[s.code, s.businessName !== s.name ? s.businessName : null, s.businessType, s.location, isPartner ? `${supplierTermsLabel(s)} commission` : null].filter(Boolean).join(' · ')}
+      subtitle={[s.code, s.businessName !== s.name ? s.businessName : null, s.businessType, s.location, isPartner ? supplierTermsLabel(s) : null].filter(Boolean).join(' · ')}
       status={!s.isActive ? <StatusBadge tone="neutral">Inactive</StatusBadge> : undefined}
       actions={
         <>

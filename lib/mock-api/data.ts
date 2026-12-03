@@ -590,16 +590,17 @@ PARTNERS.forEach(([id, name, type, cats, pct]) => suppliers.push({
   _id: id, code: `SUP-00${id.slice(-1)}`, name, business_name: name, business_type: type, categories: cats, rating: 4.5,
   contact_person: `${pick(FIRST)} ${pick(LAST)}`, phone: `0805${int(1000000, 9999999)}`, email: `hello@${name.toLowerCase().replace(/[^a-z]/g, '')}.ng`,
   address: id === 'sup_7' ? 'Epe, Lagos' : 'Ikorodu, Lagos', payment_terms: 'Net 30 Days', lead_time_days: 3, is_active: true,
-  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, createdAt: daysAgo(120), terms: 'partner', commission_pct: pct,
+  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, createdAt: daysAgo(120), terms: 'partner',
 }));
 
 type PartnerSeed = [name: string, category: string, uom: string, price: number, partner: string, stock: number, extra: Partial<ApiProduct>];
 const hakeSku = products.find((p) => p.name === 'Hake Fish')?.sku;
 const PARTNER_PRODUCTS: PartnerSeed[] = [
-  ['Smoked Catfish (Ade Farms)', 'Fish', 'Kg', 7_500, 'sup_7', 40, {}],
-  ['Dried Stockfish Bale', 'Fish', 'Cartons', 85_000, 'sup_7', 12, { allow_credit: true, compare_with_sku: hakeSku, carton_weight: 20 }],
+  // Commission is agreed per product.
+  ['Smoked Catfish (Ade Farms)', 'Fish', 'Kg', 7_500, 'sup_7', 40, { commission_pct: 15 }],
+  ['Dried Stockfish Bale', 'Fish', 'Cartons', 85_000, 'sup_7', 12, { commission_pct: 18, allow_credit: true, compare_with_sku: hakeSku, carton_weight: 20 }],
   ['Coconut Candy', 'Snacks', 'Units', 500, 'sup_8', 300, { commission_pct: 25 }],
-  ['Kokoro Sticks', 'Snacks', 'Units', 700, 'sup_8', 8, {}],
+  ['Kokoro Sticks', 'Snacks', 'Units', 700, 'sup_8', 8, { commission_pct: 20 }],
 ];
 const partnerName = (id: string) => suppliers.find((s) => s._id === id)!.name;
 const partnerProducts: ApiProduct[] = PARTNER_PRODUCTS.map(([name, category, uom, price, partner, stock, extra], i) => ({
@@ -618,7 +619,7 @@ const partnerProducts: ApiProduct[] = PARTNER_PRODUCTS.map(([name, category, uom
 }));
 products.push(...partnerProducts);
 
-const commissionOf = (p: ApiProduct) => p.commission_pct ?? suppliers.find((s) => s._id === p.partner_supplier_id)!.commission_pct ?? 15;
+const commissionOf = (p: ApiProduct) => p.commission_pct ?? 15;
 const logBase = (p: ApiProduct, i: number) => ({
   item: { _id: p._id, sku: p.sku, name: p.name, category: p.category, unit_of_measure: p.unit_of_measure },
   item_name: p.name, uom: p.unit_of_measure, unit_cost: 0, unit_price: shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }),

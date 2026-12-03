@@ -21,7 +21,10 @@ export function commissionError(pct: number | undefined | null): string | null {
   return null;
 }
 
-/** The product's own rate when it has one, else the partner's, else the default. */
+/**
+ * Commission is set on each partner product. The partner-level rate is only a fallback for products saved before
+ * that (the `supplier` argument), then the default.
+ */
 export function effectiveCommission(product: { commissionPct?: number }, supplier: { commissionPct?: number }): number {
   return product.commissionPct ?? supplier.commissionPct ?? DEFAULT_COMMISSION;
 }
@@ -189,10 +192,10 @@ export function partnerMarginPct(item: { partnerSupplierId?: string; commissionP
   return effectiveCommission(item, { commissionPct: supplierCommission });
 }
 
-/** The terms part of a supplier create or update body; nothing when the person may not set terms. */
-export function partnerSupplierBody(terms: SupplierTerms, commissionPct?: number, canSetTerms = true): { terms?: SupplierTerms; commission_pct?: number } {
+/** The terms part of a supplier create or update body; nothing when the person may not set terms. Commission is per product. */
+export function partnerSupplierBody(terms: SupplierTerms, canSetTerms = true): { terms?: SupplierTerms } {
   if (!canSetTerms) return {};
-  return terms === 'partner' ? { terms, commission_pct: commissionPct ?? DEFAULT_COMMISSION } : { terms: 'upfront' };
+  return { terms };
 }
 
 /** The list price of one unit as sold: by the carton at the carton price, by the kg (or base unit) at the base price. */
@@ -210,9 +213,9 @@ export function unitsByUnit(lines: Pick<StatementLine, 'quantity' | 'unit'>[]): 
   return [...by.entries()].map(([u, n]) => `${Math.round(n * 100) / 100} ${u}`).join(', ');
 }
 
-/** "Partner · 15%" or "Pay up front". */
-export function supplierTermsLabel(s: { terms?: SupplierTerms; commissionPct?: number }): string {
-  return s.terms === 'partner' ? `Partner · ${s.commissionPct ?? DEFAULT_COMMISSION}%` : SUPPLIER_TERMS_LABEL.upfront;
+/** "Partner" or "Pay up front". A partner's commission is on each of their products. */
+export function supplierTermsLabel(s: { terms?: SupplierTerms }): string {
+  return SUPPLIER_TERMS_LABEL[s.terms === 'partner' ? 'partner' : 'upfront'];
 }
 
 export const PARTNER_MOVEMENT_LABEL: Record<string, string> = {
@@ -239,9 +242,9 @@ export function productMarginPct(item: {
   return sell > 0 ? ((sell - (item.avgUnitCost ?? 0)) / sell) * 100 : 0;
 }
 
-/** A product's own commission is optional; when set it follows the partner rules. */
+/** Every partner product has its own commission, 15% or more. */
 export function productCommissionError(pct: number | undefined | null): string | null {
-  return pct == null || Number.isNaN(Number(pct)) ? null : commissionError(pct);
+  return commissionError(pct);
 }
 
 /** The partner part of a product create or update body; empty for products we own. */
@@ -252,7 +255,7 @@ export function partnerProductBody(
   if (!partnerSupplierId) return {};
   return {
     partner_supplier_id: partnerSupplierId,
-    commission_pct: f.commissionPct ?? null,
+    commission_pct: f.commissionPct ?? DEFAULT_COMMISSION,
     allow_credit: f.allowCredit === true,
     compare_with_sku: f.compareWithSku || null,
     avg_unit_cost: 0,

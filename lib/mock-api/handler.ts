@@ -17,7 +17,7 @@ import { deleteSavedReport, saveReport, updateSavedReport } from './saved-report
 import { mockFieldValues, runMockExplore, type ExploreBody } from './explore';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
-import { checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
+import { checkProductCommission, checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
 import { owedToPartners } from '@/lib/partner-suppliers';
 import { lagosDay } from '@/lib/period';
 import {
@@ -536,9 +536,7 @@ const GET_ROUTES: Route[] = [
   [/^customers\/([^/]+)$/, (m) => ok(db.customers.find((c) => c._id === m[1]) ?? db.customers[0])],
   [/^sales$/, (_m, q) => salesList(q)],
   [/^sales\/([^/]+)$/, (m) => ok(db.sales.find((s) => s._id === m[1]) ?? null)],
-  [/^inventory$/, (_m, q) => ok(filterProducts(db.products, q).filter((p) => inScope(q, refId(p.hub))).map((p) => (
-    p.partner_supplier_id ? { ...p, partner_commission_pct: db.suppliers.find((s) => s._id === p.partner_supplier_id)?.commission_pct } : p
-  )))],
+  [/^inventory$/, (_m, q) => ok(filterProducts(db.products, q).filter((p) => inScope(q, refId(p.hub))))],
   [/^inventory\/sales-metrics$/, (_m, q) => inventorySalesMetrics(q)],
   [/^inventory\/stock-logs$/, (_m, q) => {
     // The API takes `type=PURCHASE`; mock rows say "Purchase", so compare case-insensitively.
@@ -781,6 +779,11 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   if (statementPay) {
     const res = recordStatementPayment(db, statementPay[1], statementPay[2], (body ?? {}) as Parameters<typeof recordStatementPayment>[3], currentMockUser().name, lagosDay(), () => db.newId('spay'));
     return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  // A partner product needs its own commission.
+  if ((method === 'post' && path === 'inventory') || (method === 'patch' && /^inventory\/[^/]+$/.test(path))) {
+    const err = checkProductCommission((body ?? {}) as Parameters<typeof checkProductCommission>[0]);
+    if (err) return { status: 400, data: { message: err } };
   }
   if (method === 'post' && (path === 'inventory/stock-logs' || path === 'inventory/batch')) {
     const err = checkStockMove(db.products, (body ?? {}) as Parameters<typeof checkStockMove>[1]);

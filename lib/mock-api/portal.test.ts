@@ -192,3 +192,13 @@ describe('review fixes', () => {
     assert.notEqual(st.find((x) => x.month === '2026-11')?.status, 'Open');
   });
 });
+
+describe('per-product commission in the portal', () => {
+  it('shows a partner each product\'s commission, and a pay up front supplier none', () => {
+    const d = db();
+    const ade = portalProducts(d, 'sup_7');
+    assert.deepEqual(ade.map((p) => p.commissionPct).sort(), [15, 18]);
+    assert.ok(portalProducts(d, 'sup_1').every((p) => p.commissionPct === undefined));
+    assert.equal((portalMe(d, 'pu_1').data as { supplier: { commissionPct?: number } }).supplier.commissionPct, undefined);
+  });
+});
