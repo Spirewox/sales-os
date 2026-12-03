@@ -12,6 +12,7 @@ import type {
   ApiFeedback,
   ApiHub,
   ApiInventoryRequest,
+  ApiPortalUser,
   ApiProduct,
   ApiRole,
   ApiSale,
@@ -697,6 +698,30 @@ const pay = (sup: string, month: string, amount: number, ref: string, paidOn: st
 pay('sup_7', lastMonth, monthOwed('sup_7', lastMonth), 'TRF-ADE-' + lastMonth, firstOfMonth);
 pay('sup_7', twoMonthsAgo, monthOwed('sup_7', twoMonthsAgo) / 2, 'TRF-ADE-' + twoMonthsAgo, `${lastMonth}-03`);
 pay('sup_8', twoMonthsAgo, monthOwed('sup_8', twoMonthsAgo), 'TRF-MT-' + twoMonthsAgo, `${lastMonth}-04`);
+
+// ── Supplier portal ─────────────────────────────────────────────────────────
+// Notes FudFarmer wrote for suppliers: the only issue text the portal shows.
+supplierIssues.find((i) => i._id === 'issue_1')!.supplier_note = 'Two cartons came in partly thawed. Please check the cold chain on the Apapa route; we have kept them aside for you.';
+supplierIssues.find((i) => i._id === 'issue_3')!.supplier_note = 'Invoice 4471 lists two more cartons than we received. Please send a corrected invoice.';
+// Hake Fish comes from two suppliers we buy from, so each one's portal shows an estimated share.
+const hake = products.find((p) => p.name === 'Hake Fish')!;
+[['sup_1', 30, 60], ['sup_2', 10, 20]].forEach(([sup, qty, d], i) => {
+  const s = suppliers.find((x) => x._id === sup)!;
+  stockLogs.push({
+    _id: `log_hake_${i + 1}`, item: { _id: hake._id, sku: hake.sku, name: hake.name, category: hake.category, unit_of_measure: hake.unit_of_measure },
+    item_name: hake.name, type: 'Purchase', quantity: qty as number, uom: hake.unit_of_measure, unit_cost: i === 0 ? 41_500 : 40_200,
+    unit_price: hake.base_selling_price, agent: { _id: users[0]._id, full_name: users[0].full_name }, batch_number: `B${7000 + i}`,
+    supplier: s.name, supplier_id: s._id, to_hub: 'hub_lagos', date: daysAgo(d as number),
+  });
+});
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+/** People with portal access: one at Ade Farms (partner), one at Atlantic Cold Stores, an expired invite at Mama Tee. */
+export const portalUsers: ApiPortalUser[] = [
+  { _id: 'pu_1', name: 'Adeola Bankole', email: 'partner@adefarms.ng', supplier_id: 'sup_7', status: 'active', invited_at: daysAgo(30), used_at: daysAgo(29), last_sign_in_at: daysAgo(2) },
+  { _id: 'pu_2', name: 'Chuka Obi', email: 'supplier@atlanticcold.ng', supplier_id: 'sup_1', status: 'active', invited_at: daysAgo(40), used_at: daysAgo(39), last_sign_in_at: daysAgo(5) },
+  { _id: 'pu_3', name: 'Titi Martins', email: 'titi@mamateesnacks.ng', supplier_id: 'sup_8', status: 'invited', invited_at: daysAgo(10) },
+];
 
 export const categoryColor = (name: string) => PRODUCT_CATEGORY_COLORS[name] ?? '#64748b';
 export { NOW, DAY };

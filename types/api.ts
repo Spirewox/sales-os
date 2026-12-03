@@ -401,6 +401,18 @@ export interface ApiSupplier {
   owed?: number;
 }
 
+/** A supplier's person with access to the supplier portal. */
+export interface ApiPortalUser {
+  _id: string;
+  name: string;
+  email: string;
+  supplier_id: string;
+  status: 'invited' | 'active' | 'removed';
+  invited_at: string;
+  used_at?: string;
+  last_sign_in_at?: string;
+}
+
 export interface ApiSupplierIssue {
   _id: string;
   supplier: string | { _id?: string };

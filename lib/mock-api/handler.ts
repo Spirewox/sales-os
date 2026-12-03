@@ -20,6 +20,11 @@ import type { SavedReport } from '@/lib/reports';
 import { checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
 import { owedToPartners } from '@/lib/partner-suppliers';
 import { lagosDay } from '@/lib/period';
+import {
+  acceptInvite, inviteInfo, invitePortalUser, listPortalUsers, portalDeliveries, portalIssues, portalLogin, portalMe, portalOverview,
+  portalPerformance, portalProducts, portalStatement, portalStatements, removePortalUser, resendInvite,
+} from './portal';
+import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -624,7 +629,63 @@ const GET_ROUTES: Route[] = [
   [/^notifications\/push\/key$/, () => ok(null)],
 ];
 
+/** The supplier portal: its own session, and only the signed-in supplier's data. */
+function portalRoute(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } | null {
+  if (!path.startsWith('portal/')) return null;
+  const b = (body ?? {}) as Record<string, string>;
+  if (method === 'post' && path === 'portal/auth/login') {
+    const persona = portalPersonaForEmail(b.identifier ?? b.email ?? '');
+    const email = persona ? db.portalUsers.find((u) => u._id === PORTAL_PERSONA_USER[persona])!.email : (b.identifier ?? b.email ?? '');
+    const res = portalLogin(db, email);
+    if (res.status === 200) setPortalSession((res.data as { id: string }).id);
+    return res;
+  }
+  if (method === 'post' && path === 'portal/auth/accept-invite') {
+    const res = acceptInvite(db, b.token ?? '', b.password ?? '', new Date());
+    if (res.status === 200) setPortalSession((res.data as { id: string }).id);
+    return res;
+  }
+  if (method === 'get' && path === 'portal/auth/invite') return inviteInfo(db, q.get('token') ?? '', new Date());
+  if (method === 'post' && (path === 'portal/auth/forgot-password' || path === 'portal/auth/reset-password')) return { status: 200, data: ok(null) };
+  if (method === 'post' && path === 'portal/auth/logout') { setPortalSession(null); return { status: 200, data: ok(null) }; }
+  const me = portalMe(db, getPortalSession());
+  if (me.status !== 200) return me;
+  const supplierId = (me.data as { supplier: { id: string } }).supplier.id;
+  const ctx = { inRange: (d: string) => inRange(d, q) };
+  if (path === 'portal/me') return { status: 200, data: ok(me.data) };
+  if (path === 'portal/overview') return { status: 200, data: ok(portalOverview(db, supplierId, ctx)) };
+  if (path === 'portal/deliveries') return { status: 200, data: ok(portalDeliveries(db, supplierId, ctx)) };
+  if (path === 'portal/products') return { status: 200, data: ok(portalProducts(db, supplierId)) };
+  if (path === 'portal/performance') return { status: 200, data: ok(portalPerformance(db, supplierId, ctx)) };
+  if (path === 'portal/issues') return { status: 200, data: ok(portalIssues(db, supplierId)) };
+  if (path === 'portal/statements') {
+    const st = portalStatements(db, supplierId, new Date());
+    return st ? { status: 200, data: ok(st) } : { status: 404, data: { message: 'Statements are for partners.' } };
+  }
+  const month = path.match(/^portal\/statements\/(\d{4}-\d{2})$/);
+  if (month) {
+    const st = portalStatement(db, supplierId, month[1], new Date());
+    return st ? { status: 200, data: ok(st) } : { status: 404, data: { message: 'No statement for that month.' } };
+  }
+  return { status: 404, data: { message: 'Not found.' } };
+}
+
+/** Staff managing a supplier's portal access. */
+function portalUsersRoute(method: string, path: string, body: unknown): { status: number; data: unknown } | null {
+  const m = path.match(/^suppliers\/([^/]+)\/portal-users(?:\/([^/]+)(?:\/(resend))?)?$/);
+  if (!m) return null;
+  const [, supplierId, userId, action] = m;
+  const wrap = (r: { status: number; data: unknown }) => ({ status: r.status, data: r.status === 200 ? ok(r.data) : r.data });
+  if (method === 'get' && !userId) return { status: 200, data: ok(listPortalUsers(db, supplierId)) };
+  if (method === 'post' && !userId) return wrap(invitePortalUser(db, supplierId, (body ?? {}) as { name?: string; email?: string }, new Date()));
+  if (method === 'post' && action === 'resend') return wrap(resendInvite(db, userId, new Date()));
+  if (method === 'delete' && userId) return wrap(removePortalUser(db, userId));
+  return null;
+}
+
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
+  const portal = portalRoute(method, path, q, body) ?? portalUsersRoute(method, path, body);
+  if (portal) return portal;
   if (method === 'get') {
     for (const [re, fn] of GET_ROUTES) {
       const m = path.match(re);
