@@ -9,6 +9,7 @@ import { BuyAgain } from '@/components/buy-again';
 import { useBottomRoom } from '@/components/cart-bar';
 import { LiveOrderCard } from '@/components/live-order-card';
 import { MoreSheet } from '@/components/more-sheet';
+import { Wordmark } from '@/components/wordmark';
 import { PromoRail } from '@/components/promo-rail';
 import { TierRow } from '@/components/tier-row';
 import { VerticalTile } from '@/components/vertical-tile';
@@ -119,9 +120,9 @@ export default function HomeScreen() {
           status bar and the wordmark collided with the clock. Shop pins its
           header for the same reason, so the two now behave alike. */}
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Text style={styles.logo}>
-          füd<Text style={styles.logoLight}>farmer</Text> Go
-        </Text>
+        {/* Reversed, because this header is a block of brand green and
+            neither supplied variant survives it. See wordmark.tsx. */}
+        <Wordmark height={26} tone="reversed" />
         <Pressable style={styles.search} accessibilityRole="search">
           <Search size={16} color={color.inkFaint} strokeWidth={2.4} />
           <Text style={styles.searchText}>Search beef, hake, power banks…</Text>
@@ -320,8 +321,6 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: radius.sheet,
     zIndex: 2,
   },
-  logo: { fontFamily: font.extrabold, fontSize: 24, color: '#fff', letterSpacing: -0.7 },
-  logoLight: { fontFamily: font.medium, opacity: 0.75 },
   search: {
     marginTop: space.md,
     height: 40,

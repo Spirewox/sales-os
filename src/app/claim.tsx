@@ -34,6 +34,7 @@ import {
   verifyCode,
 } from '@/lib/auth';
 import { STORES } from '@/lib/catalog';
+import { Wordmark } from '@/components/wordmark';
 import { DEMO_NUMBERS, formatPhone, isValidPhone } from '@/lib/crm';
 import { setStore } from '@/lib/prefs';
 import { color, font, numeric, radius, shadow, space, type } from '@/theme/tokens';
@@ -214,9 +215,9 @@ export default function ClaimScreen() {
             </Pressable>
           )}
           {!showBack && (
-            <Text style={styles.logo}>
-              füd<Text style={styles.logoLight}>farmer</Text> Go
-            </Text>
+            <View style={styles.logo}>
+              <Wordmark height={26} />
+            </View>
           )}
           <Text style={styles.title}>{copy.title}</Text>
           <Text style={styles.body}>
@@ -570,8 +571,8 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
     ...shadow.card,
   },
-  logo: { fontFamily: font.extrabold, fontSize: 24, color: color.brand, letterSpacing: -0.7, marginBottom: space.xl },
-  logoLight: { fontFamily: font.medium, color: color.ink },
+  // Only the spacing is left; the mark brings its own colour and weight.
+  logo: { alignSelf: 'flex-start', marginBottom: space.xl },
   title: { ...type.display, color: color.ink, lineHeight: 34 },
   body: { ...type.body, color: color.inkDim, marginTop: space.sm, lineHeight: 21 },
 
