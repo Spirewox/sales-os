@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-11-27
 
+- Let individual customers have other contacts (`f29063e`)
 - Document the November features (`6350bf2`)
 
 ## 2026-11-26

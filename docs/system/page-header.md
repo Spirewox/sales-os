@@ -24,7 +24,7 @@ Real uses, 12 call sites (`rg -n "<PageHeader\b" app components lib --glob '!com
 - Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:98`.
 - Inventory, one primary that changes with the tab, overflow with four items gated by permissions, tabs: `app/(app)/inventory/page.tsx:222`.
 - Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:151`.
-- Suppliers, one primary: `app/(app)/suppliers/page.tsx:167`.
+- Suppliers, one primary: `app/(app)/suppliers/page.tsx:175`.
 - Settings, title and description only: `app/(app)/settings/page.tsx:52`.
 - POS, one primary on the Tills tab, overflow with Refresh, tabs: `app/(app)/pos/page.tsx:69`.
 - Engagement, description that changes with the tab, one primary, tabs: `app/(app)/engagement/page.tsx:57`.

@@ -37,12 +37,18 @@ const monthLabel = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateStri
  * supplier delivers (a product bought from several suppliers counts for each of them).
  * Calculations match the original Performance tab.
  */
-export function SupplierPerformanceTab({ purchases }: Readonly<{ purchases: StockLog[] }>) {
+export function SupplierPerformanceTab({ purchases, partner = false }: Readonly<{ purchases: StockLog[]; partner?: boolean }>) {
+  // A partner product's cost is what we owe the partner, so its profit is our commission.
+  const profitLabel = partner ? 'Commission' : 'Profit';
   const { data: salesResult, isLoading } = useStockLogs({ type: 'SALE', limit: SALE_LIMIT });
 
   const perf = useMemo(() => {
     const purchasedByItem: Record<string, number> = {};
-    purchases.forEach((l) => { purchasedByItem[l.itemId] = (purchasedByItem[l.itemId] || 0) + Math.abs(l.quantity); });
+    // Returns to a partner take units back out of what was delivered.
+    purchases.forEach((l) => {
+      const sign = String(l.type).toUpperCase() === 'CONSIGNMENT_RETURN' ? -1 : 1;
+      purchasedByItem[l.itemId] = (purchasedByItem[l.itemId] || 0) + sign * Math.abs(l.quantity);
+    });
     const itemIds = new Set(Object.keys(purchasedByItem));
     const saleLogs = itemIds.size > 0 ? (salesResult?.data ?? []).filter((l) => isSale(l) && itemIds.has(l.itemId)) : [];
 
@@ -113,7 +119,7 @@ export function SupplierPerformanceTab({ purchases }: Readonly<{ purchases: Stoc
     { id: 'sold', header: 'Sold', align: 'right', mobile: 'meta', sortValue: (p) => p.units, cell: (p) => <span className="whitespace-nowrap">{formatCount(p.units)} {p.uom}</span> },
     { id: 'revenue', header: 'Revenue', align: 'right', mobile: 'value', sortValue: (p) => p.revenue, cell: (p) => <span className="whitespace-nowrap">{formatMoney(p.revenue)}</span> },
     {
-      id: 'profit', header: 'Profit', align: 'right', mobile: 'meta', sortValue: (p) => p.profit,
+      id: 'profit', header: profitLabel, align: 'right', mobile: 'meta', sortValue: (p) => p.profit,
       cell: (p) => <span className="whitespace-nowrap"><span className="font-medium">{formatMoney(p.profit)}</span> <span className="text-xs text-muted-foreground">{formatPercent(p.margin)}</span></span>,
     },
     {
@@ -135,12 +141,12 @@ export function SupplierPerformanceTab({ purchases }: Readonly<{ purchases: Stoc
       <section aria-label="Retail figures" className="grid grid-cols-2 gap-2">
         <Figure label="Units sold" value={formatCount(perf.unitsSold)} />
         <Figure label="Retail revenue" value={formatMoney(perf.revenue)} />
-        <Figure label="Gross profit" value={formatMoney(perf.profit)} detail={`${formatPercent(perf.margin)} margin`} tone="good" />
+        <Figure label={partner ? 'Commission earned' : 'Gross profit'} value={formatMoney(perf.profit)} detail={`${formatPercent(perf.margin)} margin`} tone="good" />
         <Figure label="Sales frequency" value={plural(perf.txns, 'sale')} detail={`${perf.avgPerMonth.toFixed(1)} a month across ${plural(perf.months, 'month')}`} />
       </section>
       <section aria-label="More retail figures" className="grid grid-cols-3 gap-2">
-        <Figure label="Sell-through" value={`${perf.sellThrough}%`} detail="of units bought" />
-        <Figure label="Cost of goods" value={formatMoney(perf.cogs)} />
+        <Figure label="Sell-through" value={`${perf.sellThrough}%`} detail={partner ? 'of units delivered' : 'of units bought'} />
+        <Figure label={partner ? 'Owed to partner' : 'Cost of goods'} value={formatMoney(perf.cogs)} />
         <Figure label="Last sold" value={perf.lastSold ? formatDate(perf.lastSold, { day: 'numeric', month: 'short', year: '2-digit' }) : '-'} />
       </section>
 

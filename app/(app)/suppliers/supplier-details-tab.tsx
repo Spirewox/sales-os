@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import type { Supplier } from '@/types';
 import { formatDate } from '@/lib/format';
+import { supplierTermsLabel } from '@/lib/partner-suppliers';
 import { StarRating } from './star-rating';
 
 function Row({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
@@ -48,6 +49,7 @@ export function SupplierDetailsTab({ supplier: s }: Readonly<{ supplier: Supplie
         <dl className="divide-y">
           <Row label="Business name">{s.businessName || '-'}</Row>
           <Row label="Business type">{s.businessType || '-'}</Row>
+          <Row label="How you work with them">{supplierTermsLabel(s)}{s.terms === 'partner' ? ' commission, paid monthly for what sold' : ''}</Row>
           <Row label="Payment terms">{s.paymentTerms || '-'}</Row>
           <Row label="Lead time">{s.leadTimeDays != null ? `${s.leadTimeDays} days` : '-'}</Row>
           <Row label="Rating"><StarRating value={s.rating} size={14} /></Row>

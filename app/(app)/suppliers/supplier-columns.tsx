@@ -5,6 +5,7 @@ import { Ban, CheckCircle2, ClipboardList, Edit3, PackagePlus, PanelRightOpen, P
 import { formatDate, formatMoney } from '@/lib/format';
 import { OverflowMenu, StatusBadge, type Column } from '@/components/app';
 import type { Supplier } from '@/types';
+import { supplierTermsLabel } from '@/lib/partner-suppliers';
 import { StarRating } from './star-rating';
 import type { SupplierRow } from './use-supplier-list';
 
@@ -79,7 +80,7 @@ export function supplierColumns(): Column<SupplierRow>[] {
       mobile: 'subtitle',
       cell: ({ supplier: s }) => (
         <span className="flex flex-col max-md:inline">
-          <span>{s.businessType || '-'}</span>
+          <span>{s.businessType || '-'}{s.terms === 'partner' && <span className="text-muted-foreground"> · {supplierTermsLabel(s)}</span>}</span>
           <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">{s.location || '-'}</span>
         </span>
       ),

@@ -667,6 +667,12 @@ for (let i = 0; i < 32; i++) {
     createdAt: date, updatedAt: date,
   });
 }
+// Each partner sale also moves stock out, so the supplier Performance tab sees it.
+sales.filter((s) => s._id?.startsWith('sale_p')).forEach((s, i) => {
+  const p = partnerProducts.find((x) => x._id === s.item!.product_id)!;
+  stockLogs.push({ ...logBase(p, i), _id: `log_ps${i + 1}`, type: 'Sale', quantity: -s.item!.quantity, unit_cost: s.item!.unit_cost!, unit_price: s.item!.unit_price!, supplier: undefined, supplier_id: undefined, reference_id: s._id, date: s.date });
+});
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 // Last month's Ade Farms catfish sale voided after that statement was paid: reversed on this month's statement.
 const lastMonth = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 1, 15));
 const voidedLate = sales.find((s) => !!s._id?.startsWith('sale_p') && s.item?.partner_supplier_id === 'sup_7' && statementMonth(s.date) === lastMonth);

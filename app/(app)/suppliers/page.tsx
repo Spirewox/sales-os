@@ -30,7 +30,7 @@ import { SupplierDrawer } from './supplier-drawer';
 import { SupplierFormSheet } from './supplier-form';
 import { TopSuppliers } from './top-suppliers';
 import { BUSINESS_TYPES, STALE_DAYS } from './supplier-utils';
-import { useSupplierFilters, type SupplierStatus } from './use-supplier-filters';
+import { useSupplierFilters, type SupplierStatus, type SupplierTermsFilter } from './use-supplier-filters';
 import { useSupplierList } from './use-supplier-list';
 
 const selectClass = 'h-9 w-auto min-w-36 data-[size=default]:h-9';
@@ -136,7 +136,7 @@ function Suppliers() {
     {
       label: `No purchase in ${STALE_DAYS} days`,
       value: formatCount(kpis.stale),
-      detail: `Of ${plural(kpis.active, 'active supplier')}`,
+      detail: `Of ${plural(kpis.activeUpfront, 'active supplier')} we buy from`,
       onClick: () => f.setShow(f.show === 'stale' ? 'all' : 'stale'),
       active: f.show === 'stale',
     },
@@ -156,6 +156,14 @@ function Suppliers() {
       label: 'Average lead time',
       value: sb.avgLead != null ? `${sb.avgLead} ${sb.avgLead === 1 ? 'day' : 'days'}` : '-',
       detail: sb.withLead ? `Across ${plural(sb.withLead, 'supplier')}` : 'No lead times set',
+    },
+    {
+      label: 'Owed to partners',
+      value: formatMoneyShort(sb.owedToPartners),
+      detail: sb.partners ? `Due statements, ${plural(sb.partners, 'partner')}` : 'No partner suppliers',
+      tone: sb.owedToPartners > 0 ? 'warning' : 'default',
+      onClick: sb.partners ? () => f.setTerms(f.terms === 'partner' ? 'All' : 'partner') : undefined,
+      active: f.terms === 'partner',
     },
   ];
 
@@ -211,6 +219,15 @@ function Suppliers() {
                 value={f.status}
                 onChange={(v) => f.setStatus(v as SupplierStatus)}
                 options={[{ value: 'All', label: 'All statuses' }, { value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]}
+              />
+            </MoreFilterField>
+            <MoreFilterField label="Terms" htmlFor="supplier-terms">
+              <FilterSelect
+                id="supplier-terms"
+                ariaLabel="Terms"
+                value={f.terms}
+                onChange={(v) => f.setTerms(v as SupplierTermsFilter)}
+                options={[{ value: 'All', label: 'All terms' }, { value: 'upfront', label: 'Pay up front' }, { value: 'partner', label: 'Partners' }]}
               />
             </MoreFilterField>
             <div className="grid grid-cols-2 gap-2">

@@ -14,7 +14,7 @@ Foundation: `shadcn textarea (base-nova, base)`. Traps checked: `trap/color-only
 ## Examples
 Default: `docs/system/examples/textarea/default.tsx`.
 
-Real uses, 0 call sites. The app draws 14 raw native textareas instead (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:160`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
+Real uses, 0 call sites. The app draws 14 raw native textareas instead (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:193`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
 
 ### Example files
 | File | Covers | Caption |
