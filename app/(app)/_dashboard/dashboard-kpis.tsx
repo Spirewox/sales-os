@@ -74,7 +74,7 @@ export function DashboardKpis({
 export function DashboardTodayKpis({ metrics, metricsLoading, stock, stockLoading, canCustomers, canTickets, canStock }: Readonly<{
   metrics: DashboardMetricsData | undefined;
   metricsLoading: boolean;
-  stock: { skus: number; value: number };
+  stock: { skus: number; value: number; partnerShelf?: number };
   stockLoading: boolean;
   canCustomers: boolean;
   canTickets: boolean;
@@ -95,7 +95,10 @@ export function DashboardTodayKpis({ metrics, metricsLoading, stock, stockLoadin
       detail: m ? `${formatCount(m.openFeedback)} feedback, ${formatCount(m.openEnquiries)} ${m.openEnquiries === 1 ? 'enquiry' : 'enquiries'}` : undefined,
     },
     { label: 'Active products', value: formatCount(stock.skus), href: canStock ? '/inventory' : undefined, detail: 'In the catalogue' },
-    { label: 'Stock value', value: formatMoneyShort(stock.value), href: canStock ? '/inventory' : undefined, detail: 'At average unit cost' },
+    {
+      label: 'Stock value', value: formatMoneyShort(stock.value), href: canStock ? '/inventory' : undefined,
+      detail: stock.partnerShelf ? `At average unit cost, plus ${formatMoneyShort(stock.partnerShelf)} partner stock at shelf price` : 'At average unit cost',
+    },
   ];
   return <KpiStrip label="Customers, tickets and stock, today" cells={cells} loading={metricsLoading || stockLoading} />;
 }

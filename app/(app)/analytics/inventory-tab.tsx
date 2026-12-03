@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { stockValueSplit } from '@/lib/partner-suppliers';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -12,7 +13,7 @@ import { CHART_TOOLTIP, formatCount, formatDate, formatMoney, formatMoneyShort, 
 import { DataTable, KpiStrip, StatusBadge, type Column, type KpiCell } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  buildFifoBatches, expiringOpenBatches, marginPct, sellingPriceForMargin, stockState,
+  buildFifoBatches, expiringOpenBatches, marginPct, stockState,
 } from '../inventory/inventory-utils';
 import { AXIS_TICK, BAR_CURSOR, ChartEmpty, Panel, RankedBars, SourceNote, TabLayout, TwoCol, type RankedRow } from './analytics-ui';
 
@@ -37,16 +38,14 @@ export function InventoryTab({ scope }: Readonly<{ scope: InsightScopeParams }>)
   const items = useMemo(() => (inventory ?? []).filter((i) => i.isActive !== false), [inventory]);
 
   const stock = useMemo(() => {
-    let cost = 0;
-    let retail = 0;
+    // Cost and retail count stock we own; partner stock is the partner's and is shown apart at shelf price.
+    const { cost, retail, partnerShelf } = stockValueSplit(items);
     const byUom = new Map<string, number>();
     const byCategory = new Map<string, number>();
     const states = { 'In stock': 0, Low: 0, Out: 0 };
     for (const i of items) {
       const onHand = Math.max(0, i.currentStock);
-      const value = onHand * i.avgUnitCost;
-      cost += value;
-      retail += onHand * sellingPriceForMargin(i);
+      const value = i.partnerSupplierId ? 0 : onHand * i.avgUnitCost;
       byUom.set(i.unitOfMeasure, (byUom.get(i.unitOfMeasure) ?? 0) + onHand);
       byCategory.set(i.category, (byCategory.get(i.category) ?? 0) + value);
       states[stockState(i)] += 1;
@@ -55,7 +54,7 @@ export function InventoryTab({ scope }: Readonly<{ scope: InsightScopeParams }>)
     let expiring = 0;
     for (const i of items) if (expiringOpenBatches(buildFifoBatches(logs, i.id)).length) expiring += 1;
     const categories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
-    return { cost, retail, byUom, categories, states, expiring };
+    return { cost, retail, partnerShelf, byUom, categories, states, expiring };
   }, [items, logsResult]);
 
   const loading = invLoading;
@@ -68,7 +67,10 @@ export function InventoryTab({ scope }: Readonly<{ scope: InsightScopeParams }>)
     .join(', ');
 
   const positionCells: KpiCell[] = [
-    { label: 'Stock value (cost)', value: formatMoneyShort(stock.cost), detail: formatMoney(stock.cost) },
+    {
+      label: 'Stock value (cost)', value: formatMoneyShort(stock.cost),
+      detail: stock.partnerShelf > 0 ? `${formatMoney(stock.cost)}, plus ${formatMoneyShort(stock.partnerShelf)} partner stock at shelf price` : formatMoney(stock.cost),
+    },
     // Admins only, as on the old Inventory page.
     { label: 'Retail value', value: formatMoneyShort(stock.retail), hidden: !isAdmin, detail: `${formatMoneyShort(profit)} potential gross profit${stock.retail > 0 ? `, ${formatPercent((profit / stock.retail) * 100)}` : ''}` },
     { label: 'Active products', value: formatCount(items.length), detail: `${formatCount(stock.categories.length)} categories`, href: '/inventory' },

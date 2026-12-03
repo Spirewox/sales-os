@@ -18,7 +18,7 @@ Foundation: `shadcn skeleton (base-nova, base)`. Traps checked: `trap/loading-la
 Default: `docs/system/examples/skeleton/default.tsx`.
 
 Real uses, 36 call sites (`rg -n "<Skeleton(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
-- Analytics, Inventory tab, chart and ranked-bar placeholders: `app/(app)/analytics/inventory-tab.tsx:132`, `app/(app)/analytics/inventory-tab.tsx:148`, `app/(app)/analytics/inventory-tab.tsx:154`, `app/(app)/analytics/inventory-tab.tsx:157`, `app/(app)/analytics/inventory-tab.tsx:163`
+- Analytics, Inventory tab, chart and ranked-bar placeholders: `app/(app)/analytics/inventory-tab.tsx:134`, `app/(app)/analytics/inventory-tab.tsx:150`, `app/(app)/analytics/inventory-tab.tsx:156`, `app/(app)/analytics/inventory-tab.tsx:159`, `app/(app)/analytics/inventory-tab.tsx:165`
 - Analytics, Suppliers tab, chart and ranked-bar placeholders: `app/(app)/analytics/suppliers-tab.tsx:184`, `app/(app)/analytics/suppliers-tab.tsx:202`, `app/(app)/analytics/suppliers-tab.tsx:205`, `app/(app)/analytics/suppliers-tab.tsx:212`
 - KpiStrip, value and detail line per cell: `components/app/kpi-strip.tsx:59`, `components/app/kpi-strip.tsx:60`
 - Engagement, churn customer detail, avatar, name, meta, four stat cards and a panel: `app/(app)/engagement/churn.tsx:198`, `app/(app)/engagement/churn.tsx:200`, `app/(app)/engagement/churn.tsx:201`, `app/(app)/engagement/churn.tsx:205`, `app/(app)/engagement/churn.tsx:207`

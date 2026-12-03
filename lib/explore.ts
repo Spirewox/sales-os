@@ -1,4 +1,5 @@
 import { StockMovementType } from '@/types';
+import { partnerStockAtShelf, productMarginPct } from '@/lib/partner-suppliers';
 import { DataBundle } from './insights';
 import { deriveSegments } from './segmentation';
 
@@ -85,6 +86,7 @@ export const DATASETS: Dataset[] = [
       mRatioSums('avgPrice', 'Avg Selling Price', 'revenue', 'units', 'money'), mRatioDistinct('unitsPerOrder', 'Avg Units per Order', 'units', 'sale', 'number'),
       mRatioDistinct('revPerCustomer', 'Revenue per Customer', 'revenue', 'customer'), mSum('creditSales', 'Credit Sales', 'creditSales'),
       mSum('cashSales', 'Cash Sales', 'cashSales'), mDistinct('products', 'Distinct Products', 'product'),
+      mSum('partnerPayouts', 'Partner Payouts', 'partnerPayouts'), mSum('commission', 'Commission Earned', 'commission'),
     ],
     build: (d) => {
       const saleById = Object.fromEntries(d.sales.map((s) => [s.id, s]));
@@ -105,6 +107,8 @@ export const DATASETS: Dataset[] = [
           sums: {
             revenue: qty * price, units: qty, profit: qty * (price - cost), cost: qty * cost,
             creditSales: sale?.isCredit ? qty * price : 0, cashSales: sale?.isCredit ? 0 : qty * price,
+            // A partner line's cost is what we owe the partner, so its profit is our commission.
+            partnerPayouts: item?.partnerSupplierId ? qty * cost : 0, commission: item?.partnerSupplierId ? qty * (price - cost) : 0,
           },
           ids: { sale: saleId, customer: cust?.id || sale?.customerId || 'unknown', product: item?.id || item?.name || '-' },
           multi: { Segment: cust ? deriveSegments(cust) : [] },
@@ -131,7 +135,8 @@ export const DATASETS: Dataset[] = [
         const it = s.item!;
         const inv = it.productId ? itemById[it.productId] : undefined;
         const unitPrice = s.amount && it.quantity ? s.amount / it.quantity : (inv?.baseSellingPrice ?? 0);
-        const unitCost = inv?.avgUnitCost ?? 0;
+        // A partner product has no average cost: its cost is the payout recorded on the sale.
+        const unitCost = it.partnerPayout != null && it.quantity ? it.partnerPayout / it.quantity : inv?.avgUnitCost ?? 0;
         push(s.date, s.id, it.quantity, unitPrice, unitCost, inv, s, cust);
       });
       return rows;
@@ -186,10 +191,13 @@ export const DATASETS: Dataset[] = [
       mAvg('price', 'Avg Selling Price', 'price'), mAvg('margin', 'Avg Margin %', 'margin', 'number'),
       mSum('retail', 'Retail Value', 'retail'), mSum('potentialProfit', 'Potential Profit', 'potentialProfit'), mAvg('unitCost', 'Avg Unit Cost', 'unitCost'),
       mSum('low', 'Low Stock SKUs', 'low', 'number'), mSum('out', 'Out of Stock SKUs', 'out', 'number'),
+      mSum('partnerValue', 'Partner Stock Value', 'partnerValue'),
     ],
     build: (d) => d.inventory.map((i) => {
       const sup = d.suppliers.find((s) => s.id === i.supplierId);
-      const margin = i.baseSellingPrice > 0 ? ((i.baseSellingPrice - i.avgUnitCost) / i.baseSellingPrice) * 100 : 0;
+      // Partner stock is the partner's: its margin is our commission and it counts in Partner Stock Value, not Retail Value.
+      const partner = !!i.partnerSupplierId;
+      const margin = partner ? productMarginPct(i) : i.baseSellingPrice > 0 ? ((i.baseSellingPrice - i.avgUnitCost) / i.baseSellingPrice) * 100 : 0;
       const status = i.currentStock <= 0 ? 'Out of Stock' : i.currentStock <= i.minStockLevel ? 'Low' : 'Healthy';
       return {
         record: {
@@ -199,7 +207,8 @@ export const DATASETS: Dataset[] = [
         },
         sums: {
           value: i.currentStock * i.avgUnitCost, units: i.currentStock, price: i.baseSellingPrice, margin, unitCost: i.avgUnitCost,
-          retail: Math.max(i.currentStock, 0) * i.baseSellingPrice, potentialProfit: Math.max(i.currentStock, 0) * (i.baseSellingPrice - i.avgUnitCost),
+          retail: partner ? 0 : Math.max(i.currentStock, 0) * i.baseSellingPrice, potentialProfit: partner ? 0 : Math.max(i.currentStock, 0) * (i.baseSellingPrice - i.avgUnitCost),
+          partnerValue: partner ? partnerStockAtShelf([i]) : 0,
           low: status === 'Low' ? 1 : 0, out: status === 'Out of Stock' ? 1 : 0,
         },
         ids: { sku: i.id },

@@ -228,3 +228,19 @@ export function partnerStockMove(
   if (qty > (Number(item.currentStock) || 0)) return { error: `Only ${item.currentStock} ${item.unitOfMeasure ?? 'units'} on hand to return.` };
   return { payload: { ...base, type: 'CONSIGNMENT_RETURN', quantity: -qty, reason: f.reason, movement_date: f.date || undefined, notes: f.notes?.trim() || undefined } };
 }
+
+/**
+ * Stock value at cost and retail value count only stock we own (negative stock counts as none); partner stock is
+ * the partner's until it sells, so it is shown apart at shelf price.
+ */
+export function stockValueSplit(items: (ShelfItem & { avgUnitCost?: number })[]): { cost: number; retail: number; partnerShelf: number } {
+  let cost = 0;
+  let retail = 0;
+  for (const i of items) {
+    if (i.partnerSupplierId) continue;
+    const onHand = Math.max(0, Number(i.currentStock) || 0);
+    cost += onHand * (i.avgUnitCost ?? 0);
+    retail += onHand * shelfUnitPrice(i);
+  }
+  return { cost: money(cost), retail: money(retail), partnerShelf: partnerStockAtShelf(items) };
+}

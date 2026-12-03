@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Add partner statements (`f9780ea`)
 - Stock partner products (`e6447d4`)
 - Onboard suppliers as partners (`d678026`)
 

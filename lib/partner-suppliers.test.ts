@@ -153,3 +153,13 @@ test('returning partner stock needs a reason and enough on hand', async () => {
   assert.equal('payload' in ok && ok.payload.quantity, -2);
   assert.equal('payload' in ok && ok.payload.reason, 'Expired');
 });
+
+test('stock value counts owned stock at cost; partner stock is shown apart at shelf price', async () => {
+  const { stockValueSplit } = await import('./partner-suppliers');
+  const out = stockValueSplit([
+    { currentStock: 10, avgUnitCost: 400, baseSellingPrice: 500, unitOfMeasure: 'Kg' },
+    { currentStock: 4, avgUnitCost: 0, baseSellingPrice: 7500, unitOfMeasure: 'Kg', partnerSupplierId: 's' },
+    { currentStock: -2, avgUnitCost: 400, baseSellingPrice: 500, unitOfMeasure: 'Kg' },
+  ]);
+  assert.deepEqual(out, { cost: 4000, retail: 5000, partnerShelf: 30000 });
+});
