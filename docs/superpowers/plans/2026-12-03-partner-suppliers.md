@@ -427,3 +427,15 @@ Behaviour:
 - [ ] **Step 2:** `npm test`, `node scripts/check.mjs`, `npx tsc --noEmit`, `npm run lint` (note pre-existing errors only).
 - [ ] **Step 3:** Browser pass of Tasks 4 to 8 at 390 and 1280 px, light and dark.
 - [ ] **Step 4: Commit** "Document partner suppliers".
+
+## Changed after the build (3 Dec)
+
+- **Commission is per product.** A partner supplier has no rate; every partner product needs its own (required, 15%
+  or more, starting at 15). `partnerSupplierBody(terms, canSetTerms)` no longer takes a commission;
+  `supplierTermsLabel` returns just "Partner"; `productCommissionError` requires a rate. The supplier form's Commission
+  field and the list's "Partner · 15%" above describe the first build. `docs/features/partner-suppliers.md` describes
+  what is built now.
+- **After the final review:** late voids land in the month they happen, negative months carry forward, statements
+  follow partner sales (so a switched partner keeps them), the bulk stock form follows the partner rules, and payouts
+  use the list price of the unit sold. See the feature page.
+

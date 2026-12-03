@@ -364,4 +364,6 @@ Behaviour (each section in `SectionErrorBoundary`):
   name only, no link, never an id) and the export gains **Lowest price from**. "No other supplier" moved under the
   price. The Global Constraints and Task 5 text above describe the first build; `docs/features/supplier-portal.md`
   describes what is built now.
+- **Commission is per product** (3 Dec): `PortalMe.supplier` no longer has `commissionPct`; each partner product in
+  `portal/products` has its own `commissionPct`, shown on the Products tab and in the export.
 

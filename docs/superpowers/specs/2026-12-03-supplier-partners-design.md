@@ -10,7 +10,8 @@ agreed to in the conversation.
 ## Why
 
 FudFarmer is starting to work with **partner suppliers**: they put their products on our shelves at a shelf price they
-give us, we keep a commission of 15% or more on each sale, and we pay them the rest **monthly for what sold**. Partners
+give us, we keep a commission of 15% or more on each sale (agreed **per product**), and we pay them the rest **monthly
+for what sold**. Partners
 are onboarded in the Sales OS Suppliers module.
 
 Every supplier on the platform today is the other kind: **pay up front**. We buy their stock before we pick it up and
@@ -22,8 +23,8 @@ ever sees our profit or our customers.
 
 ## Goals
 
-1. When adding a supplier, choose **Pay up front** or **Partner** (with a commission rate). Existing suppliers are Pay
-   up front.
+1. When adding a supplier, choose **Pay up front** or **Partner**. Existing suppliers are Pay up front. Each partner
+   product carries its own commission.
 2. Partner products live in Inventory like any other product, received without cost, with stock we can return.
 3. A partner product can be sold on credit only if the partner agreed for that product (bulk products).
 4. Each partner gets a monthly statement of what sold and what we owe, which staff mark Paid.
@@ -80,12 +81,11 @@ Each stage is shippable alone. Stage 2 depends on stage 1's data.
 ### Supplier terms
 
 - The supplier form gains **How you work with them**: *Pay up front* (default; today's behaviour) or *Partner*.
-- A partner has a **commission rate**, default 15%. **(call)** The rate cannot go below 15% or above 100%, following
-  "15% or more".
-- **(call)** A partner product can carry its own commission rate, overriding the partner's. Blank means the partner's
-  rate.
+- **Commission is agreed per product** (the user, 3 Dec, replacing the first build's single rate per partner with a
+  product override). Every partner product has its own rate, required, starting at 15%. **(call)** It cannot go below
+  15% or above 100%, following "15% or more". A partner supplier has no rate.
 - Existing suppliers are *Pay up front* on migration.
-- The Suppliers list shows the type (a column and a filter). The drawer header shows *Partner · 15% commission*.
+- The Suppliers list shows the type (a column and a filter). The drawer header shows *Partner*.
 - **(call) Changing type later:** allowed. Products already linked keep the kind they are; products added afterwards
   take the new kind. A product's kind can change only when its stock is zero at every location, so one product never
   holds owned and partner stock at the same time.
@@ -94,7 +94,7 @@ Each stage is shippable alone. Stage 2 depends on stage 1's data.
 
 - A partner product is an ordinary Inventory item with `partner_supplier_id` set. It has exactly one partner.
 - **(call) A product is its SKU.** Inventory keeps one record per SKU per location. The kind (owned or partner), the
-  partner, the commission override and *Partner allows credit sales* belong to the SKU and are the same at every
+  partner, the commission and *Partner allows credit sales* belong to the SKU and are the same at every
   location. Transfers move partner stock between locations as they do owned stock. "Per location" in the portal
   means per record of that SKU.
 - Its **selling price is the partner's shelf price** (`base_selling_price`, and `carton_price` where it sells by the
