@@ -48,3 +48,10 @@ test('portal user label', () => {
   assert.equal(portalUserLabel({ status: 'active', invitedAt: '2026-12-01T12:00:00Z' }, new Date()), 'Active');
   assert.equal(portalUserLabel({ status: 'removed', invitedAt: '2026-12-01T12:00:00Z' }, new Date()), 'Removed');
 });
+
+test('the cheapest other supplier is named; ties take the first', async () => {
+  const { cheapestOther } = await import('./portal');
+  assert.deepEqual(cheapestOther([{ price: 4200, supplier: 'A' }, { price: 3900, supplier: 'B' }, { price: 3900, supplier: 'C' }]), { price: 3900, supplier: 'B' });
+  assert.equal(cheapestOther([]), null);
+  assert.equal(cheapestOther([{ price: 0, supplier: 'A' }]), null);
+});

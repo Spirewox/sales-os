@@ -34,10 +34,12 @@ describe('supplier portal responses', () => {
       const d = db();
       const out = everything(d, sup);
       assert.deepEqual(findForbiddenKeys(out), []);
+      // Other suppliers' ids never appear; their names only as the source of the lowest price.
       const json = JSON.stringify(out);
+      const withoutLowest = JSON.stringify(out, (k, v) => (k === 'lowestSupplier' ? undefined : v));
       for (const other of d.suppliers.filter((s) => s._id !== sup)) {
         assert.ok(!json.includes(`"${other._id}"`), `${sup} shows ${other._id}`);
-        assert.ok(!json.includes(other.name), `${sup} shows ${other.name}`);
+        assert.ok(!withoutLowest.includes(other.name), `${sup} shows ${other.name}`);
       }
     });
   }
@@ -58,6 +60,16 @@ describe('supplier portal responses', () => {
     assert.equal(hake.estimated, true);
     const record = d.products.find((p) => p.name === 'Hake Fish')!;
     assert.ok(hake.stockLeft < record.current_stock);
+  });
+
+  it('name the supplier with the lowest price, as text only', () => {
+    const hake = portalProducts(db(), 'sup_1').find((p) => p.name === 'Hake Fish')!;
+    assert.equal(hake.comparison.lowestOther, 40200);
+    assert.equal(hake.comparison.lowestSupplier, 'Obasanjo Farms');
+    const bale = portalProducts(db(), 'sup_7').find((p) => p.sku.startsWith('FIS-P'))!;
+    if (bale.comparison.lowestOther != null) assert.ok(bale.comparison.lowestSupplier);
+    const alone = portalProducts(db(), 'sup_7').find((p) => p.comparison.position === 'none');
+    if (alone) assert.equal(alone.comparison.lowestSupplier, undefined);
   });
 
   it('show only the note written for the supplier', () => {
@@ -132,7 +144,7 @@ describe('review fixes', () => {
     // sup_1 delivered 20 of 220 units: its share of 100 in stock and 120 sold.
     assert.equal(rice.stockLeft, Math.round(100 * (20 / 220) * 100) / 100);
     assert.equal(rice.unitsSold, Math.round(120 * (20 / 220) * 100) / 100);
-    assert.deepEqual(rice.comparison, { own: 70000, lowestOther: 65000, position: 'higher' });
+    assert.deepEqual(rice.comparison, { own: 70000, lowestOther: 65000, lowestSupplier: 'Obasanjo Farms', position: 'higher' });
     assert.equal(rice.stockByLocation.length, 2);
   });
 

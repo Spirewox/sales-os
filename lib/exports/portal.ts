@@ -15,6 +15,7 @@ export const PORTAL_PRODUCT_COLUMNS: ExportColumn<PortalProduct>[] = [
   { header: 'Last sold', value: (p) => csvDate(p.lastSold ?? null) },
   { header: 'Your price', value: (p) => p.comparison.own },
   { header: 'Lowest other price', value: (p) => p.comparison.lowestOther ?? undefined },
+  { header: 'Lowest price from', value: (p) => p.comparison.lowestSupplier },
   { header: 'Compared', value: (p) => POSITION[p.comparison.position] },
   { header: 'Estimated', value: (p) => (p.estimated ? 'Shared with other suppliers' : '') },
 ];

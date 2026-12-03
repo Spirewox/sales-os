@@ -14,9 +14,11 @@ describe('portal exports', () => {
     assert.ok(headers(portalDeliveryColumns('partner')).includes('Shelf price'));
     assert.ok(!headers(portalDeliveryColumns('upfront')).includes('Shelf price'));
   });
-  it('compare product prices without naming anyone', () => {
+  it('compare product prices and name the cheapest supplier', () => {
     const h = headers(PORTAL_PRODUCT_COLUMNS);
-    assert.ok(h.includes('Your price') && h.includes('Lowest other price'));
+    assert.ok(h.includes('Your price') && h.includes('Lowest other price') && h.includes('Lowest price from'));
+    const from = PORTAL_PRODUCT_COLUMNS.find((c) => c.header === 'Lowest price from')!;
+    assert.equal(from.value({ comparison: { own: 4000, lowestOther: 3900, lowestSupplier: 'Obasanjo Farms', position: 'higher' } } as never), 'Obasanjo Farms');
     const compared = PORTAL_PRODUCT_COLUMNS.find((c) => c.header === 'Compared')!;
     assert.equal(compared.value({ comparison: { own: 4000, lowestOther: 3900, position: 'higher' } } as never), 'Higher');
     assert.equal(compared.value({ comparison: { own: 4000, lowestOther: null, position: 'none' } } as never), 'No other supplier');

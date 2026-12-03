@@ -66,7 +66,8 @@ export type PortalProduct = {
   lastSold?: string;
   /** Shared with other suppliers: units and stock are this supplier's share. */
   estimated: boolean;
-  comparison: { own: number; lowestOther: number | null; position: PriceComparisonPosition };
+  /** The lowest price another supplier gives us, and who that is (name only: never an id or a link). */
+  comparison: { own: number; lowestOther: number | null; lowestSupplier?: string; position: PriceComparisonPosition };
 };
 
 export type PortalPerformance = {

@@ -228,7 +228,8 @@ Who can receive or return partner stock follows the existing inventory movement 
   gives us for the same product** (same SKU), marked lower, same or higher.
   - **(call)** A partner's goods usually have their own SKU, so a partner product can be given a **Compare with**
     product (an owned SKU) in Sales OS. Without one, it shows "No other supplier".
-  - The other supplier is **never named**.
+  - The cheapest other supplier is **named** (changed 3 Dec at the user's request), as plain text with no link to their
+    profile and never their id.
   - "No other supplier" when there is none.
   - A pay-up-front supplier's price is their latest delivery price.
   - **(call)** A partner's price is what we pay per unit: shelf price × (1 − commission).
@@ -247,7 +248,7 @@ Who can receive or return partner stock follows the existing inventory movement 
 ### Never in a portal response
 
 Customers (names, phones, any id), sale prices actually charged, our costs, profit, margin, commission earned on
-pay-up-front products, other suppliers' names or ids, staff names (agent, reported by, resolved by), and data from any
+pay-up-front products, other suppliers' ids (a name appears only as the source of the lowest price), staff names (agent, reported by, resolved by), and data from any
 other supplier. The `portal/*` endpoints build responses from an allow-list of fields, scoped by the session's
 supplier. The client never filters.
 

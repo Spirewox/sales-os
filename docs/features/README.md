@@ -31,8 +31,8 @@ while they were reviewed. These pages describe what was **built**. Where it diff
   partner stock shown beside it at shelf price.
 - **Suppliers have a portal** (3 Dec) at `/portal`, with its own sign-in. Staff invite a supplier's people from the
   supplier's **Details → Portal access** and can remove them; issues gain a **Note for the supplier**, the only issue
-  text a supplier sees. Suppliers see their deliveries, products (stock left and how their price compares, other
-  suppliers unnamed), performance and issues; partners also see their monthly statements. Pay-up-front suppliers
+  text a supplier sees. Suppliers see their deliveries, products (stock left, and how their price compares with
+  the lowest other supplier, named), performance and issues; partners also see their monthly statements. Pay-up-front suppliers
   never see sales values, and no supplier sees customers, profit, costs, staff or other suppliers.
 - **Suppliers complete their own profile** (3 Dec): on first portal sign-in, before anything else, with business,
   main contact and bank details, and they can edit it later from **My profile**. A bank change applies straight away,

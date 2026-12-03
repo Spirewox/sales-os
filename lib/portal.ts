@@ -48,7 +48,12 @@ export function upfrontSafe(value: unknown): string[] {
   return out;
 }
 
-export type PriceComparison = { own: number; lowestOther: number | null; position: PriceComparisonPosition };
+export type PriceComparison = { own: number; lowestOther: number | null; lowestSupplier?: string; position: PriceComparisonPosition };
+
+/** The other supplier with the lowest price; the first of equal prices. */
+export function cheapestOther(others: { price: number; supplier: string }[]): { price: number; supplier: string } | null {
+  return others.filter((o) => Number.isFinite(o.price) && o.price > 0).reduce<{ price: number; supplier: string } | null>((m, o) => (!m || o.price < m.price ? o : m), null);
+}
 
 /** The supplier's price against the lowest another supplier gives us; a difference under ₦1 counts as the same. */
 export function priceComparison(own: number, others: number[]): PriceComparison {

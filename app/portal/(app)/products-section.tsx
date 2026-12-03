@@ -50,7 +50,8 @@ export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
       cell: (p) => (
         <span className="flex flex-col items-end gap-0.5">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{formatMoney(p.comparison.own)} <StatusBadge tone={POSITION[p.comparison.position].tone}>{POSITION[p.comparison.position].label}</StatusBadge></span>
-          {p.comparison.lowestOther != null && <span className="text-xs text-muted-foreground">Lowest elsewhere {formatMoney(p.comparison.lowestOther)}</span>}
+          {/* The cheapest supplier's name, as plain text: no link to their profile. */}
+          {p.comparison.lowestOther != null && <span className="text-xs text-muted-foreground">Lowest {formatMoney(p.comparison.lowestOther)}{p.comparison.lowestSupplier ? ` from ${p.comparison.lowestSupplier}` : ''}</span>}
         </span>
       ),
     },
@@ -58,7 +59,7 @@ export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Your price is what we pay you per unit. It is compared with the lowest price another supplier gives us for the same product; we never name them.</p>
+        <p className="text-xs text-muted-foreground">Your price is what we pay you per unit, compared with the lowest price another supplier gives us for the same product.</p>
         {exporter.menu}
       </div>
       <DataTable

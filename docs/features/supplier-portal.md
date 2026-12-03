@@ -2,7 +2,8 @@
 
 Every supplier, partner or pay up front, can be given a login to a read-only portal at `/portal`. It shows their
 deliveries, products (stock left and how their price compares), performance and issues. Partners also see their
-monthly statements. Nobody in the portal ever sees our customers, profit, costs, staff or other suppliers.
+monthly statements. Nobody in the portal ever sees our customers, profit, costs or staff, or another supplier's
+data; the only other supplier shown is the name of whoever gives the lowest price on a product.
 
 Design: [2026-12-03-supplier-partners-design.md](../superpowers/specs/2026-12-03-supplier-partners-design.md), stage 2.
 Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-portal.md). Stage 1 is
@@ -45,7 +46,9 @@ New suppliers first complete their profile, bank details included, before the po
 - **Products:**
   - stock left, low stock, sell-through and last sold for each product
   - **your price** against the lowest price another supplier gives us for the same product (Lower, Same, Higher, No
-    other supplier), never naming them
+    other supplier), with that supplier's name, for example "Lowest ₦40,200 from Obasanjo Farms". The name is plain
+    text: nothing links to their profile, and their id never appears (changed 3 Dec at the user's request; it was
+    unnamed before)
   - a product we also buy elsewhere is marked "estimated, shared with other suppliers"
   - Export
 - **Performance:** units sold, sales, sales per month, sell-through, last sold, best seller, a monthly trend and a
@@ -101,11 +104,11 @@ New suppliers first complete their profile, bank details included, before the po
 | `GET portal/me` | `{ user: { id, name, email }, supplier: { id, name, terms, commissionPct? } }`; 401 once removed or the supplier is inactive. |
 | `GET portal/overview?date_from=&date_to=` | `PortalOverview` (`lib/portal-types.ts`). Partners also get `salesValue` and `earned`. |
 | `GET portal/deliveries?date_from=&date_to=` | `PortalDelivery[]`: purchases (pay up front, at the price we paid) or partner stock received and returned (at shelf price). |
-| `GET portal/products` | `PortalProduct[]`, with `comparison` and `estimated`. |
+| `GET portal/products` | `PortalProduct[]`, with `comparison` (`own`, `lowestOther`, `lowestSupplier` name, `position`) and `estimated`. |
 | `GET portal/performance?date_from=&date_to=` | `PortalPerformance`; `salesValue` only for partners. |
 | `GET portal/issues` | `PortalIssue[]`, where `note` is `supplier_note`. |
 | `GET portal/statements`, `portal/statements/:yyyy-mm` | Partners only (404 otherwise). The stage 1 statement in Lagos days, with `saleId` replaced by a short reference (`S-` and the last 5 characters), no `flag`, loss notes as "Lost in our care", and payments as `{ id, paid, paidOn, reference, note? }`. |
-| Every `portal/*` data call | Scoped to the session's supplier and built from an allow-list. Nothing in `PORTAL_FORBIDDEN_KEYS` may appear, nor (for pay up front) `UPFRONT_FORBIDDEN_KEYS`. |
+| Every `portal/*` data call | Scoped to the session's supplier and built from an allow-list. Nothing in `PORTAL_FORBIDDEN_KEYS` may appear, nor (for pay up front) `UPFRONT_FORBIDDEN_KEYS`. Another supplier appears only as `comparison.lowestSupplier` on `portal/products`: their name, never their id. |
 | Permission | `suppliers.manage_portal` (`manage_supplier_portal`), Company Admin by default. |
 
 ## Mock mode

@@ -6,7 +6,7 @@
  */
 import type { ApiPortalUser, ApiProduct, ApiSale, ApiStockLog, ApiSupplier, ApiSupplierIssue } from '@/types/api';
 import {
-  deliveryShare, inviteError, inviteState, priceComparison, splitByShare,
+  cheapestOther, deliveryShare, inviteError, inviteState, priceComparison, splitByShare,
   type PortalDelivery, type PortalIssue, type PortalMe, type PortalOverview, type PortalPerformance, type PortalProduct,
 } from '../portal';
 import { effectiveCommission, lagosDayOf, shelfUnitPrice, type Statement, type StatementPayment } from '../partner-suppliers';
@@ -162,6 +162,13 @@ function latestPrices(db: PortalDb, records: ApiProduct[]): Map<string, { price:
 
 export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[] {
   const sup = supplierOf(db, supplierId);
+  // The comparison names the cheapest other supplier (name only, never their id).
+  const named = (own: number, others: [string, { price: number }][]) => {
+    const list = others.map(([id, v]) => ({ price: v.price, supplier: supplierOf(db, id)?.name ?? 'Another supplier' }));
+    const c = priceComparison(own, list.map((o) => o.price));
+    const cheapest = cheapestOther(list);
+    return cheapest ? { ...c, lowestSupplier: cheapest.supplier } : c;
+  };
   const hubName = (id: string) => db.hubs.find((h) => h._id === id)?.hub_name ?? '';
   return skusOf(db, supplierId).map((g) => {
     const p = g.records[0];
@@ -174,11 +181,11 @@ export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[
     if (p.partner_supplier_id) {
       const own = money(shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }) * (1 - effectiveCommission({ commissionPct: p.commission_pct }, { commissionPct: sup?.commission_pct }) / 100));
       const compare = p.compare_with_sku ? db.products.filter((x) => x.sku === p.compare_with_sku) : [];
-      comparison = priceComparison(own, compare.length ? [...latestPrices(db, compare).values()].map((v) => v.price) : []);
+      comparison = named(own, compare.length ? [...latestPrices(db, compare).entries()] : []);
     } else {
       const prices = latestPrices(db, g.records);
       const own = prices.get(supplierId)?.price ?? 0;
-      comparison = priceComparison(own, [...prices.entries()].filter(([id]) => id !== supplierId).map(([, v]) => v.price));
+      comparison = named(own, [...prices.entries()].filter(([id]) => id !== supplierId));
     }
     return {
       id: g.sku, name: p.name, sku: g.sku, unit: p.unit_of_measure,
