@@ -23,12 +23,12 @@ Real uses, 19 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:191`, search, period, `more` from `CustomerMoreFilters`, count.
 - Kitchen recipes: `app/(app)/kitchen/recipes.tsx:60`, search, count, trailing.
-- Suppliers: `app/(app)/suppliers/page.tsx:191`, search, period, three fields in `more`.
+- Suppliers: `app/(app)/suppliers/page.tsx:194`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:119`, search, filters, chips, Clear all.
 - Engagement, churn: `app/(app)/engagement/churn.tsx:113`, search, filters, one field in `more`.
 - Settings, users: `app/(app)/settings/users-section.tsx:129`, search, one field in `more`, chips.
 - Engagement, compensation: `app/(app)/engagement/compensation-table.tsx:48`, search, chips, count, trailing.
-- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:135`, search, period, type filter.
+- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:139`, search, period, type filter.
 - Dashboard: `app/(app)/_dashboard/dashboard-content.tsx:106`, filters only (location and period).
 - Inventory, requests: `app/(app)/inventory/requests-tab.tsx:151`, filters, chips, count.
 - Engagement, enquiries: `app/(app)/engagement/enquiry-table.tsx:73`, search, filters, chips, count, trailing.
@@ -107,7 +107,7 @@ Real uses, 19 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-more-count`: When `more` is passed, pass `moreActiveCount` with the number of fields in it that differ from their default, because a closed panel otherwise hides that rows are being filtered out. Evidence: app 8/8 bars with `more` pass `moreActiveCount`, such as `app/(app)/audit/page.tsx:206`; principle heuristic: visibility of system status. Check: review that `more=` and `moreActiveCount=` appear together.
   - Don't: `<FilterBar more={tillField} />`
   - Do: `<FilterBar more={tillField} moreActiveCount={till ? 1 : 0} />`
-- `rule/filter-bar-clear-all`: When `chips` can hold 2 or more chips, pass `onClearAll` too, because "Clear all" renders only when both are set and removing chips one by one takes one press each. Evidence: app 8/11 bars with chips pass `onClearAll`, strays `app/(app)/inventory/requests-tab.tsx:144`, `app/(app)/inventory/stock-tab.tsx:186` and `app/(app)/settings/users-section.tsx:122`. Check: review.
+- `rule/filter-bar-clear-all`: When `chips` can hold 2 or more chips, pass `onClearAll` too, because "Clear all" renders only when both are set and removing chips one by one takes one press each. Evidence: app 8/11 bars with chips pass `onClearAll`, strays `app/(app)/inventory/requests-tab.tsx:144`, `app/(app)/inventory/stock-tab.tsx:191` and `app/(app)/settings/users-section.tsx:122`. Check: review.
   - Don't: `<FilterBar chips={chips} />`
   - Do: `<FilterBar chips={chips} onClearAll={() => set({ till: null, cashier_id: null, q: null })} />`
 
@@ -115,7 +115,7 @@ Real uses, 19 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-search-label`: When `search` is passed, set `search.label` to "Search {records}" and the placeholder to the fields searched, because the placeholder disappears once someone types and the label is the field's only lasting name. Evidence: app 17/18 bars with search set a label apart from the placeholder, such as `app/(app)/customers/page.tsx:192`, stray `app/(app)/pos/pos-filter-bar.tsx:29`; principle wcag: 3.3.2 labels or instructions. Check: review.
   - Don't: `<FilterBar search={{ value: q, onChange: setQ }} />`
   - Do: `<FilterBar search={{ value: q, onChange: setQ, placeholder: 'Search name, phone, email, company', label: 'Search customers' }} />`
-- `rule/filter-bar-chip-label`: When a chip stands for a field filter, label it `{Field}: {value}` in sentence case, and a search chip `"{query}"` in quotes, because the chip row is the only place a filter set inside the closed panel stays visible. Evidence: app 9/11 chip builders use `{Field}: {value}` or `"{query}"`, such as `app/(app)/pos/transactions.tsx:54` and `app/(app)/credits/page.tsx:150`, strays `app/(app)/audit/page.tsx:151` ("By {name}") and `app/(app)/inventory/stock-tab.tsx:172` ("{n} SKUs"). Check: review.
+- `rule/filter-bar-chip-label`: When a chip stands for a field filter, label it `{Field}: {value}` in sentence case, and a search chip `"{query}"` in quotes, because the chip row is the only place a filter set inside the closed panel stays visible. Evidence: app 9/11 chip builders use `{Field}: {value}` or `"{query}"`, such as `app/(app)/pos/transactions.tsx:54` and `app/(app)/credits/page.tsx:150`, strays `app/(app)/audit/page.tsx:151` ("By {name}") and `app/(app)/inventory/stock-tab.tsx:177` ("{n} SKUs"). Check: review.
   - Don't: `{ key: 'till', label: tillLabel(till), onRemove }`
   - Do: `{ key: 'till', label: \`Till: ${tillLabel(till)}\`, onRemove }`
 - `rule/filter-bar-result-label`: When `resultLabel` is passed, write `{count} {noun}` with the singular noun for 1, and pass `undefined` while the list loads, because the line is announced on every change and a stale "0 sales" during a fetch is read as a result. Evidence: single use `components/app/filter-bar.tsx:80`; app 6/6 counted callers pass `undefined` while loading, such as `app/(app)/kitchen/jobs.tsx:172` and `app/(app)/audit/page.tsx:210`. Check: review.

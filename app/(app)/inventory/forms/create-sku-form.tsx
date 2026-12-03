@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { ShieldAlert } from 'lucide-react';
 import type { InventoryItem } from '@/types';
-import { useCreateProduct, useHubs, useSuppliers } from '@/hooks/use-queries';
+import { useCreateProduct, useHubs, useInventory, useSuppliers } from '@/hooks/use-queries';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
@@ -18,6 +18,8 @@ import {
   sellingPriceForMargin, type ProductCategory, type RequestConfirm,
 } from '../inventory-utils';
 import { Hint, selectClass } from './form-bits';
+import { PartnerProductFields, type PartnerProductDraft } from './partner-product-fields';
+import { partnerProductBody, productCommissionError } from '@/lib/partner-suppliers';
 
 type NewProductForm = Partial<InventoryItem> & {
   hubId?: string;
@@ -52,6 +54,8 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
   const activeHubs = hubs.filter((h) => h.isActive);
   const { data: supplierList } = useSuppliers({ is_active: true, limit: 200 });
   const activeSuppliers = supplierList?.items ?? [];
+  const { data: inventoryItems = [] } = useInventory();
+  const [partnerDraft, setPartnerDraft] = useState<PartnerProductDraft>({});
 
   const [newProduct, setNewProduct] = useState<NewProductForm>(() => {
     const picked = hubScope.activeHubs.find((h) => h.name === hubScope.filterHub);
@@ -135,6 +139,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
       carton_weight: newProduct.cartonWeight,
       hub_id: hubId,
       supplier_id: newProduct.supplierId || undefined,
+      ...partnerProductBody(partner?.id, partnerDraft),
       purchased_date: newProduct.purchasedDate || undefined,
       expiry_date: newProduct.expiryDate || undefined,
       ...(newProduct.isExpensed
@@ -184,6 +189,8 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
     });
   };
 
+  // A partner supplier makes this a partner product: stocked without cost, paid for when it sells.
+  const partner = activeSuppliers.find((sup) => sup.id === newProduct.supplierId && sup.terms === 'partner');
   const priceMissing = isCartons
     ? !(newProduct.baseSellingPrice && newProduct.baseSellingPrice > 0) || !(newProduct.cartonPrice && newProduct.cartonPrice > 0) || !(newProduct.cartonWeight && newProduct.cartonWeight > 0)
     : !(newProduct.baseSellingPrice && newProduct.baseSellingPrice > 0);
@@ -191,7 +198,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
     ? 'Enter a product name'
     : priceMissing
       ? isCartons ? 'Enter the selling prices and carton weight' : 'Enter a selling price'
-      : null;
+      : partner ? productCommissionError(partnerDraft.commissionPct) : null;
 
   const hubLabel = hubScope.activeHubs.find((h) => h.id === newProduct.hubId)?.name ?? newProduct.location ?? hubScope.hubName;
   const supplierName = activeSuppliers.find((s) => s.id === newProduct.supplierId)?.name;
@@ -308,7 +315,22 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
         </FormField>
       </FormSection>
 
-      <FormSection title="Opening stock" description="Stock you already hold. Leave closed to start at zero and record a purchase later." optional>
+      {partner && (
+        <PartnerProductFields
+          idPrefix="sku-partner"
+          partnerName={partner.name}
+          partnerCommission={partner.commissionPct}
+          value={partnerDraft}
+          onChange={setPartnerDraft}
+          owned={inventoryItems.filter((i) => !i.partnerSupplierId)}
+        />
+      )}
+
+      <FormSection
+        title="Opening stock"
+        description={partner ? `Stock ${partner.name} has already delivered. It carries no cost: we pay for it when it sells.` : 'Stock you already hold. Leave closed to start at zero and record a purchase later.'}
+        optional
+      >
         <div className="grid grid-cols-2 gap-3">
           <FormField
             label="Initial stock"
@@ -343,9 +365,11 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
               className={fieldClass}
             />
           </FormField>
-          <FormField label={isCartons ? 'Avg carton cost (₦)' : 'Avg unit cost (₦)'} htmlFor="sku-cost" hint={isCartons ? 'Cost per carton (same unit as stock).' : undefined}>
-            <input id="sku-cost" type="number" min={0} step="0.01" value={newProduct.avgUnitCost || ''} onChange={(e) => setNewProduct({ ...newProduct, avgUnitCost: parseMoneyInput(e.target.value) })} className={fieldClass} />
-          </FormField>
+          {!partner && (
+            <FormField label={isCartons ? 'Avg carton cost (₦)' : 'Avg unit cost (₦)'} htmlFor="sku-cost" hint={isCartons ? 'Cost per carton (same unit as stock).' : undefined}>
+              <input id="sku-cost" type="number" min={0} step="0.01" value={newProduct.avgUnitCost || ''} onChange={(e) => setNewProduct({ ...newProduct, avgUnitCost: parseMoneyInput(e.target.value) })} className={fieldClass} />
+            </FormField>
+          )}
           <FormField label="Purchased date" htmlFor="sku-purchased">
             <DateField id="sku-purchased" value={newProduct.purchasedDate || ''} clearable onChange={(v) => setNewProduct({ ...newProduct, purchasedDate: v })} />
           </FormField>

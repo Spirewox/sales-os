@@ -129,7 +129,7 @@ export function SupplierRowMenu({ supplier: s, actions }: Readonly<{ supplier: S
       items={[
         { label: 'Open', icon: <PanelRightOpen />, onSelect: () => actions.open(s) },
         { label: 'Call', icon: <Phone />, onSelect: () => { window.location.href = `tel:${s.phone}`; }, hidden: !s.phone },
-        { label: 'Record purchase', icon: <PackagePlus />, onSelect: () => actions.purchase?.(s), hidden: !actions.purchase || !s.isActive },
+        { label: s.terms === 'partner' ? 'Receive stock' : 'Record purchase', icon: <PackagePlus />, onSelect: () => actions.purchase?.(s), hidden: !actions.purchase || !s.isActive },
         { label: 'Log issue', icon: <ClipboardList />, onSelect: () => actions.logIssue?.(s), hidden: !actions.logIssue },
         { label: 'Edit', icon: <Edit3 />, onSelect: () => actions.edit?.(s), hidden: !actions.edit },
         s.isActive

@@ -344,7 +344,8 @@ export function mapInventoryItem(p: ApiProduct, hubMap?: Record<string, string>)
     expenseValueAmount: p.expense_value_amount,
     partnerSupplierId: p.partner_supplier_id || undefined,
     partnerSupplierName: p.partner_supplier_name,
-    commissionPct: p.commission_pct,
+    commissionPct: p.commission_pct ?? undefined,
+    partnerCommissionPct: p.partner_commission_pct,
     allowCredit: p.allow_credit === true,
     compareWithSku: p.compare_with_sku,
   };

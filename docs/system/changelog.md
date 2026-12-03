@@ -3,6 +3,10 @@
 
 Changes to the design system docs and tokens, newest first.
 
+## 2026-12-03
+
+- Onboard suppliers as partners (`d678026`)
+
 ## 2026-11-27
 
 - Let individual customers have other contacts (`f29063e`)

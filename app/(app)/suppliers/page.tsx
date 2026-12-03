@@ -23,6 +23,7 @@ import { SUPPLIER_EXPORT_COLUMNS } from '@/lib/exports/suppliers';
 import { filterLabels } from '@/lib/export';
 import type { Supplier } from '@/types';
 import { PurchaseForm } from '../inventory/forms/purchase-form';
+import { PartnerStockForm } from '../inventory/forms/partner-stock-form';
 import type { ConfirmState } from '../inventory/inventory-utils';
 import { IssueFormSheet } from './issue-form';
 import { SupplierRowMenu, supplierColumns, type SupplierActions } from './supplier-columns';
@@ -39,7 +40,8 @@ type Sheet =
   | { kind: 'add' }
   | { kind: 'edit'; supplier: Supplier }
   | { kind: 'issue'; supplier: Supplier }
-  | { kind: 'purchase'; supplier: Supplier };
+  | { kind: 'purchase'; supplier: Supplier }
+  | { kind: 'receive'; supplier: Supplier };
 
 export default function SuppliersPage() {
   return (
@@ -67,7 +69,8 @@ function Suppliers() {
   });
   const updateSupplier = useUpdateSupplier();
   const { data: inventory = [] } = useInventory();
-  const purchasableItems = useMemo(() => inventory.filter((i) => i.isActive !== false), [inventory]);
+  // Partner products are received from their partner, never purchased.
+  const purchasableItems = useMemo(() => inventory.filter((i) => i.isActive !== false && !i.partnerSupplierId), [inventory]);
 
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const closeSheet = () => setSheet(null);
@@ -110,7 +113,7 @@ function Suppliers() {
 
   const actions: SupplierActions = {
     open: openSupplier,
-    purchase: can('inventory.adjust_stock') ? (s) => setSheet({ kind: 'purchase', supplier: s }) : undefined,
+    purchase: can('inventory.adjust_stock') ? (s) => setSheet({ kind: s.terms === 'partner' ? 'receive' : 'purchase', supplier: s }) : undefined,
     logIssue: can('suppliers.log_issue') ? (s) => setSheet({ kind: 'issue', supplier: s }) : undefined,
     edit: can('suppliers.edit') ? (s) => setSheet({ kind: 'edit', supplier: s }) : undefined,
     toggleActive: can('suppliers.deactivate') ? toggleActive : undefined,
@@ -280,6 +283,9 @@ function Suppliers() {
         <PurchaseForm items={purchasableItems} initial={null} onClose={closeSheet} requestConfirm={setConfirm} supplier={{ id: sheet.supplier.id, name: sheet.supplier.name }} />
       )}
 
+      {sheet?.kind === 'receive' && (
+        <PartnerStockForm mode="receive" items={inventory.filter((i) => i.partnerSupplierId === sheet.supplier.id && i.isActive !== false)} initial={null} onClose={closeSheet} requestConfirm={setConfirm} />
+      )}
       <ConfirmPreviewModal
         open={!!confirm}
         title={confirm?.title ?? ''}

@@ -1,4 +1,5 @@
 import { InventoryItem, StockLog, StockMovementType } from '@/types';
+import { productMarginPct } from '@/lib/partner-suppliers';
 import { isVolumeUom, volumeEnteredQtyToStock, volumeUnitOptions } from '@/lib/volume-units';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
 
@@ -230,9 +231,9 @@ export function sellingPriceForMargin(item: { unitOfMeasure?: string; baseSellin
   return item.baseSellingPrice ?? 0;
 }
 
+/** Selling price less average cost over selling price; a partner product's margin is our commission. */
 export function marginPct(item: InventoryItem) {
-  const sell = sellingPriceForMargin(item);
-  return sell > 0 ? ((sell - item.avgUnitCost) / sell) * 100 : 0;
+  return productMarginPct(item);
 }
 
 export type StockState = 'In stock' | 'Low' | 'Out';

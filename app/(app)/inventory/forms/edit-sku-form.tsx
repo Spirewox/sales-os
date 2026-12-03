@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type { InventoryItem } from '@/types';
-import { useHubs, useUpdateProduct } from '@/hooks/use-queries';
+import { useHubs, useInventory, useUpdateProduct } from '@/hooks/use-queries';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
@@ -14,6 +14,8 @@ import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import { ALL_UOMS, fmtMoney, parseMoneyInput, roundMoney2, type ProductCategory, type RequestConfirm } from '../inventory-utils';
 import { selectClass } from './form-bits';
+import { PartnerProductFields, type PartnerProductDraft } from './partner-product-fields';
+import { partnerProductBody, productCommissionError } from '@/lib/partner-suppliers';
 
 /**
  * Edit catalogue details. Stock on hand is no longer editable here: it used to overwrite
@@ -30,6 +32,9 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
   const updateProduct = useUpdateProduct();
   const { data: hubs = [] } = useHubs();
   const activeHubs = hubs.filter((h) => h.isActive);
+  const isPartner = !!original.partnerSupplierId;
+  const { data: inventoryItems = [] } = useInventory();
+  const [partnerDraft, setPartnerDraft] = useState<PartnerProductDraft>({ commissionPct: original.commissionPct, allowCredit: original.allowCredit, compareWithSku: original.compareWithSku });
   const [editProduct, setEditProduct] = useState<Partial<InventoryItem>>(() => ({
     id: original.id,
     sku: original.sku,
@@ -82,6 +87,7 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
           : undefined,
       carton_cost: editProduct.unitOfMeasure === 'Kg' ? cartonCost : undefined,
       ...(hub?.id ? { hub_id: hub.id } : {}),
+      ...partnerProductBody(original.partnerSupplierId, partnerDraft),
     };
 
     const fmtDiff = (v: unknown) => (v == null || v === '' ? '-' : String(v));
@@ -102,6 +108,11 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
     if (payload.carton_price != null) pushChange('Carton selling price (all batches)', original.cartonPrice, payload.carton_price, true);
     if (payload.carton_cost != null) pushChange('Carton cost', original.cartonCost, payload.carton_cost, true);
     pushChange('Carton weight', original.cartonWeight, editProduct.cartonWeight);
+    if (isPartner) {
+      pushChange('Commission for this product', original.commissionPct != null ? `${original.commissionPct}%` : 'Partner rate', partnerDraft.commissionPct != null ? `${partnerDraft.commissionPct}%` : 'Partner rate');
+      pushChange('Partner allows credit sales', original.allowCredit ? 'Yes' : 'No', partnerDraft.allowCredit ? 'Yes' : 'No');
+      pushChange('Compare with', original.compareWithSku, partnerDraft.compareWithSku);
+    }
     if (imageDraft) rows.push({ label: 'Product image', value: 'url' in imageDraft && !imageDraft.url ? 'Remove' : 'Replace' });
 
     if (rows.length === 0) {
@@ -140,7 +151,7 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
       onSubmit={handleEditProduct}
       submitLabel="Review changes"
       submitting={updateProduct.isPending || uploading}
-      disabledReason={!editProduct.name?.trim() ? 'Enter a product name' : null}
+      disabledReason={!editProduct.name?.trim() ? 'Enter a product name' : isPartner ? productCommissionError(partnerDraft.commissionPct) : null}
       preview={<span>Product code <span className="font-mono text-foreground">{editProduct.sku || 'N/A'}</span>, regenerated if supplier, location or category changes</span>}
     >
       <FormSection title="Product">
@@ -201,6 +212,16 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
           )}
         </div>
       </FormSection>
+      {isPartner && (
+        <PartnerProductFields
+          idPrefix="edit-partner"
+          partnerName={original.partnerSupplierName || 'The partner'}
+          partnerCommission={original.partnerCommissionPct}
+          value={partnerDraft}
+          onChange={setPartnerDraft}
+          owned={inventoryItems.filter((i) => !i.partnerSupplierId)}
+        />
+      )}
     </FormSheet>
   );
 }

@@ -109,3 +109,47 @@ test('movement labels name partner stock moves', async () => {
   assert.equal(movementLabel('CONSIGNMENT_RETURN'), 'Returned to partner');
   assert.equal(movementLabel('PURCHASE'), 'PURCHASE');
 });
+
+test('product margin: commission for partner products, price less cost for owned', async () => {
+  const { productMarginPct } = await import('./partner-suppliers');
+  assert.equal(productMarginPct({ partnerSupplierId: 's', avgUnitCost: 0, baseSellingPrice: 5000, partnerCommissionPct: 15 }), 15);
+  assert.equal(productMarginPct({ partnerSupplierId: 's', avgUnitCost: 0, baseSellingPrice: 5000, commissionPct: 22, partnerCommissionPct: 15 }), 22);
+  assert.equal(productMarginPct({ avgUnitCost: 4000, baseSellingPrice: 5000 }), 20);
+  assert.equal(productMarginPct({ avgUnitCost: 30000, unitOfMeasure: 'Cartons', baseSellingPrice: 2000, cartonPrice: 40000 }), 25);
+  assert.equal(productMarginPct({ avgUnitCost: 10, baseSellingPrice: 0 }), 0);
+});
+
+test('a product commission override may be blank but not below 15', async () => {
+  const { productCommissionError } = await import('./partner-suppliers');
+  assert.equal(productCommissionError(undefined), null);
+  assert.equal(productCommissionError(10), 'Commission must be at least 15%.');
+  assert.equal(productCommissionError(30), null);
+});
+
+test('partner product body', async () => {
+  const { partnerProductBody } = await import('./partner-suppliers');
+  assert.deepEqual(partnerProductBody('sup_7', { commissionPct: undefined, allowCredit: true, compareWithSku: 'FIS-102' }), {
+    partner_supplier_id: 'sup_7', commission_pct: null, allow_credit: true, compare_with_sku: 'FIS-102', avg_unit_cost: 0,
+  });
+  assert.deepEqual(partnerProductBody(undefined, { allowCredit: true }), {});
+});
+
+test('receiving partner stock: no cost, shelf price, partner named', async () => {
+  const { partnerStockMove } = await import('./partner-suppliers');
+  const item = { id: 'p1', name: 'Smoked catfish', currentStock: 5, unitOfMeasure: 'Kg', baseSellingPrice: 7500, partnerSupplierId: 'sup_7', partnerSupplierName: 'Ade Farms' };
+  assert.deepEqual(partnerStockMove('receive', item, { quantity: 10, expiryDate: '2027-01-10', date: '2026-12-03' }), {
+    payload: { item_id: 'p1', type: 'CONSIGNMENT_IN', quantity: 10, unit_cost: 0, unit_price: 7500, supplier: 'Ade Farms', supplier_id: 'sup_7', expiry_date: '2027-01-10', movement_date: '2026-12-03', notes: undefined },
+  });
+  assert.deepEqual(partnerStockMove('receive', item, { quantity: 0 }), { error: 'Quantity must be more than 0.' });
+});
+
+test('returning partner stock needs a reason and enough on hand', async () => {
+  const { partnerStockMove } = await import('./partner-suppliers');
+  const item = { id: 'p1', name: 'Smoked catfish', currentStock: 5, unitOfMeasure: 'Kg', baseSellingPrice: 7500, partnerSupplierId: 'sup_7', partnerSupplierName: 'Ade Farms' };
+  assert.deepEqual(partnerStockMove('return', item, { quantity: 2 }), { error: 'Choose why it is going back.' });
+  assert.deepEqual(partnerStockMove('return', item, { quantity: 6, reason: 'Expired' }), { error: 'Only 5 Kg on hand to return.' });
+  const ok = partnerStockMove('return', item, { quantity: 2, reason: 'Expired', notes: 'Batch PB12' });
+  assert.equal('payload' in ok && ok.payload.type, 'CONSIGNMENT_RETURN');
+  assert.equal('payload' in ok && ok.payload.quantity, -2);
+  assert.equal('payload' in ok && ok.payload.reason, 'Expired');
+});

@@ -15,7 +15,7 @@ Foundation: `shadcn textarea (base-nova, base)`. Traps checked: `trap/color-only
 ## Examples
 Default: `docs/system/examples/textarea/default.tsx`.
 
-Real uses, 0 call sites. The app draws 14 raw native textareas instead (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:193`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
+Real uses, 1 call site: the notes of Receive from partner and Return to partner, `app/(app)/inventory/forms/partner-stock-form.tsx:101`, a labelled field joined by `htmlFor`. The app still draws 14 raw native textareas (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:193`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
 
 ### Example files
 | File | Covers | Caption |
@@ -145,7 +145,7 @@ gen-docs writes the table from `React.ComponentProps<'textarea'>`. Textarea adds
 - A fixed set of answers. Use Select instead.
 
 ### Rules
-- Not applicable: Textarea has 0 call sites, so no rule has app evidence yet. The raw-textarea migration (G-04) brings the first ones.
+- Not applicable: Textarea has 1 call site, so no rule has app evidence yet. The raw-textarea migration (G-04) brings the rest.
 
 ### Content
 - Not applicable: Textarea renders no text of its own. The label and placeholder are the caller's, in sentence case, such as "Notes for the kitchen".

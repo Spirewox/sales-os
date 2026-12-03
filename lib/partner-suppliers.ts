@@ -164,3 +164,67 @@ export const PARTNER_MOVEMENT_LABEL: Record<string, string> = {
 export function movementLabel(type: string): string {
   return PARTNER_MOVEMENT_LABEL[String(type).toUpperCase()] ?? type;
 }
+
+/**
+ * Margin shown for a product: our commission for a partner product (its 0 cost would otherwise show 100%),
+ * else selling price less average cost, over selling price.
+ */
+export function productMarginPct(item: {
+  partnerSupplierId?: string; commissionPct?: number; partnerCommissionPct?: number;
+  avgUnitCost?: number; unitOfMeasure?: string; baseSellingPrice?: number; cartonPrice?: number;
+}): number {
+  const partner = partnerMarginPct(item, item.partnerCommissionPct);
+  if (partner != null) return partner;
+  const sell = shelfUnitPrice(item);
+  return sell > 0 ? ((sell - (item.avgUnitCost ?? 0)) / sell) * 100 : 0;
+}
+
+/** A product's own commission is optional; when set it follows the partner rules. */
+export function productCommissionError(pct: number | undefined | null): string | null {
+  return pct == null || Number.isNaN(Number(pct)) ? null : commissionError(pct);
+}
+
+/** The partner part of a product create or update body; empty for products we own. */
+export function partnerProductBody(
+  partnerSupplierId: string | undefined,
+  f: { commissionPct?: number; allowCredit?: boolean; compareWithSku?: string },
+): Record<string, unknown> {
+  if (!partnerSupplierId) return {};
+  return {
+    partner_supplier_id: partnerSupplierId,
+    commission_pct: f.commissionPct ?? null,
+    allow_credit: f.allowCredit === true,
+    compare_with_sku: f.compareWithSku || null,
+    avg_unit_cost: 0,
+  };
+}
+
+export const RETURN_REASONS = ['Unsold', 'Expired', 'Damaged', 'Other'] as const;
+
+type PartnerStockItem = {
+  id: string; name: string; currentStock: number; unitOfMeasure?: string; baseSellingPrice?: number; cartonPrice?: number;
+  partnerSupplierId?: string; partnerSupplierName?: string;
+};
+
+/** Body for receiving stock from a partner (no cost) or returning it to them; or why it can't be recorded. */
+export function partnerStockMove(
+  mode: 'receive' | 'return',
+  item: PartnerStockItem,
+  f: { quantity: number; expiryDate?: string; date?: string; reason?: string; notes?: string },
+): { error: string } | { payload: Record<string, unknown> & { type: string; quantity: number } } {
+  const qty = Math.round((Number(f.quantity) || 0) * 100) / 100;
+  if (!(qty > 0)) return { error: 'Quantity must be more than 0.' };
+  const base = {
+    item_id: item.id,
+    unit_cost: 0,
+    unit_price: shelfUnitPrice(item),
+    supplier: item.partnerSupplierName,
+    supplier_id: item.partnerSupplierId,
+  };
+  if (mode === 'receive') {
+    return { payload: { ...base, type: 'CONSIGNMENT_IN', quantity: qty, expiry_date: f.expiryDate || undefined, movement_date: f.date || undefined, notes: f.notes?.trim() || undefined } };
+  }
+  if (!f.reason) return { error: 'Choose why it is going back.' };
+  if (qty > (Number(item.currentStock) || 0)) return { error: `Only ${item.currentStock} ${item.unitOfMeasure ?? 'units'} on hand to return.` };
+  return { payload: { ...base, type: 'CONSIGNMENT_RETURN', quantity: -qty, reason: f.reason, movement_date: f.date || undefined, notes: f.notes?.trim() || undefined } };
+}

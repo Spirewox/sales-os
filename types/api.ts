@@ -341,6 +341,8 @@ export interface ApiProduct {
   partner_supplier_name?: string;
   /** A partner product's own commission; blank uses the partner's. */
   commission_pct?: number;
+  /** Read only: the partner's current rate, so screens can show the commission without loading suppliers. */
+  partner_commission_pct?: number;
   /** The partner agreed this product may be sold on credit. */
   allow_credit?: boolean;
   /** An owned SKU to compare a partner product's price with. */

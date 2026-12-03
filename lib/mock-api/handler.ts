@@ -529,7 +529,9 @@ const GET_ROUTES: Route[] = [
   [/^customers\/([^/]+)$/, (m) => ok(db.customers.find((c) => c._id === m[1]) ?? db.customers[0])],
   [/^sales$/, (_m, q) => salesList(q)],
   [/^sales\/([^/]+)$/, (m) => ok(db.sales.find((s) => s._id === m[1]) ?? null)],
-  [/^inventory$/, (_m, q) => ok(filterProducts(db.products, q).filter((p) => inScope(q, refId(p.hub))))],
+  [/^inventory$/, (_m, q) => ok(filterProducts(db.products, q).filter((p) => inScope(q, refId(p.hub))).map((p) => (
+    p.partner_supplier_id ? { ...p, partner_commission_pct: db.suppliers.find((s) => s._id === p.partner_supplier_id)?.commission_pct } : p
+  )))],
   [/^inventory\/sales-metrics$/, (_m, q) => inventorySalesMetrics(q)],
   [/^inventory\/stock-logs$/, (_m, q) => {
     // The API takes `type=PURCHASE`; mock rows say "Purchase", so compare case-insensitively.
@@ -540,7 +542,7 @@ const GET_ROUTES: Route[] = [
   [/^inventory\/requests$/, (_m, q) => ok(db.inventoryRequests.filter((r) => !q.get('status') || r.status === q.get('status')))],
   [/^inventory\/([^/]+)\/batches$/, (m) => {
     const p = db.products.find((x) => x._id === m[1]);
-    return ok(p ? [{ batch_number: 'B4821', quantity_remaining: p.current_stock, unit_cost: p.avg_unit_cost, unit_price: p.base_selling_price, received_date: p.last_stock_update, supplier: db.suppliers[0].name, uom: p.unit_of_measure }] : []);
+    return ok(p ? [{ batch_number: 'B4821', quantity_remaining: p.current_stock, unit_cost: p.avg_unit_cost, unit_price: p.base_selling_price, received_date: p.last_stock_update, supplier: p.partner_supplier_name ?? db.suppliers[0].name, uom: p.unit_of_measure }] : []);
   }],
   [/^inventory\/([^/]+)\/suppliers$/, () => ok([])],
   [/^inventory\/([^/]+)\/sales-performance$/, () => ok(null)],

@@ -250,6 +250,7 @@ export interface InventoryItem {
   partnerSupplierId?: string;
   partnerSupplierName?: string;
   commissionPct?: number;
+  partnerCommissionPct?: number;
   allowCredit?: boolean;
   compareWithSku?: string;
 }

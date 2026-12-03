@@ -16,6 +16,12 @@ describe('MOVEMENT_EXPORT_COLUMNS', () => {
     fromLocation: 'Lagos Hub', toLocation: 'Lekki RSP', reason: 'Restock',
   } as unknown as StockLog;
 
+  it('names partner stock moves', () => {
+    const type = MOVEMENT_EXPORT_COLUMNS.find((c) => c.header === 'Type')!;
+    assert.equal(type.value({ ...log, type: 'CONSIGNMENT_IN' } as StockLog), 'Received from partner');
+    assert.equal(type.value({ ...log, type: 'CONSIGNMENT_RETURN' } as StockLog), 'Returned to partner');
+  });
+
   it('has the agreed headers', () => {
     assert.deepEqual(MOVEMENT_EXPORT_COLUMNS.map((c) => c.header), [
       'Date', 'Product', 'SKU', 'Type', 'Quantity', 'Unit', 'Unit cost', 'Value', 'Batch', 'Expiry', 'Supplier', 'From', 'To', 'Reason', 'Notes', 'Reference', 'By',

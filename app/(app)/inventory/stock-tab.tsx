@@ -1,6 +1,6 @@
 'use client';
 
-import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Package, RefreshCw, SlidersHorizontal, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Package, RefreshCw, SlidersHorizontal, Pencil, Undo2 } from 'lucide-react';
 import { isArchived, stockEditable } from '@/lib/inventory-archive';
 import type { InventoryItem } from '@/types';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
@@ -27,6 +27,8 @@ import { LowStockAlert, StockPositionStrip } from './stock-summary';
 export type StockActions = {
   open: (item: InventoryItem) => void;
   purchase?: (item: InventoryItem) => void;
+  /** Partner products: receive from or return to the partner, instead of purchase. */
+  partnerStock?: (item: InventoryItem, mode: 'receive' | 'return') => void;
   transfer?: (item: InventoryItem) => void;
   adjust?: (item: InventoryItem) => void;
   edit?: (item: InventoryItem) => void;
@@ -67,7 +69,7 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
         <span className="flex items-center gap-2.5">
           <SkuPhoto url={i.imageUrl} className="hidden h-8 w-8 md:inline-grid" />
           <span className="min-w-0">
-            <span className="block">{i.name}</span>
+            <span className="flex flex-wrap items-center gap-1.5">{i.name}{i.partnerSupplierId && <StatusBadge tone="neutral">Partner</StatusBadge>}</span>
             <span className="block text-xs font-normal text-muted-foreground">
               <span className="font-mono">{i.sku}</span>
               {i.supplier && <span className="hidden md:inline">, via {i.supplier}</span>}
@@ -147,12 +149,15 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
     actions.restore ? <RowAction onClick={() => actions.restore!(i)}><ArchiveRestore aria-hidden /> Restore</RowAction> : null
   ) : (
     <>
-      {actions.purchase && <RowAction onClick={() => actions.purchase!(i)}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
+      {i.partnerSupplierId
+        ? actions.partnerStock && <RowAction onClick={() => actions.partnerStock!(i, 'receive')}><ArrowUpRight aria-hidden /> Receive</RowAction>
+        : actions.purchase && <RowAction onClick={() => actions.purchase!(i)}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
       {actions.transfer && <RowAction onClick={() => actions.transfer!(i)}><ArrowRightLeft aria-hidden /> Transfer</RowAction>}
       <OverflowMenu
         size="sm"
         label={`More actions for ${i.name}`}
         items={[
+          { label: 'Return to partner', icon: <Undo2 />, onSelect: () => actions.partnerStock?.(i, 'return'), hidden: !i.partnerSupplierId || !actions.partnerStock },
           { label: 'Adjust stock', icon: <SlidersHorizontal />, onSelect: () => actions.adjust?.(i), hidden: !actions.adjust },
           { label: 'Edit product', icon: <Pencil />, onSelect: () => actions.edit?.(i), hidden: !actions.edit },
           {

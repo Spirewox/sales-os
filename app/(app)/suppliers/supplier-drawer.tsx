@@ -59,8 +59,9 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
     { id: 'details', label: 'Details' },
   ];
 
-  const purchaseButton = actions.purchase && s.isActive && !isPartner
-    ? <RowAction tone="primary" onClick={() => actions.purchase!(s)}><PackagePlus aria-hidden /> Record purchase</RowAction>
+  // A partner's stock is received, not purchased; the page opens the right form.
+  const purchaseButton = actions.purchase && s.isActive
+    ? <RowAction tone="primary" onClick={() => actions.purchase!(s)}><PackagePlus aria-hidden /> {isPartner ? 'Receive stock' : 'Record purchase'}</RowAction>
     : undefined;
   const issueButton = actions.logIssue ? <RowAction onClick={() => actions.logIssue!(s)}><ClipboardList aria-hidden /> Log issue</RowAction> : undefined;
 

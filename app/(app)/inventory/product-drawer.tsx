@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Pencil, SlidersHorizontal } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, ArrowUpRight, Pencil, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { partnerStockAtShelf } from '@/lib/partner-suppliers';
 import { isArchived } from '@/lib/inventory-archive';
 import type { InventoryItem } from '@/types';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -22,6 +23,8 @@ type DrawerTab = 'batches' | 'overview' | 'suppliers' | 'sales' | 'price' | 'act
 
 export type DrawerActions = {
   purchase?: () => void;
+  /** Partner products: receive from or return to the partner, instead of purchase. */
+  partnerStock?: (mode: 'receive' | 'return') => void;
   transfer?: () => void;
   adjust?: () => void;
   edit?: () => void;
@@ -86,13 +89,15 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
       onClose={onClose}
       width="lg"
       title={<span className="inline-flex items-center gap-2"><SkuPhoto url={item.imageUrl} className="h-8 w-8" />{item.name}</span>}
-      subtitle={<span><span className="font-mono">{item.sku}</span>, {item.location}</span>}
+      subtitle={<span><span className="font-mono">{item.sku}</span>, {item.location}{item.partnerSupplierId && <>, partner stock from {item.partnerSupplierName}</>}</span>}
       status={archived ? <StatusBadge tone="neutral">Archived</StatusBadge> : <StatusBadge domain="stock" status={state} />}
       actions={archived ? (
         actions.restore && <RowAction tone="primary" onClick={actions.restore}><ArchiveRestore aria-hidden /> Restore</RowAction>
       ) : (
         <>
-          {actions.purchase && <RowAction tone="primary" onClick={actions.purchase}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
+          {item.partnerSupplierId
+            ? actions.partnerStock && <RowAction tone="primary" onClick={() => actions.partnerStock!('receive')}><ArrowUpRight aria-hidden /> Receive from partner</RowAction>
+            : actions.purchase && <RowAction tone="primary" onClick={actions.purchase}><ArrowUpRight aria-hidden /> Purchase</RowAction>}
           {actions.transfer && <RowAction onClick={actions.transfer}><ArrowRightLeft aria-hidden /> Transfer</RowAction>}
           {actions.adjust && <RowAction onClick={actions.adjust}><SlidersHorizontal aria-hidden /> Adjust</RowAction>}
         </>
@@ -102,6 +107,7 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
           label="More product actions"
           items={[
             // Restore first: editing leads on to stock adjustments.
+            { label: 'Return to partner', icon: <Undo2 />, onSelect: () => actions.partnerStock?.('return'), hidden: archived || !item.partnerSupplierId || !actions.partnerStock },
             { label: 'Edit product', icon: <Pencil />, onSelect: () => actions.edit?.(), hidden: archived || !actions.edit },
             {
               label: 'Archive product', icon: <Archive />, destructive: true, onSelect: () => actions.archive?.(),
@@ -112,9 +118,16 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
       }
       stats={[
         { label: 'On hand', value: formatInventoryStockDisplay(item), tone: state === 'Out' ? 'danger' : state === 'Low' ? 'warning' : 'default' },
-        { label: 'Stock value', value: formatMoney(item.currentStock * item.avgUnitCost) },
-        { label: item.unitOfMeasure === 'Cartons' ? 'Avg carton cost' : 'Avg unit cost', value: formatMoney(item.avgUnitCost) },
-        { label: 'Margin', value: `${margin.toFixed(1)}%`, tone: margin < 0 ? 'danger' : margin < 15 ? 'warning' : 'default' },
+        ...(item.partnerSupplierId
+          ? [
+              { label: 'Partner stock at shelf price', value: formatMoney(partnerStockAtShelf([item])) },
+              { label: 'Commission', value: `${margin.toFixed(1)}%` },
+            ]
+          : [
+              { label: 'Stock value', value: formatMoney(item.currentStock * item.avgUnitCost) },
+              { label: item.unitOfMeasure === 'Cartons' ? 'Avg carton cost' : 'Avg unit cost', value: formatMoney(item.avgUnitCost) },
+            ]),
+        ...(item.partnerSupplierId ? [] : [{ label: 'Margin', value: `${margin.toFixed(1)}%`, tone: margin < 0 ? 'danger' as const : margin < 15 ? 'warning' as const : 'default' as const }]),
       ]}
       tabs={{ items: tabs, value: tab, onChange: setTab }}
     >
