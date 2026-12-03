@@ -28,6 +28,11 @@ while they were reviewed. These pages describe what was **built**. Where it diff
 - **Suppliers can be partners** (3 Dec): a partner's products are received without cost, can only go on credit where
   the partner agreed, and roll up into monthly statements staff pay. Stock value counts only stock we own, with
   partner stock shown beside it at shelf price.
+- **Suppliers have a portal** (3 Dec) at `/portal`, with its own sign-in. Staff invite a supplier's people from the
+  supplier's **Details → Portal access** and can remove them; issues gain a **Note for the supplier**, the only issue
+  text a supplier sees. Suppliers see their deliveries, products (stock left and how their price compares, other
+  suppliers unnamed), performance and issues; partners also see their monthly statements. Pay-up-front suppliers
+  never see sales values, and no supplier sees customers, profit, costs, staff or other suppliers.
 - **Analytics → Reports** is new, and **Analytics → Explore is gone**: its Ask is now a view of Reports, its
   Build a chart became the report builder (New report), and What if was removed.
 
@@ -58,6 +63,12 @@ Open http://localhost:3000 (or run `npm run dev -- -p 3456`, the port the in-app
 - An email starting `multi@` signs in as **Kunle Oyewole**, a Hub Manager of Ife Hub, Modakeke RSP and Nasarawa Hub,
   to try multi-location scoping.
 - Any other email signs in as the Company Admin.
+- **Supplier portal:** open http://localhost:3000/portal/login (any password).
+  - An email starting `partner@` signs in as **Adeola Bankole at Ade Farms**, a partner (Statements included).
+  - An email starting `supplier@` signs in as **Chuka Obi at Atlantic Cold Stores**, paid up front (no sales values,
+    no Statements).
+  - Invites made in Sales OS show their link on screen, since mock mode sends no email. Mama Tee Snacks has an
+    expired invite, to see that state.
 - Mock data, saved reports included, resets on a full page reload.
 
 ## Checks

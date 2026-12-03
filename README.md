@@ -19,6 +19,9 @@ Open http://localhost:3000 (the in-app preview runs it on 3456: `npm run dev -- 
 - **Without one (mock mode):** leave it unset. `next dev` then answers every call from sample data in
   `lib/mock-api/`, so the whole app can be used and designed without a backend. Sign in with any email and password
   (the Company Admin), or an email starting `multi@` (a Hub Manager of three locations). Data resets on a full reload.
+- **Supplier portal:** suppliers sign in at http://localhost:3000/portal/login, apart from Sales OS. In mock mode an
+  email starting `partner@` signs in as Ade Farms (a partner) and `supplier@` as Atlantic Cold Stores (pay up front),
+  with any password. See [docs/features/supplier-portal.md](docs/features/supplier-portal.md).
 
 ## Check it
 
