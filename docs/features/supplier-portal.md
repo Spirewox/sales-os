@@ -65,11 +65,18 @@ Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-p
   know what we paid them, so a sales value would show our profit.
 - **Price comparison** (`priceComparison`): within ₦1 counts as Same. A partner's price is shelf price × (1 −
   commission), compared with the latest purchase prices of the product set in *Compare with*.
-- **Shared products** (`deliveryShare`, `splitByShare`): units sold and stock left are the supplier's share of all
-  units delivered of that product.
+- **One row per SKU:** a product held at several locations is one row, with its stock by location. A supplier's
+  products are the SKUs they delivered, with every location's record of them.
+- **Shared products** (`deliveryShare`, `splitByShare`): units sold, sales count and stock left are the supplier's
+  share of all units delivered of that SKU, at every location. The price comparison uses every supplier's latest price
+  for the SKU, at any location.
 - **Invites** (`inviteState`, `inviteError`, `INVITE_DAYS` = 7):
   - valid, expired, used or removed
   - a removed person, or anyone at a deactivated supplier, is signed out (`portal/me` 401) and can't sign in
+- **Signed out on 401:** any `portal/*` call answering 401 signs the person out of that tab, which goes to the
+  portal's sign-in (`portalSessionEnded`). The session is also checked again when the tab regains focus.
+- **Staff-only text stays in Sales OS:** statement lines drop the till credit-consent flag, and a loss line reads
+  "Lost in our care" instead of the staff's reason.
 - **Session:** the portal's session is its own. In mock mode it lives under `fudfarmer_portal_session`
   (`lib/portal-session.ts`), apart from the staff session. Signing in or out of one leaves the other alone.
 
@@ -80,8 +87,9 @@ Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-p
 | `ApiPortalUser` | `{ _id, name, email, supplier_id, status: 'invited' \| 'active' \| 'removed', invited_at, used_at?, last_sign_in_at? }` |
 | `GET suppliers/:id/portal-users` | `{ data: ApiPortalUser[] }`. Needs `manage_supplier_portal`. |
 | `POST suppliers/:id/portal-users` | `{ name, email }` → the user. Emails an invite link valid 7 days. 400 "Enter their name." / "Enter a valid email." / "This person already has access." |
-| `POST suppliers/:id/portal-users/:userId/resend` | A fresh 7-day link; 400 unless the invite is pending. |
-| `DELETE suppliers/:id/portal-users/:userId` | Status `removed`; ends every session of that person. |
+| `POST suppliers/:id/portal-users/:userId/resend` | A fresh 7-day link that voids the old one; 400 unless the invite is pending. |
+| `DELETE suppliers/:id/portal-users/:userId` | Status `removed`; ends every session of that person. Both calls check the person belongs to `:id`. |
+| Invite tokens | Random and single use (the mock's `inv_<id>` is for demos only). A removed person can be invited again; sign-in uses their record that isn't removed. Accepting an invite at a deactivated supplier is refused: "This supplier no longer has portal access. Ask Fudfarmer." |
 | `ApiSupplierIssue.supplier_note` | Optional on `POST` and `PATCH suppliers/:id/issues`; the only issue text the portal returns. |
 | `POST portal/auth/login` | `{ identifier, password }`. Sets the portal's own httpOnly cookie, never valid for staff endpoints. 401 "That email has no portal access." for an unknown or removed person or an inactive supplier. |
 | `GET portal/auth/invite?token=` | `{ state: 'valid' \| 'expired' \| 'used' \| 'removed', name, supplier }`, for the accept page; 404 for an unknown token. |
@@ -93,7 +101,7 @@ Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-p
 | `GET portal/products` | `PortalProduct[]`, with `comparison` and `estimated`. |
 | `GET portal/performance?date_from=&date_to=` | `PortalPerformance`; `salesValue` only for partners. |
 | `GET portal/issues` | `PortalIssue[]`, where `note` is `supplier_note`. |
-| `GET portal/statements`, `portal/statements/:yyyy-mm` | Partners only (404 otherwise). The stage 1 statement, with `saleId` replaced by a short reference (`S-` and the last 5 characters) and payments as `{ id, paid, paidOn, reference, note? }`. |
+| `GET portal/statements`, `portal/statements/:yyyy-mm` | Partners only (404 otherwise). The stage 1 statement in Lagos days, with `saleId` replaced by a short reference (`S-` and the last 5 characters), no `flag`, loss notes as "Lost in our care", and payments as `{ id, paid, paidOn, reference, note? }`. |
 | Every `portal/*` data call | Scoped to the session's supplier and built from an allow-list. Nothing in `PORTAL_FORBIDDEN_KEYS` may appear, nor (for pay up front) `UPFRONT_FORBIDDEN_KEYS`. |
 | Permission | `suppliers.manage_portal` (`manage_supplier_portal`), Company Admin by default. |
 

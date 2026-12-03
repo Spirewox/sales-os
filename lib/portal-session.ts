@@ -38,3 +38,8 @@ export function setPortalSession(userId: string | null): void {
     // Ignore storage failures
   }
 }
+
+/** A portal call answered 401: the person was removed, their supplier deactivated, or the session ended. */
+export function portalSessionEnded(err: unknown): boolean {
+  return !!err && typeof err === 'object' && (err as { status?: number }).status === 401;
+}

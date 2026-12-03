@@ -5,6 +5,7 @@ import { axiosGet, axiosPost } from '@/lib/api';
 import { periodRange, type Period } from '@/lib/period';
 import type { PortalDelivery, PortalIssue, PortalMe, PortalOverview, PortalPerformance, PortalProduct } from '@/lib/portal';
 import type { Statement } from '@/lib/partner-suppliers';
+import { portalSessionEnded } from '@/lib/portal-session';
 
 /** A portal statement: payments say `paid`, and lines carry a short sale reference. */
 export type PortalStatement = Statement & { payments: { id: string; paid: number; paidOn: string; reference: string; note?: string }[] };
@@ -24,6 +25,8 @@ export function usePortalMe() {
   return useQuery({
     queryKey: ['portal', 'me'],
     retry: false,
+    // Checked again on return to the tab, so a removed person is signed out without a reload.
+    refetchOnWindowFocus: true,
     queryFn: async (): Promise<PortalMe | null> => {
       try {
         return unwrap<PortalMe>(await axiosGet('portal/me', true));
@@ -86,6 +89,8 @@ export function usePortalResetPassword() {
 const portalQuery = <T,>(key: unknown[], path: string, enabled = true) => ({
   queryKey: ['portal', ...key],
   enabled,
+  // A 401 means signed out: don't retry it.
+  retry: (count: number, err: unknown) => !portalSessionEnded(err) && count < 2,
   queryFn: async (): Promise<T> => unwrap<T>(await axiosGet(path, true)),
 });
 

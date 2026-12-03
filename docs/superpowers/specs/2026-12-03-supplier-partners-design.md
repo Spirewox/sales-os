@@ -233,8 +233,8 @@ Who can receive or return partner stock follows the existing inventory movement 
   - A pay-up-front supplier's price is their latest delivery price.
   - **(call)** A partner's price is what we pay per unit: shelf price × (1 − commission).
 - **(call) Shared products (pay up front):** when several suppliers deliver the same SKU, each supplier's portal
-  shows that product's units sold and stock left **split by their share of the units delivered** in the period (all
-  time for stock left), marked "Estimated, shared with other suppliers". Other suppliers are never named.
+  shows that product's units sold and stock left **split by their share of all units delivered** (all time, for both
+  units sold and stock left), marked "Estimated, shared with other suppliers". Other suppliers are never named.
 - **(call) Issue notes:** an issue gains a **Note for the supplier**, written by staff, and that is the only text the
   portal shows. Internal description and resolution notes never reach the portal. Issues without a supplier note show
   type, severity, product, date and status only.

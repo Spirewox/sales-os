@@ -70,6 +70,6 @@ npm test
 node scripts/check.mjs
 ```
 
-`npm test` runs `node --test` over `lib/**/*.test.ts` (346 tests at the time of writing). The rules of each feature
+`npm test` runs `node --test` over `lib/**/*.test.ts` (353 tests at the time of writing). The rules of each feature
 live in pure `lib/` modules so they can be tested; screens are checked in the browser at 390 and 1280 px in both
 themes. `node scripts/check.mjs` is the design-system check and must exit 0.

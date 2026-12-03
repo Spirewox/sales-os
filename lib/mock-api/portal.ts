@@ -9,7 +9,7 @@ import {
   deliveryShare, inviteError, inviteState, priceComparison, splitByShare,
   type PortalDelivery, type PortalIssue, type PortalMe, type PortalOverview, type PortalPerformance, type PortalProduct,
 } from '../portal';
-import { effectiveCommission, shelfUnitPrice, type Statement, type StatementPayment } from '../partner-suppliers';
+import { effectiveCommission, lagosDayOf, shelfUnitPrice, type Statement, type StatementPayment } from '../partner-suppliers';
 import { partnerStatements, type PartnerDb } from './partners';
 
 export type PortalDb = PartnerDb & {
@@ -38,19 +38,29 @@ function purchaseBy(db: PortalDb, l: ApiStockLog): string | undefined {
   return db.suppliers.find((s) => s.name === l.supplier)?._id;
 }
 
-/** The products a supplier supplies: a partner's own products, or what we bought from them. */
-function productsOf(db: PortalDb, supplierId: string): ApiProduct[] {
+/**
+ * What a supplier supplies, one entry per SKU with every location's record of it: a partner's own products, or each
+ * SKU we bought from them (with the records at locations they never delivered to, since stock moves between them).
+ */
+type SkuGroup = { sku: string; records: ApiProduct[] };
+function skusOf(db: PortalDb, supplierId: string): SkuGroup[] {
   const sup = supplierOf(db, supplierId);
-  if (isPartner(sup)) return db.products.filter((p) => p.partner_supplier_id === supplierId && p.is_active !== false);
-  const ids = new Set(db.stockLogs.filter((l) => upper(l.type) === 'PURCHASE' && purchaseBy(db, l) === supplierId).map((l) => refId(l.item)));
-  return db.products.filter((p) => ids.has(p._id) && p.is_active !== false);
+  const active = db.products.filter((p) => p.is_active !== false);
+  let skus: Set<string>;
+  if (isPartner(sup)) skus = new Set(active.filter((p) => p.partner_supplier_id === supplierId).map((p) => p.sku));
+  else {
+    const ids = new Set(db.stockLogs.filter((l) => upper(l.type) === 'PURCHASE' && purchaseBy(db, l) === supplierId).map((l) => refId(l.item)));
+    skus = new Set(active.filter((p) => ids.has(p._id)).map((p) => p.sku));
+  }
+  return [...skus].map((sku) => ({ sku, records: active.filter((p) => p.sku === sku) }));
 }
 
-/** Units each supplier delivered of a product, all time (purchases, or partner stock received). */
-function deliveredBy(db: PortalDb, productId: string): Record<string, number> {
+/** Units each supplier delivered of a SKU, all time, at every location (purchases, or partner stock received). */
+function deliveredBy(db: PortalDb, records: ApiProduct[]): Record<string, number> {
+  const ids = new Set(records.map((r) => r._id));
   const out: Record<string, number> = {};
   for (const l of db.stockLogs) {
-    if (refId(l.item) !== productId) continue;
+    if (!ids.has(refId(l.item))) continue;
     const t = upper(l.type);
     if (t !== 'PURCHASE' && t !== 'CONSIGNMENT_IN') continue;
     const by = purchaseBy(db, l);
@@ -63,23 +73,26 @@ function saleItem(s: ApiSale) {
   return s.item ?? s.items?.[0];
 }
 
-/** This supplier's share of a product's sales and stock: all of a partner's own product, else their share of deliveries. */
-function shareOf(db: PortalDb, supplierId: string, p: ApiProduct): { share: number; estimated: boolean } {
-  if (p.partner_supplier_id) return { share: p.partner_supplier_id === supplierId ? 1 : 0, estimated: false };
-  const { share, shared } = deliveryShare(deliveredBy(db, p._id), supplierId);
+/** This supplier's share of a SKU's sales and stock: all of a partner's own product, else their share of deliveries. */
+function shareOf(db: PortalDb, supplierId: string, g: SkuGroup): { share: number; estimated: boolean } {
+  const partnerOwner = g.records.find((r) => r.partner_supplier_id)?.partner_supplier_id;
+  if (partnerOwner) return { share: partnerOwner === supplierId ? 1 : 0, estimated: false };
+  const { share, shared } = deliveryShare(deliveredBy(db, g.records), supplierId);
   return { share, estimated: shared };
 }
 
-function salesOf(db: PortalDb, productIds: Set<string>, ctx?: Ctx): ApiSale[] {
-  return db.sales.filter((s) => isLive(s) && productIds.has(saleItem(s)?.product_id ?? '') && (!ctx || ctx.inRange(s.date)));
+function salesOf(db: PortalDb, records: ApiProduct[], ctx?: Ctx): ApiSale[] {
+  const ids = new Set(records.map((r) => r._id));
+  return db.sales.filter((s) => isLive(s) && ids.has(saleItem(s)?.product_id ?? '') && (!ctx || ctx.inRange(s.date)));
 }
 
 // ── Overview ────────────────────────────────────────────────────────────────
 export function portalOverview(db: PortalDb, supplierId: string, ctx: Ctx): PortalOverview {
   const partner = isPartner(supplierOf(db, supplierId));
-  const products = productsOf(db, supplierId);
-  const share = new Map(products.map((p) => [p._id, shareOf(db, supplierId, p).share]));
-  const sales = salesOf(db, new Set(share.keys()), ctx);
+  const groups = skusOf(db, supplierId);
+  // Each location's record takes its SKU's share.
+  const share = new Map(groups.flatMap((g) => { const { share: sh } = shareOf(db, supplierId, g); return g.records.map((r) => [r._id, sh] as const); }));
+  const sales = salesOf(db, groups.flatMap((g) => g.records), ctx);
   const byMonth = new Map<string, { units: number; salesValue: number }>();
   let unitsSold = 0, salesValue = 0, earned = 0;
   for (const s of sales) {
@@ -99,7 +112,7 @@ export function portalOverview(db: PortalDb, supplierId: string, ctx: Ctx): Port
   const deliveries = portalDeliveries(db, supplierId, ctx).filter((d) => d.kind === 'delivery');
   const overview: PortalOverview = {
     unitsSold: qty2(unitsSold),
-    stockLeft: qty2(products.reduce((t, p) => t + splitByShare(Math.max(0, p.current_stock), share.get(p._id) ?? 0), 0)),
+    stockLeft: qty2(groups.flatMap((g) => g.records).reduce((t, p) => t + splitByShare(Math.max(0, p.current_stock), share.get(p._id) ?? 0), 0)),
     deliveries: { count: deliveries.length, value: money(deliveries.reduce((t, d) => t + d.quantity * d.price, 0)) },
     trend: [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([m, v]) => ({ month: m, units: qty2(v.units), ...(partner ? { salesValue: money(v.salesValue) } : {}) })),
   };
@@ -132,11 +145,12 @@ export function portalDeliveries(db: PortalDb, supplierId: string, ctx: Ctx): Po
 }
 
 // ── Products ────────────────────────────────────────────────────────────────
-/** Each supplier's latest price to us for a product id. */
-function latestPrices(db: PortalDb, productId: string): Map<string, { price: number; date: string }> {
+/** Each supplier's latest price to us for a SKU, at any location. */
+function latestPrices(db: PortalDb, records: ApiProduct[]): Map<string, { price: number; date: string }> {
+  const ids = new Set(records.map((r) => r._id));
   const out = new Map<string, { price: number; date: string }>();
   for (const l of db.stockLogs) {
-    if (refId(l.item) !== productId || upper(l.type) !== 'PURCHASE') continue;
+    if (!ids.has(refId(l.item)) || upper(l.type) !== 'PURCHASE') continue;
     const by = purchaseBy(db, l);
     if (!by) continue;
     const cur = out.get(by);
@@ -148,28 +162,28 @@ function latestPrices(db: PortalDb, productId: string): Map<string, { price: num
 export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[] {
   const sup = supplierOf(db, supplierId);
   const hubName = (id: string) => db.hubs.find((h) => h._id === id)?.hub_name ?? '';
-  return productsOf(db, supplierId).map((p) => {
-    const { share, estimated } = shareOf(db, supplierId, p);
-    const sameSku = db.products.filter((x) => x.sku === p.sku && x.is_active !== false);
-    const sales = salesOf(db, new Set(sameSku.map((x) => x._id)));
-    const unitsSold = qty2(sales.reduce((t, s) => t + splitByShare(saleItem(s)!.quantity, share), 0));
-    const delivered = deliveredBy(db, p._id)[supplierId] ?? 0;
-    const lastSold = sales.reduce((m, s) => (s.date > m ? s.date : m), '');
+  return skusOf(db, supplierId).map((g) => {
+    const p = g.records[0];
+    const { share, estimated } = shareOf(db, supplierId, g);
+    const sales = salesOf(db, g.records);
+    const unitsSold = qty2(sales.reduce((t, x) => t + splitByShare(saleItem(x)!.quantity, share), 0));
+    const delivered = deliveredBy(db, g.records)[supplierId] ?? 0;
+    const lastSold = sales.reduce((m, x) => (x.date > m ? x.date : m), '');
     let comparison;
     if (p.partner_supplier_id) {
       const own = money(shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }) * (1 - effectiveCommission({ commissionPct: p.commission_pct }, { commissionPct: sup?.commission_pct }) / 100));
-      const compare = p.compare_with_sku ? db.products.find((x) => x.sku === p.compare_with_sku) : undefined;
-      comparison = priceComparison(own, compare ? [...latestPrices(db, compare._id).values()].map((v) => v.price) : []);
+      const compare = p.compare_with_sku ? db.products.filter((x) => x.sku === p.compare_with_sku) : [];
+      comparison = priceComparison(own, compare.length ? [...latestPrices(db, compare).values()].map((v) => v.price) : []);
     } else {
-      const prices = latestPrices(db, p._id);
+      const prices = latestPrices(db, g.records);
       const own = prices.get(supplierId)?.price ?? 0;
       comparison = priceComparison(own, [...prices.entries()].filter(([id]) => id !== supplierId).map(([, v]) => v.price));
     }
     return {
-      id: p._id, name: p.name, sku: p.sku, unit: p.unit_of_measure,
-      stockLeft: qty2(sameSku.reduce((t, x) => t + splitByShare(Math.max(0, x.current_stock), share), 0)),
-      stockByLocation: sameSku.map((x) => ({ location: hubName(refId(x.hub)), stock: splitByShare(Math.max(0, x.current_stock), share) })),
-      low: sameSku.some((x) => x.current_stock <= x.min_stock_level),
+      id: g.sku, name: p.name, sku: g.sku, unit: p.unit_of_measure,
+      stockLeft: qty2(g.records.reduce((t, x) => t + splitByShare(Math.max(0, x.current_stock), share), 0)),
+      stockByLocation: g.records.map((x) => ({ location: hubName(refId(x.hub)), stock: splitByShare(Math.max(0, x.current_stock), share) })),
+      low: g.records.some((x) => x.current_stock <= x.min_stock_level),
       unitsSold,
       sellThrough: delivered > 0 ? Math.min(100, Math.round((unitsSold / delivered) * 100)) : 0,
       lastSold: lastSold || undefined,
@@ -182,15 +196,16 @@ export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[
 // ── Performance ─────────────────────────────────────────────────────────────
 export function portalPerformance(db: PortalDb, supplierId: string, ctx: Ctx): PortalPerformance {
   const partner = isPartner(supplierOf(db, supplierId));
-  const products = productsOf(db, supplierId);
-  const byProduct = products.map((p) => {
-    const { share, estimated } = shareOf(db, supplierId, p);
-    const sales = salesOf(db, new Set([p._id]), ctx);
+  const groups = skusOf(db, supplierId);
+  const byProduct = groups.map((g) => {
+    const p = g.records[0];
+    const { share, estimated } = shareOf(db, supplierId, g);
+    const sales = salesOf(db, g.records, ctx);
     const units = qty2(sales.reduce((t, s) => t + splitByShare(saleItem(s)!.quantity, share), 0));
-    const delivered = deliveredBy(db, p._id)[supplierId] ?? 0;
+    const delivered = deliveredBy(db, g.records)[supplierId] ?? 0;
     const lastSold = sales.reduce((m, s) => (s.date > m ? s.date : m), '');
     return {
-      name: p.name, unit: p.unit_of_measure, units, transactions: sales.length,
+      name: p.name, unit: p.unit_of_measure, units, transactions: Math.round(sales.length * share),
       sellThrough: delivered > 0 ? Math.min(100, Math.round((units / delivered) * 100)) : 0,
       lastSold: lastSold || undefined, estimated,
       ...(partner ? { salesValue: money(sales.reduce((t, s) => t + saleItem(s)!.quantity * (saleItem(s)!.unit_price ?? 0), 0)) } : {}),
@@ -199,7 +214,7 @@ export function portalPerformance(db: PortalDb, supplierId: string, ctx: Ctx): P
   const overview = portalOverview(db, supplierId, ctx);
   const transactions = byProduct.reduce((t, p) => t + p.transactions, 0);
   const months = overview.trend.length;
-  const delivered = products.reduce((t, p) => t + (deliveredBy(db, p._id)[supplierId] ?? 0), 0);
+  const delivered = groups.reduce((t, g) => t + (deliveredBy(db, g.records)[supplierId] ?? 0), 0);
   const lastSold = byProduct.reduce((m, p) => (p.lastSold && p.lastSold > m ? p.lastSold : m), '');
   const best = byProduct.find((p) => p.units > 0);
   return {
@@ -235,7 +250,11 @@ const saleRef = (id?: string) => (id ? `S-${id.slice(-5).toUpperCase()}` : undef
 function safeStatement(st: Statement & { payments: StatementPayment[] }): PortalStatement {
   return {
     ...st,
-    lines: st.lines.map((l) => ({ ...l, saleId: saleRef(l.saleId) })),
+    // Staff-only follow-up flags and loss reasons (free text that may name staff) stay in Sales OS.
+    lines: st.lines.map(({ flag: _flag, ...l }) => {
+      void _flag;
+      return { ...l, saleId: saleRef(l.saleId), note: l.kind === 'loss' ? 'Lost in our care' : l.note };
+    }),
     payments: st.payments.map((p) => ({ id: p.id, paid: p.amount, paidOn: p.paidOn, reference: p.reference, note: p.note })),
   };
 }
@@ -243,7 +262,7 @@ function safeStatement(st: Statement & { payments: StatementPayment[] }): Portal
 /** A partner's statements without lines, newest first; null for a pay-up-front supplier. */
 export function portalStatements(db: PortalDb, supplierId: string, now: Date): Omit<PortalStatement, 'lines'>[] | null {
   if (!isPartner(supplierOf(db, supplierId))) return null;
-  return partnerStatements(db, supplierId, now.toISOString().slice(0, 10)).map((st) => {
+  return partnerStatements(db, supplierId, lagosDayOf(now)).map((st) => {
     const { lines: _lines, ...rest } = safeStatement(st);
     void _lines;
     return rest;
@@ -252,7 +271,7 @@ export function portalStatements(db: PortalDb, supplierId: string, now: Date): O
 
 export function portalStatement(db: PortalDb, supplierId: string, month: string, now: Date): PortalStatement | null {
   if (!isPartner(supplierOf(db, supplierId))) return null;
-  const st = partnerStatements(db, supplierId, now.toISOString().slice(0, 10)).find((s) => s.month === month);
+  const st = partnerStatements(db, supplierId, lagosDayOf(now)).find((s) => s.month === month);
   return st ? safeStatement(st) : null;
 }
 
@@ -280,7 +299,9 @@ export function portalMe(db: PortalDb, userId: string | null): Result {
 
 /** POST portal/auth/login (mock: any password). */
 export function portalLogin(db: PortalDb, email: string): Result {
-  const u = db.portalUsers.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
+  // A person removed and invited again has an old removed record too: sign in with the one that isn't removed.
+  const e = email.trim().toLowerCase();
+  const u = db.portalUsers.find((x) => x.email.toLowerCase() === e && x.status === 'active');
   if (!u || !activeUser(db, u._id)) return unauthorised('That email has no portal access.');
   u.last_sign_in_at = new Date().toISOString();
   return { status: 200, data: { id: u._id } };
@@ -289,11 +310,12 @@ export function portalLogin(db: PortalDb, email: string): Result {
 /** POST portal/auth/accept-invite: set a password from an invite link and sign in. */
 export function acceptInvite(db: PortalDb, token: string, password: string, now: Date): Result {
   const u = db.portalUsers.find((x) => `inv_${x._id}` === token);
-  if (!u) return bad('This link is not valid. Ask FudFarmer to send a new one.');
+  if (!u) return bad('This link is not valid. Ask Fudfarmer to send a new one.');
   const state = inviteState({ status: u.status, invitedAt: u.invited_at, usedAt: u.used_at }, now);
-  if (state === 'removed') return bad('This access was removed. Ask FudFarmer if you still need it.');
+  if (state === 'removed') return bad('This access was removed. Ask Fudfarmer if you still need it.');
   if (state === 'used') return bad('This link has already been used.');
-  if (state === 'expired') return bad('This link has expired. Ask FudFarmer to send a new one.');
+  if (state === 'expired') return bad('This link has expired. Ask Fudfarmer to send a new one.');
+  if (supplierOf(db, u.supplier_id)?.is_active === false) return bad('This supplier no longer has portal access. Ask Fudfarmer.');
   if ((password ?? '').length < 8) return bad('Choose a password of at least 8 characters.');
   u.status = 'active';
   u.used_at = now.toISOString();
