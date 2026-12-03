@@ -148,9 +148,12 @@ function Rung({ tier: t, state }: { tier: TierDef; state: 'passed' | 'current' |
           </View>
         ))}
         {/* The wallet discount is a price, not a gift, so it sits under them
-            rather than among them — see the rewards card. */}
+            rather than among them — see the rewards card. Free delivery is
+            the same kind of thing and joins the same line rather than
+            starting a third list under a rung that already has two. */}
         <Text style={styles.rungPrice}>
           {t.walletDiscountPct}% off everything paid from your wallet
+          {t.freeDelivery ? ', and free delivery on every order' : ''}
         </Text>
       </View>
     </View>

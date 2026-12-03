@@ -5,14 +5,26 @@ import {
   MapPin,
   MessageSquare,
   Phone,
+  Plus,
+  Star,
 } from 'lucide-react-native';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddressRow } from '@/components/address-row';
+import { AddressSheet } from '@/components/address-sheet';
 import { useBottomRoom } from '@/components/cart-bar';
 import { SupportSheet } from '@/components/support-sheet';
 import { TierRow } from '@/components/tier-row';
+import {
+  type Address,
+  addressesSnapshot,
+  defaultAddressId,
+  serverAddressesSnapshot,
+  setDefaultAddress,
+  subscribeAddresses,
+} from '@/lib/addresses';
 import {
   clearSession,
   serverSessionSnapshot,
@@ -34,15 +46,31 @@ import { color, font, radius, shadow, space, type } from '@/theme/tokens';
 /**
  * Your account.
  *
- * Four things belong here and nothing else: who we think you are, where you
- * collect, how you reach us, and the way out. Everything that is about money
- * lives on the Wallet tab and everything about status lives on Rewards —
- * putting a balance here too would give the app two places to disagree with
- * itself.
+ * Five things belong here and nothing else: who we think you are, where you
+ * collect, where we deliver to, how you reach us, and the way out.
+ * Everything that is about money lives on the Wallet tab and everything
+ * about status lives on Rewards — putting a balance here too would give the
+ * app two places to disagree with itself.
+ *
+ * The two place-related sections are deliberately next to each other and
+ * deliberately NOT merged. A shop is one of four fixed locations the
+ * business runs; an address is somewhere the customer lives. They are
+ * different kinds of thing with different questions attached, and a single
+ * "Locations" section would make somebody read both lists to find either.
  */
 export default function YouScreen() {
   const insets = useSafeAreaInsets();
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot, serverSessionSnapshot);
+  const addresses = useSyncExternalStore(
+    subscribeAddresses,
+    addressesSnapshot,
+    serverAddressesSnapshot
+  );
+  /** null when closed, an Address when editing, 'new' when writing one. */
+  const [editing, setEditing] = useState<Address | 'new' | null>(null);
+  // Read through the same subscription as the list, so marking a different
+  // address as the default repaints the ticks without an effect.
+  const defaultId = addresses.length ? defaultAddressId() : null;
   const storeId = useSyncExternalStore(subscribeStore, storeSnapshot, serverStoreSnapshot);
   const messages = useSyncExternalStore(
     subscribeSupport,
@@ -130,6 +158,61 @@ export default function YouScreen() {
             );
           })}
 
+        {/* The heading's own top margin lives on the ROW, not on the text
+            inside it. Left on the text, it pushed the heading down past the
+            Add button it is supposed to sit level with. */}
+        <View style={styles.sectionRow}>
+          <Text style={[styles.section, { marginTop: 0, marginBottom: 0 }]}>
+            Delivery addresses
+          </Text>
+          <Pressable
+            onPress={() => setEditing('new')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Add an address"
+            style={styles.add}>
+            <Plus size={14} color={color.brand} strokeWidth={2.8} />
+            <Text style={styles.addText}>Add</Text>
+          </Pressable>
+        </View>
+
+        {addresses.length === 0 ? (
+          /* Empty states earn their space or they are furniture. This one
+             says what the thing is for, because somebody who has only ever
+             collected from a shop has no reason to know the app can bring
+             it instead. */
+          <Pressable
+            onPress={() => setEditing('new')}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.emptyAddr, pressed && { opacity: 0.85 }]}>
+            <Text style={styles.emptyAddrTitle}>No addresses saved</Text>
+            <Text style={styles.emptyAddrBody}>
+              Save one and you can have an order brought to you instead of collecting it.
+            </Text>
+          </Pressable>
+        ) : (
+          addresses.map((a) => (
+            <View key={a.id} style={{ marginBottom: 6 }}>
+              <AddressRow
+                address={a}
+                /* The default marker only means something when there is
+                   more than one address to be the default of. */
+                selected={addresses.length > 1 && a.id === defaultId}
+                onPress={() => setDefaultAddress(a.id)}
+                onEdit={() => setEditing(a)}
+              />
+            </View>
+          ))
+        )}
+        {addresses.length > 1 && (
+          <View style={styles.defaultNote}>
+            <Star size={12} color={color.inkFaint} strokeWidth={2.6} />
+            <Text style={styles.defaultNoteText}>
+              Tap one to make it the address checkout starts on.
+            </Text>
+          </View>
+        )}
+
         <Text style={styles.section}>Messages</Text>
         <Pressable
           onPress={() => setWriting(true)}
@@ -176,6 +259,12 @@ export default function YouScreen() {
         open={writing}
         onClose={() => setWriting(false)}
         onSent={() => setWriting(false)}
+      />
+
+      <AddressSheet
+        open={editing !== null}
+        editing={editing === 'new' ? null : editing}
+        onClose={() => setEditing(null)}
       />
     </>
   );
@@ -239,6 +328,30 @@ const styles = StyleSheet.create({
   meta: { fontFamily: font.medium, fontSize: 13, color: color.inkDim },
 
   section: { ...type.h2, color: color.ink, marginTop: space.xl, marginBottom: space.md },
+  sectionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space.xl,
+    marginBottom: space.md,
+  },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addText: { fontFamily: font.bold, fontSize: 13, color: color.brand },
+  emptyAddr: {
+    backgroundColor: color.surface2,
+    borderRadius: radius.tile,
+    padding: space.lg,
+  },
+  emptyAddrTitle: { fontFamily: font.bold, fontSize: 13, color: color.ink },
+  emptyAddrBody: {
+    fontFamily: font.medium,
+    fontSize: 11,
+    color: color.inkDim,
+    marginTop: 3,
+    lineHeight: 16,
+  },
+  defaultNote: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: space.sm },
+  defaultNoteText: { fontFamily: font.medium, fontSize: 11, color: color.inkFaint },
 
   row: {
     flexDirection: 'row',

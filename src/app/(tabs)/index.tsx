@@ -1,24 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
 import { type Href, router } from 'expo-router';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import {
-  ChevronRight,
-  Search,
-  Truck,
-} from 'lucide-react-native';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  type StyleProp,
-  Text,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { ChevronRight, Search } from 'lucide-react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BuyAgain } from '@/components/buy-again';
 import { useBottomRoom } from '@/components/cart-bar';
+import { LiveOrderCard } from '@/components/live-order-card';
 import { MoreSheet } from '@/components/more-sheet';
 import { PromoRail } from '@/components/promo-rail';
 import { TierRow } from '@/components/tier-row';
@@ -26,7 +15,28 @@ import { VerticalTile } from '@/components/vertical-tile';
 import { promosFor } from '@/lib/promos';
 import type { VerticalIcon } from '@/lib/product-images';
 import { serverSessionSnapshot, sessionSnapshot, subscribeSession } from '@/lib/auth';
-import { creditFor, ordersFor, profileFor } from '@/lib/crm';
+import { clockSnapshot, serverClockSnapshot, subscribeClock } from '@/lib/clock';
+import { creditFor, profileFor } from '@/lib/crm';
+import {
+  allOrders,
+  localOrdersSnapshot,
+  serverLocalOrdersSnapshot,
+  subscribeOrders,
+  trackOf,
+} from '@/lib/orders';
+import { OrderSheet } from '@/components/order-sheet';
+import type { CustomerOrder } from '@/lib/types';
+import {
+  addressById,
+  addressesSnapshot,
+  serverAddressesSnapshot,
+  subscribeAddresses,
+} from '@/lib/addresses';
+import {
+  fulfilmentSnapshot,
+  serverFulfilmentSnapshot,
+  subscribeFulfilment,
+} from '@/lib/fulfilment';
 import { serverStoreSnapshot, storeSnapshot, subscribeStore } from '@/lib/prefs';
 import { STORES } from '@/lib/catalog';
 import { TIER_OF } from '@/lib/tiers';
@@ -53,8 +63,31 @@ export default function HomeScreen() {
   const promos = useMemo(() => promosFor(storeId), [storeId]);
   const [moreOpen, setMoreOpen] = useState(false);
   const room = useBottomRoom();
-  const orders = useMemo(() => (session ? ordersFor(session.customerId) : []), [session]);
+  const now = useSyncExternalStore(subscribeClock, clockSnapshot, serverClockSnapshot);
+  const f = useSyncExternalStore(
+    subscribeFulfilment,
+    fulfilmentSnapshot,
+    serverFulfilmentSnapshot
+  );
+  const addresses = useSyncExternalStore(
+    subscribeAddresses,
+    addressesSnapshot,
+    serverAddressesSnapshot
+  );
+  const localOrders = useSyncExternalStore(
+    subscribeOrders,
+    localOrdersSnapshot,
+    serverLocalOrdersSnapshot
+  );
+  // Both sources, same as the Orders screen. Home read the CRM's list alone,
+  // so an order placed in the app five minutes ago — the one case where
+  // somebody is definitely still waiting — was the one Home could not see.
+  const orders = useMemo(
+    () => (session ? allOrders(session.customerId, localOrders) : []),
+    [session, localOrders]
+  );
   const credit = useMemo(() => (session ? creditFor(session.customerId) : []), [session]);
+  const [tracking, setTracking] = useState<CustomerOrder | null>(null);
 
   const balance = balanceOf(ledger);
   // Same tier discount the shop applies, so a price on this screen matches
@@ -62,8 +95,16 @@ export default function HomeScreen() {
   const discount = profile ? TIER_OF[profile.tier].walletDiscountPct : 0;
   const owed = credit.reduce((sum, c) => sum + c.amountOwed, 0);
   const overdue = credit.some((c) => c.status === 'Overdue');
-  const inTransit = orders.find((o) => o.deliveryStatus === 'In Transit');
+  // The one most recently placed, because that is the one with the most
+  // left to happen. Only one shows here: Home is a summary, and the full
+  // waiting list is a tap away on Orders.
+  const waiting = useMemo(
+    () => orders.filter((o) => trackOf(o, now).step.key !== 'done'),
+    [orders, now]
+  );
+  const waitingOn = waiting[0];
   const store = STORES.find((s) => s.id === storeId) ?? STORES[0];
+  const deliverTo = f.mode === 'delivery' ? addressById(f.addressId, addresses) : undefined;
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -108,25 +149,46 @@ export default function HomeScreen() {
               tone={overdue ? 'clay' : 'default'}
             />
           ) : (
-            <Chip label="Collect from" value={store.name} hint="Change" />
+            /* The chip reports the setting, it does not assume one. Somebody
+               who switched to delivery at checkout yesterday opens the app
+               today to a strip that told them, until now, that they were
+               collecting. */
+            deliverTo ? (
+              <Chip label="Deliver to" value={deliverTo.label} hint={deliverTo.line} />
+            ) : (
+              <Chip label="Collect from" value={store.name} hint="Change" />
+            )
           )}
         </View>
 
-        {inTransit && (
-          <Card tone="clay" style={{ marginTop: space.md }}>
-            <IconBubble>
-              <Truck size={17} color={color.clay} strokeWidth={2.3} />
-            </IconBubble>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>In transit</Text>
-              <Text style={styles.cardSub}>
-                {naira(inTransit.amount)} · {inTransit.lines.length}{' '}
-                {inTransit.lines.length === 1 ? 'item' : 'items'}
-              </Text>
-            </View>
-            <Text style={styles.cardGo}>Track</Text>
-            <ChevronRight size={15} color={color.brand} strokeWidth={2.6} />
-          </Card>
+        {/* The reason to open this app when you are not buying anything.
+            It used to be a row labelled "Track" with nothing behind the
+            label — no handler, and reading a single hardcoded CRM status
+            that app orders never carry. */}
+        {!!waitingOn && (
+          <View style={{ marginTop: space.md }}>
+            <LiveOrderCard
+              order={waitingOn}
+              track={trackOf(waitingOn, now)}
+              now={now}
+              onPress={() => setTracking(waitingOn)}
+            />
+            {/* Home shows the newest one in full. Without this line the
+                others are invisible from here — somebody with two orders
+                in flight would see one and have to go looking for the
+                second through a menu. */}
+            {waiting.length > 1 && (
+              <Pressable
+                onPress={() => router.push('/orders')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.moreWaiting, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.moreWaitingText}>
+                  {waiting.length - 1} more order{waiting.length - 1 === 1 ? '' : 's'} on the way
+                </Text>
+                <ChevronRight size={14} color={color.brand} strokeWidth={2.8} />
+              </Pressable>
+            )}
+          </View>
         )}
 
         <View style={styles.grid}>
@@ -188,6 +250,8 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
+      <OrderSheet order={tracking} onClose={() => setTracking(null)} />
+
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
     </View>
   );
@@ -214,7 +278,6 @@ const VERTICALS: { icon: VerticalIcon; label: string; soon?: boolean; href?: str
   { icon: 'more', label: 'More' },
 ];
 
-type Tone = 'default' | 'brand' | 'amber' | 'clay';
 
 
 
@@ -227,7 +290,7 @@ function Chip({
   label: string;
   value: string;
   hint: string;
-  tone?: Tone;
+  tone?: 'default' | 'clay';
 }) {
   const clay = tone === 'clay';
   return (
@@ -236,38 +299,14 @@ function Chip({
       <Text style={[styles.chipValue, clay && { color: color.clay }]} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={[styles.chipHint, clay && { color: color.clay }]}>{hint}</Text>
+      {/* Capped to one line like the value above it. The hint is a street
+          address in one case, and a chip that grows to two lines while the
+          one beside it stays at one leaves the pair visibly uneven. */}
+      <Text style={[styles.chipHint, clay && { color: color.clay }]} numberOfLines={1}>
+        {hint}
+      </Text>
     </View>
   );
-}
-
-function Card({
-  children,
-  tone = 'default',
-  style,
-}: {
-  children: React.ReactNode;
-  tone?: Tone;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const bg =
-    tone === 'clay' ? color.clayWash : tone === 'brand' ? color.brandWash : color.surface;
-  return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: bg },
-        tone === 'default' && shadow.card,
-        style,
-      ]}>
-      {children}
-    </View>
-  );
-}
-
-/** Always white — it sits on a tinted card, so the card carries the colour. */
-function IconBubble({ children }: { children: React.ReactNode }) {
-  return <View style={styles.bubble}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -296,6 +335,14 @@ const styles = StyleSheet.create({
   searchText: { fontFamily: font.medium, fontSize: 13, color: color.inkFaint },
 
   body: { paddingHorizontal: space.lg, paddingTop: space.lg },
+  moreWaiting: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: space.md,
+  },
+  moreWaitingText: { fontFamily: font.bold, fontSize: 13, color: color.brand },
   greeting: { ...type.h1, color: color.ink, marginBottom: space.md },
 
   strip: { flexDirection: 'row', gap: space.sm },
@@ -350,19 +397,6 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
   },
   soonText: { fontFamily: font.extrabold, fontSize: 10, color: '#fff', letterSpacing: 0.5 },
-
-  card: {
-    borderRadius: 4,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  bubble: { backgroundColor: color.surface, width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink, letterSpacing: -0.2 },
-  cardSub: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
-  cardGo: { fontFamily: font.bold, fontSize: 11, color: color.brand },
 
   welcome: {
     marginTop: space.xl,

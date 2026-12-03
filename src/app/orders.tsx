@@ -12,16 +12,19 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBottomRoom } from '@/components/cart-bar';
+import { LiveOrderCard } from '@/components/live-order-card';
 import { OrderSheet } from '@/components/order-sheet';
 import { toast } from '@/components/toast';
 import { serverSessionSnapshot, sessionSnapshot, subscribeSession } from '@/lib/auth';
 import { addQty } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/catalog';
+import { clockSnapshot, serverClockSnapshot, subscribeClock } from '@/lib/clock';
 import {
   allOrders,
   localOrdersSnapshot,
   serverLocalOrdersSnapshot,
   subscribeOrders,
+  trackOf,
 } from '@/lib/orders';
 import type { CustomerOrder } from '@/lib/types';
 import { color, font, naira, numeric, radius, shadow, space, type } from '@/theme/tokens';
@@ -39,6 +42,16 @@ import { color, font, naira, numeric, radius, shadow, space, type } from '@/them
  * this device raised, newest first, so an order paid in the app sits in the
  * same history as one logged by staff rather than in a separate "recent"
  * section that quietly disagrees with it.
+ *
+ * Split in two at the top, though, and that split is the point of the
+ * screen. An order still coming is a live thing with a question attached —
+ * where is it, when — and an order from March is a receipt. Merging them
+ * into one reverse-chronological list is technically correct and useless:
+ * the one row somebody came here for sits at the top of a hundred that look
+ * exactly like it.
+ *
+ * Search deliberately covers both. Someone looking for a reference does not
+ * know or care which half it is in.
  */
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
@@ -49,6 +62,7 @@ export default function OrdersScreen() {
     serverLocalOrdersSnapshot
   );
   const room = useBottomRoom(true);
+  const now = useSyncExternalStore(subscribeClock, clockSnapshot, serverClockSnapshot);
 
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<CustomerOrder | null>(null);
@@ -69,6 +83,15 @@ export default function OrdersScreen() {
         o.lines.some((l) => l.name.toLowerCase().includes(q))
     );
   }, [orders, query]);
+
+  const live = useMemo(
+    () => shown.filter((o) => trackOf(o, now).step.key !== 'done'),
+    [shown, now]
+  );
+  const past = useMemo(
+    () => shown.filter((o) => trackOf(o, now).step.key === 'done'),
+    [shown, now]
+  );
 
   /** Puts everything from an order back in the basket, at today's prices.
    *  A line whose product is gone is skipped and counted, rather than
@@ -147,9 +170,43 @@ export default function OrdersScreen() {
             </Text>
           </View>
         ) : (
-          shown.map((o) => (
-            <OrderRow key={o.id} order={o} onOpen={() => setOpen(o)} onReorder={() => reorder(o)} />
-          ))
+          <>
+            {live.length > 0 && (
+              <>
+                <Text style={[styles.section, { marginTop: 0 }]}>
+                  {live.length === 1 ? 'Waiting on' : `Waiting on ${live.length}`}
+                </Text>
+                {live.map((o) => (
+                  <View key={o.id} style={{ marginBottom: space.sm }}>
+                    <LiveOrderCard
+                      order={o}
+                      track={trackOf(o, now)}
+                      now={now}
+                      onPress={() => setOpen(o)}
+                    />
+                  </View>
+                ))}
+              </>
+            )}
+
+            {past.length > 0 && (
+              <>
+                {/* Only headed when there is something above it to tell it
+                    apart from. A heading over the only list on screen is a
+                    label for its own sake. */}
+                {live.length > 0 && <Text style={styles.section}>Earlier</Text>}
+                {past.map((o) => (
+                  <OrderRow
+                    key={o.id}
+                    order={o}
+                    now={now}
+                    onOpen={() => setOpen(o)}
+                    onReorder={() => reorder(o)}
+                  />
+                ))}
+              </>
+            )}
+          </>
         )}
       </ScrollView>
 
@@ -160,10 +217,12 @@ export default function OrdersScreen() {
 
 function OrderRow({
   order: o,
+  now,
   onOpen,
   onReorder,
 }: {
   order: CustomerOrder;
+  now: number;
   onOpen: () => void;
   onReorder: () => void;
 }) {
@@ -173,11 +232,12 @@ function OrderRow({
   // true of every order they have ever placed.
   const what = o.lines.map((l) => l.name).join(', ');
 
+  // A finished order's chip says how it ended — Delivered, Collected — not
+  // how it was paid for. The payment is already the figure beside it.
+  const track = trackOf(o, now);
   const tone = cancelled
     ? { fg: color.clay, bg: color.clayWash }
-    : o.deliveryStatus === 'In Transit'
-      ? { fg: color.warn, bg: color.amberWash }
-      : { fg: color.brand, bg: color.brandWash };
+    : { fg: color.brand, bg: color.brandWash };
 
   return (
     <View style={styles.card}>
@@ -200,7 +260,7 @@ function OrderRow({
           <Text style={[styles.amount, cancelled && styles.struck]}>{naira(o.amount)}</Text>
           <View style={[styles.chip, { backgroundColor: tone.bg }]}>
             <Text style={[styles.chipText, { color: tone.fg }]}>
-              {o.deliveryStatus ?? o.state}
+              {cancelled ? 'Cancelled' : track.step.label}
             </Text>
           </View>
         </View>
@@ -263,6 +323,8 @@ const styles = StyleSheet.create({
   },
 
   body: { paddingHorizontal: space.lg, paddingTop: space.sm },
+
+  section: { ...type.h2, color: color.ink, marginTop: space.xl, marginBottom: space.md },
 
   card: {
     backgroundColor: color.surface,

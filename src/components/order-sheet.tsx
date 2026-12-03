@@ -1,8 +1,11 @@
-import { MapPin, Store, Truck, X } from 'lucide-react-native';
+import { Store, Truck, X } from 'lucide-react-native';
+import { useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { OrderProgress } from '@/components/order-progress';
 import { Sheet } from '@/components/sheet';
-import type { LocalOrder } from '@/lib/orders';
+import { clockSnapshot, serverClockSnapshot, subscribeClock } from '@/lib/clock';
+import { fulfilmentOf, type LocalOrder, trackOf } from '@/lib/orders';
 import type { CustomerOrder } from '@/lib/types';
 import { color, font, naira, numeric, radius, shadow, space, type } from '@/theme/tokens';
 
@@ -17,6 +20,12 @@ import { color, font, naira, numeric, radius, shadow, space, type } from '@/them
  * Every line shows quantity, unit price and line total rather than a tidy
  * single figure. People check receipts against what they received, and "25kg
  * × ₦11,000" is the part that gets checked.
+ *
+ * It opens on PROGRESS, not on the receipt. For an order that has arrived
+ * this is a receipt and the timeline sits quietly at the top saying so; for
+ * one that has not, the receipt is the least interesting thing on the screen
+ * and the question is where the food is. Same sheet, and the order of its
+ * parts does the adapting rather than a second screen.
  */
 export function OrderSheet({
   order,
@@ -27,6 +36,13 @@ export function OrderSheet({
 }) {
   const local = order as LocalOrder | null;
   const saved = local?.saved ?? 0;
+  const now = useSyncExternalStore(subscribeClock, clockSnapshot, serverClockSnapshot);
+  const track = order ? trackOf(order, now) : null;
+  const f = order ? fulfilmentOf(order) : null;
+  // What the food cost, with delivery stripped back out. `order.amount` is
+  // the whole charge; a receipt that showed it as the goods total would be
+  // ₦3,500 adrift of the lines printed under it.
+  const goods = order ? order.lines.reduce((a, l) => a + l.lineTotal, 0) : 0;
 
   const day = order
     ? new Date(order.date).toLocaleDateString('en-NG', {
@@ -53,12 +69,36 @@ export function OrderSheet({
 
               <View style={styles.meta}>
                 <Chip
-                  icon={order.channel === 'Delivery' ? Truck : Store}
-                  label={order.channel === 'App' ? 'Paid in the app' : (order.channel ?? 'In store')}
+                  icon={f?.mode === 'delivery' ? Truck : Store}
+                  label={f?.mode === 'delivery' ? 'Delivery' : 'Pick up'}
                 />
-                <Chip label={order.state} tone={order.state === 'On credit' ? 'clay' : 'brand'} />
-                {!!order.deliveryStatus && <Chip label={order.deliveryStatus} />}
+                {/* Payment state and progress are different facts and both
+                    are chips, so the payment one says what it is. "Paid"
+                    beside "Out for delivery" used to read as two guesses at
+                    the same status.
+
+                    State and channel are ONE chip when the channel is the
+                    app: "Paid" next to "Paid in the app" is the same fact
+                    told twice, and three chips in a row of which two start
+                    with the same word is a row nobody reads. */}
+                <Chip
+                  label={
+                    order.state === 'Paid' && order.channel === 'App'
+                      ? 'Paid in the app'
+                      : order.state
+                  }
+                  tone={order.state === 'On credit' ? 'clay' : 'brand'}
+                />
+                {!!order.channel && order.channel !== 'Delivery' && order.channel !== 'App' && (
+                  <Chip label={order.channel} />
+                )}
               </View>
+
+              {!!track && (
+                <View style={{ marginTop: space.lg }}>
+                  <OrderProgress order={order} track={track} now={now} />
+                </View>
+              )}
 
               <View style={styles.card}>
                 {order.lines.map((l, i) => (
@@ -74,6 +114,23 @@ export function OrderSheet({
                   </View>
                 ))}
 
+                {/* Printed whether or not it cost anything. A delivered
+                    order whose receipt has no delivery line is a receipt
+                    that does not say it was delivered — and "Free" is the
+                    line worth keeping, because it is the one somebody
+                    checks when the next order is charged for it. */}
+                {f?.mode === 'delivery' && (
+                  <View style={[styles.line, styles.feeRow]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.lineName}>Delivery</Text>
+                      <Text style={styles.lineQty}>{naira(goods)} of goods</Text>
+                    </View>
+                    <Text style={[styles.lineTotal, f.fee === 0 && { color: color.brand }]}>
+                      {f.fee === 0 ? 'Free' : naira(f.fee)}
+                    </Text>
+                  </View>
+                )}
+
                 <View style={[styles.line, styles.totalRow]}>
                   <Text style={styles.totalLabel}>Total</Text>
                   <Text style={styles.totalValue}>{naira(order.amount)}</Text>
@@ -87,13 +144,6 @@ export function OrderSheet({
                   </View>
                 )}
               </View>
-
-              {!!local?.collectFrom && (
-                <View style={styles.collect}>
-                  <MapPin size={15} color={color.brand} strokeWidth={2.4} />
-                  <Text style={styles.collectText}>Collect from {local.collectFrom}</Text>
-                </View>
-              )}
 
               <Text style={styles.ref}>
                 Reference <Text style={styles.refMono}>{order.reference}</Text>
@@ -165,16 +215,7 @@ const styles = StyleSheet.create({
   },
   savedText: { fontFamily: font.bold, fontSize: 13, color: color.brand, lineHeight: 18 },
 
-  collect: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    backgroundColor: color.brandWash,
-    borderRadius: radius.chip,
-    padding: space.md,
-    marginTop: space.md,
-  },
-  collectText: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: color.brand },
+  feeRow: { borderTopWidth: 1, borderTopColor: color.line },
 
   ref: {
     fontFamily: font.medium,

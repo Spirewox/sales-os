@@ -2,9 +2,8 @@ import * as Linking from 'expo-linking';
 import {
   Check,
   ChevronDown,
-  Hash,
-  MapPin,
   MessageCircle,
+  Plus,
   ShoppingBag,
   Store,
   Trash2,
@@ -12,23 +11,36 @@ import {
   X,
 } from 'lucide-react-native';
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddressRow } from '@/components/address-row';
+import { AddressSheet } from '@/components/address-sheet';
 import { OrderSuccess } from '@/components/order-success';
 import { Sheet } from '@/components/sheet';
 import { TIER_OF } from '@/lib/tiers';
-import { recordWalletOrder } from '@/lib/orders';
+import { recordOrder } from '@/lib/orders';
 import { toast } from '@/components/toast';
 import { serverSessionSnapshot, sessionSnapshot, subscribeSession } from '@/lib/auth';
+import {
+  type Address,
+  addressesSnapshot,
+  oneLine,
+  preferredAddress,
+  serverAddressesSnapshot,
+  subscribeAddresses,
+} from '@/lib/addresses';
 import { cartSnapshot, clearCart, serverCartSnapshot, subscribeCart } from '@/lib/cart';
 import { PRODUCTS, STORE_OF, whatsappLink } from '@/lib/catalog';
 import { profileFor } from '@/lib/crm';
 import { serverStoreSnapshot, storeSnapshot, subscribeStore } from '@/lib/prefs';
 import {
-  DELIVERY_FEE_IS_PLACEHOLDER,
-  feeFor,
+  DELIVERY_PRICING_IS_PLACEHOLDER,
+  type DeliveryQuote,
+  FREE_DELIVERY_OVER,
+  chosenAddress,
   fulfilmentSnapshot,
+  quoteDelivery,
   type Mode,
   ready,
   serverFulfilmentSnapshot,
@@ -36,7 +48,7 @@ import {
   subscribeFulfilment,
 } from '@/lib/fulfilment';
 import { PayBlock } from '@/components/pay-block';
-import { type PayMethod, settle } from '@/lib/pay';
+import { labelOf, type PayMethod, settle } from '@/lib/pay';
 import {
   balanceOf,
   serverWalletSnapshot,
@@ -59,7 +71,22 @@ import { clearsTabBar, color, font, naira, numeric, radius, shadow, space, type 
  * The difference between them is not modern versus legacy. It is whether the
  * order needs a person.
  */
-type Paid = { total: number; saved: number; items: number };
+type Paid = {
+  total: number;
+  saved: number;
+  items: number;
+  /** Carried through so the success screen can say what actually happens
+   *  next. It used to be told the chosen STORE regardless of mode, so a
+   *  delivery order ended on "Collect from Alade Market" — the one screen
+   *  whose whole job is closing the loop, closing the wrong one. */
+  placedAt: string;
+  mode: Mode;
+  where?: string;
+  /** How it was actually paid for. The success screen said "paid from your
+   *  wallet" whatever was used, so a card payment was reported as a wallet
+   *  debit on the one screen a customer reads before closing the app. */
+  paidWith: string;
+};
 
 /**
  * The basket, visible from every tab.
@@ -84,7 +111,6 @@ export function CartBar({ standalone = false }: { standalone?: boolean } = {}) {
   const insets = useSafeAreaInsets();
   const cart = useSyncExternalStore(subscribeCart, cartSnapshot, serverCartSnapshot);
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot, serverSessionSnapshot);
-  const storeId = useSyncExternalStore(subscribeStore, storeSnapshot, serverStoreSnapshot);
   const [open, setOpen] = useState(false);
   // Held here rather than inside the checkout sheet: paying closes that
   // sheet, and anything rendered inside it unmounts with it. The success
@@ -152,11 +178,34 @@ export function CartBar({ standalone = false }: { standalone?: boolean } = {}) {
         saved={paid?.saved ?? 0}
         itemCount={paid?.items ?? 0}
         tier={profile?.tier}
-        storeName={STORE_OF[storeId]?.name}
+        paidWith={paid?.paidWith ?? 'Wallet'}
+        mode={paid?.mode ?? 'pickup'}
+        where={paid?.where}
+        placedAt={paid?.placedAt}
         onClose={() => setPaid(null)}
       />
     </>
   );
+}
+
+/**
+ * How close the free-delivery threshold has to be before mentioning it.
+ *
+ * A gap of a few thousand is a suggestion somebody might take. A gap of
+ * forty is the app telling a customer their order is small. PLACEHOLDER,
+ * like the threshold it measures against.
+ */
+const NUDGE_WITHIN = 15_000;
+
+/** The line under the Delivery option. Says what it costs, and what would
+ *  make it cost nothing, in that order. */
+function deliverySub(quote: DeliveryQuote): string {
+  if (quote.free) return quote.why ? `Free ${quote.why}` : 'Free';
+  const price = naira(quote.fee);
+  const caveat = DELIVERY_PRICING_IS_PLACEHOLDER ? ' · not yet confirmed' : '';
+  return quote.toFree > 0
+    ? `${price} · free over ${naira(FREE_DELIVERY_OVER)}${caveat}`
+    : `${price}${caveat}`;
 }
 
 type Line = {
@@ -194,12 +243,39 @@ function CheckoutSheet({
     fulfilmentSnapshot,
     serverFulfilmentSnapshot
   );
-  const fee = feeFor(f.mode);
+  const addresses = useSyncExternalStore(
+    subscribeAddresses,
+    addressesSnapshot,
+    serverAddressesSnapshot
+  );
+  // Quoted per order, not looked up: the same basket costs a Platinum
+  // member nothing to deliver and costs everyone else ₦3,500 until it is
+  // big enough. See quoteDelivery.
+  const quote = quoteDelivery(f.mode, total, profile?.tier);
+  const fee = quote.fee;
   const grand = total + fee;
-  const blocker = ready(f);
+  const blocker = ready(f, addresses);
+  const to = chosenAddress(f, addresses);
 
   const [busy, setBusy] = useState(false);
   const [expand, setExpand] = useState<'none' | 'get'>('none');
+  /** null when closed, an Address when editing one, 'new' when writing one. */
+  const [editing, setEditing] = useState<Address | 'new' | null>(null);
+
+  /**
+   * Switching to delivery picks an address rather than asking for one.
+   *
+   * Somebody with a saved address who taps Delivery has already answered the
+   * question; making them answer it again, in the same tap, is the kind of
+   * thing that turns a two-tap checkout into a five-tap one. With nothing
+   * saved the address sheet opens straight away, because there is a real
+   * question and no point hiding it behind another tap.
+   */
+  const chooseDelivery = () => {
+    const preferred = to ?? preferredAddress(addresses);
+    setFulfilment({ mode: 'delivery' as Mode, addressId: preferred?.id });
+    if (!preferred) setEditing('new');
+  };
 
 
   /**
@@ -251,13 +327,24 @@ function CheckoutSheet({
       if (!('cancelled' in out)) toast(out.reason, 'error');
       return;
     }
+    const placedAt = new Date().toISOString();
     if (session) {
-      recordWalletOrder({
+      recordOrder({
         customerId: session.customerId,
         ledgerId: out.reference,
-        // Only a pickup has a shop to collect from. A delivery that claimed
-        // one would print a collection point on an order nobody collects.
-        collectFrom: f.mode === 'pickup' ? store?.name : undefined,
+        fulfilment: {
+          mode: f.mode,
+          fee,
+          // Only a pickup has a shop to collect from. A delivery that claimed
+          // one would print a collection point on an order nobody collects.
+          collectFrom: f.mode === 'pickup' ? store?.name : undefined,
+          // Copied, not referenced — see OrderFulfilment. What this order
+          // says about where it went must survive the address being edited
+          // or deleted tomorrow.
+          address: to
+            ? { label: to.label, line: to.line, landmark: to.landmark, phone: to.phone }
+            : undefined,
+        },
         lines: lines.map((l) => ({
           name: l.product.name,
           sku: l.product.sku,
@@ -269,7 +356,15 @@ function CheckoutSheet({
       });
     }
     const saved = lines.reduce((sum, l) => sum + (l.product.price - l.each) * l.qty, 0);
-    onPaid({ total: grand, saved, items: lines.length });
+    onPaid({
+      total: grand,
+      saved,
+      items: lines.length,
+      placedAt,
+      paidWith: labelOf(method),
+      mode: f.mode,
+      where: f.mode === 'delivery' ? (to ? oneLine(to) : undefined) : store?.name,
+    });
     clearCart();
     onClose();
   };
@@ -283,8 +378,24 @@ function CheckoutSheet({
           `• ${l.product.name}, ${l.qty % 1 === 0 ? l.qty : l.qty.toFixed(1)} ${l.product.unit} (${naira(l.each * l.qty)})`
       ),
       '',
-      `Total: ${naira(total)}`,
-      store ? `Collecting from: ${store.name}` : null,
+      // Said either way. Staff log this sale by hand, and a message that
+      // mentions an address but no delivery line is a message that gets a
+      // delivery charge added back on at the counter.
+      f.mode === 'delivery'
+        ? `Delivery: ${quote.free ? `Free${quote.why ? ` ${quote.why}` : ''}` : naira(fee)}`
+        : null,
+      `Total: ${naira(grand)}`,
+      // Whichever way it is going, say so — and for a delivery send the
+      // address with it. A message that says "total" and nothing about
+      // where it goes starts a conversation the customer already answered.
+      f.mode === 'delivery'
+        ? to
+          ? `Deliver to: ${to.label} — ${oneLine(to)}`
+          : 'Delivery — address to follow'
+        : store
+          ? `Collecting from: ${store.name}`
+          : null,
+      f.mode === 'delivery' && to ? `Phone: ${to.phone}` : null,
       profile ? `Name: ${profile.name}` : null,
     ]
       // Filtering on `null`, not falsy — the blank strings above are the
@@ -362,12 +473,26 @@ function CheckoutSheet({
         <Choice
           icon={f.mode === 'pickup' ? Store : Truck}
           label={f.mode === 'pickup' ? 'Pick up' : 'Delivery'}
-          value={f.mode === 'pickup' ? (store?.name ?? 'At the shop') : `+${naira(fee)}`}
+          /* The row carries the ANSWER, not the price. "Delivery · +₦3,500"
+             says what it costs and not where it is going, which is the part
+             somebody re-opens this row to check. The fee is on the total
+             two lines below, broken out, where money belongs. */
+          value={
+            f.mode === 'pickup'
+              ? (store?.name ?? 'At the shop')
+              : to
+                ? /* The label alone once this row said nothing about money.
+                     It is worth one word here: somebody who has earned free
+                     delivery should not have to open the row to find out it
+                     applied. */
+                  `${to.label}${quote.free ? ' · free' : ''}`
+                : 'Choose an address'
+          }
           open={expand === 'get'}
           onToggle={() => setExpand((e) => (e === 'get' ? 'none' : 'get'))}>
           <Option
             label="Pick up"
-            sub={store?.name}
+            sub={`${store?.name ?? 'At the shop'} · free`}
             on={f.mode === 'pickup'}
             onPress={() => {
               setFulfilment({ ...f, mode: 'pickup' as Mode });
@@ -376,51 +501,73 @@ function CheckoutSheet({
           />
           <Option
             label="Delivery"
-            sub={`${naira(feeFor('delivery'))}${DELIVERY_FEE_IS_PLACEHOLDER ? ' · not yet confirmed' : ''}`}
+            /* What it costs THIS basket, not what it costs in general.
+               A fixed "₦3,500" under the option was wrong for a Platinum
+               member and wrong for anybody over the threshold, and it was
+               wrong in the direction that loses the order. */
+            sub={deliverySub(quote)}
             on={f.mode === 'delivery'}
-            onPress={() => setFulfilment({ ...f, mode: 'delivery' as Mode })}
+            onPress={chooseDelivery}
           />
+
           {f.mode === 'delivery' && (
-            <View style={styles.deliveryBox}>
-              <View style={styles.fieldRow}>
-                <MapPin size={15} color={color.inkDim} strokeWidth={2.4} />
-                <TextInput
-                  value={f.address ?? ''}
-                  onChangeText={(v) => setFulfilment({ ...f, address: v })}
-                  placeholder="Where should we bring it?"
-                  placeholderTextColor={color.inkFaint}
-                  style={styles.field}
+            <View style={styles.addresses}>
+              {addresses.length > 0 && <Text style={styles.toLabel}>DELIVER TO</Text>}
+              {addresses.map((a) => (
+                <AddressRow
+                  key={a.id}
+                  address={a}
+                  /* The tick appears only when there is a choice to make.
+                     One saved address under an already-highlighted Delivery
+                     option gave the sheet two green blocks and two ticks
+                     for a decision nobody was asked to take. */
+                  selected={addresses.length > 1 && a.id === f.addressId}
+                  onPress={() => setFulfilment({ ...f, addressId: a.id })}
                 />
-              </View>
-              <View style={styles.fieldRow}>
-                <Hash size={15} color={color.inkDim} strokeWidth={2.4} />
-                <TextInput
-                  value={f.phone ?? ''}
-                  onChangeText={(v) => setFulfilment({ ...f, phone: v })}
-                  placeholder="Phone for the rider"
-                  placeholderTextColor={color.inkFaint}
-                  keyboardType="phone-pad"
-                  style={styles.field}
-                />
-              </View>
+              ))}
+              <Pressable
+                onPress={() => setEditing('new')}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.addAddress, pressed && { opacity: 0.8 }]}>
+                <Plus size={15} color={color.brand} strokeWidth={2.8} />
+                <Text style={styles.addAddressText}>
+                  {addresses.length ? 'Add another address' : 'Add an address'}
+                </Text>
+              </Pressable>
             </View>
           )}
         </Choice>
 
         <View style={styles.totalRow}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.totalLabel}>Total</Text>
             {f.mode === 'delivery' && (
               <Text style={styles.totalSub}>
-                {naira(total)} + {naira(fee)} delivery
+                {quote.free
+                  ? `${naira(total)} · delivery free${quote.why ? ` ${quote.why}` : ''}`
+                  : `${naira(total)} + ${naira(fee)} delivery`}
               </Text>
             )}
             {discount > 0 && (
               <Text style={styles.saved}>{profile?.tier} prices applied ({discount}% off)</Text>
             )}
+            {/* The reason rides on the sub-line above rather than taking a
+                line of its own. It had one, and with the delivery options
+                expanded the same five words were on screen twice. */}
           </View>
           <Text style={styles.totalValue}>{naira(grand)}</Text>
         </View>
+
+        {/* The oldest line in the trade, and it belongs here rather than
+            beside the Delivery option: it is an argument about the BASKET,
+            and this is where the basket is totalled. Only shown when the
+            gap is real — "add ₦47,000 more" is not a nudge, it is a joke
+            at the customer's expense, so it stays quiet past a point. */}
+        {f.mode === 'delivery' && !quote.free && quote.toFree > 0 && quote.toFree <= NUDGE_WITHIN && (
+          <Text style={styles.nudge}>
+            Add {naira(quote.toFree)} more and delivery is free.
+          </Text>
+        )}
 
         {blocker.ok ? (
           <PayBlock amount={grand} balance={balance} busy={busy} onPay={payFor} />
@@ -441,6 +588,16 @@ function CheckoutSheet({
         <Text style={styles.fine}>
           A WhatsApp order is confirmed when our team logs it.
         </Text>
+
+        {/* Mounted at the sheet's root, not inside the expander: collapsing
+            the delivery options while the keyboard is up would otherwise
+            take the half-typed address down with it. */}
+        <AddressSheet
+          open={editing !== null}
+          editing={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(a) => setFulfilment({ mode: 'delivery' as Mode, addressId: a.id })}
+        />
     </Sheet>
   );
 }
@@ -611,15 +768,20 @@ const styles = StyleSheet.create({
   optionLabel: { fontFamily: font.bold, fontSize: 13, color: color.ink },
   optionSub: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
 
-  deliveryBox: {
-    backgroundColor: color.surface2,
+  addresses: { gap: 6, marginTop: space.sm },
+  toLabel: { ...type.label, color: color.inkFaint, marginBottom: 2 },
+  addAddress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
     borderRadius: radius.tile,
-    padding: space.md,
-    gap: 4,
-    marginTop: 2,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderStyle: 'dashed',
   },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  field: { flex: 1, fontFamily: font.medium, fontSize: 13, color: color.ink, paddingVertical: 6 },
+  addAddressText: { fontFamily: font.bold, fontSize: 13, color: color.brand },
   totalSub: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
 
 
@@ -658,6 +820,17 @@ const styles = StyleSheet.create({
   totalLabel: { ...type.label, color: color.inkFaint },
   totalValue: { fontFamily: font.extrabold, fontSize: 24, color: color.ink, letterSpacing: -0.6, ...numeric },
   saved: { fontFamily: font.bold, fontSize: 11, color: color.brand, marginTop: 3 },
+  nudge: {
+    fontFamily: font.bold,
+    fontSize: 13,
+    color: color.brand,
+    backgroundColor: color.brandWash,
+    borderRadius: radius.tile,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+    marginTop: space.md,
+    overflow: 'hidden',
+  },
 
   primary: {
     marginTop: space.lg,

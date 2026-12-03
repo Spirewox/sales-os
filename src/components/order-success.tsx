@@ -1,4 +1,4 @@
-import { Check, MapPin } from 'lucide-react-native';
+import { Check, Clock, MapPin, Truck } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -11,7 +11,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Sheet } from '@/components/sheet';
-import { color, font, naira, numeric, radius, shadow, space, type } from '@/theme/tokens';
+import { etaWindow } from '@/lib/delivery';
+import type { Mode } from '@/lib/fulfilment';
+import { color, font, naira, numeric, radius, shadow, size, space, type } from '@/theme/tokens';
 
 /**
  * The peak.
@@ -30,6 +32,14 @@ import { color, font, naira, numeric, radius, shadow, space, type } from '@/them
  *  - It closes the loop. Where to collect and what happens next, so the
  *    screen ends the task instead of dropping the customer back on a shelf
  *    with an empty basket and no idea what they just set in motion.
+ *
+ * It closed the WRONG loop for a while. It was handed the customer's chosen
+ * store no matter how the order was going, so paying for delivery ended on
+ * "Collect from Alade Market" — the screen whose entire job is telling you
+ * what happens next, telling a delivery customer to go and fetch it.
+ *
+ * Now it is told the mode, and the two endings are genuinely different: a
+ * pickup says where, a delivery says where to and roughly when.
  */
 export function OrderSuccess({
   open,
@@ -37,7 +47,10 @@ export function OrderSuccess({
   saved,
   itemCount,
   tier,
-  storeName,
+  paidWith,
+  mode,
+  where,
+  placedAt,
   onClose,
 }: {
   open: boolean;
@@ -45,7 +58,13 @@ export function OrderSuccess({
   saved: number;
   itemCount: number;
   tier?: string;
-  storeName?: string;
+  /** "Wallet", "Card", "Bank transfer" — whatever actually took the money. */
+  paidWith: string;
+  mode: Mode;
+  /** The shop for a pickup, the address for a delivery. */
+  where?: string;
+  /** When the order went in, for the arrival estimate. */
+  placedAt?: string;
   onClose: () => void;
 }) {
   const reduce = useReducedMotion();
@@ -89,11 +108,16 @@ export function OrderSuccess({
           <>
             <Text style={styles.headline}>Your {tier} price saved you</Text>
             <Text style={styles.saved}>{naira(saved)}</Text>
-            <Text style={styles.sub}>on this order. {naira(total)} paid from your wallet.</Text>
+            <Text style={styles.sub}>
+              on this order. {naira(total)} paid
+              {paidWith === 'Wallet' ? ' from your wallet' : ` by ${paidWith.toLowerCase()}`}.
+            </Text>
           </>
         ) : (
           <>
-            <Text style={styles.headline}>Paid from your wallet</Text>
+            <Text style={styles.headline}>
+              {paidWith === 'Wallet' ? 'Paid from your wallet' : `Paid by ${paidWith.toLowerCase()}`}
+            </Text>
             <Text style={styles.saved}>{naira(total)}</Text>
             <Text style={styles.sub}>
               {itemCount} {itemCount === 1 ? 'item' : 'items'} on the way.
@@ -101,11 +125,30 @@ export function OrderSuccess({
           </>
         )}
 
-        {!!storeName && (
+        {!!where && (
           <View style={styles.collect}>
-            <MapPin size={15} color={color.brand} strokeWidth={2.4} />
+            {mode === 'delivery' ? (
+              <Truck size={15} color={color.brand} strokeWidth={2.4} />
+            ) : (
+              <MapPin size={15} color={color.brand} strokeWidth={2.4} />
+            )}
             <Text style={styles.collectText}>
-              Collect from {storeName}. We will confirm when it is ready.
+              {mode === 'delivery'
+                ? `On its way to ${where}.`
+                : `Collect from ${where}. We will tell you when it is ready.`}
+            </Text>
+          </View>
+        )}
+
+        {/* The estimate is its own line rather than another clause on the
+            one above. It is the thing they will come back to the app for,
+            and burying it in a sentence about an address makes it something
+            to re-read rather than something to remember. */}
+        {!!placedAt && (
+          <View style={styles.eta}>
+            <Clock size={14} color={color.inkDim} strokeWidth={2.4} />
+            <Text style={styles.etaText}>
+              {mode === 'delivery' ? 'Arriving' : 'Ready'} {etaWindow(placedAt, mode)}
             </Text>
           </View>
         )}
@@ -153,6 +196,8 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
   },
   collectText: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: color.brand, lineHeight: 18 },
+  eta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.md },
+  etaText: { fontFamily: font.bold, fontSize: size.caption, color: color.inkDim, ...numeric },
   cta: {
     alignSelf: 'stretch',
     height: 54,

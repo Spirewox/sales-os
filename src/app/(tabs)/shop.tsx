@@ -33,11 +33,21 @@ import {
 } from '@/lib/announcements';
 import { CATEGORIES, type Category, type ShelfItem, STORES, shelfFor } from '@/lib/catalog';
 import { profileFor } from '@/lib/crm';
+import {
+  fulfilmentSnapshot,
+  serverFulfilmentSnapshot,
+  subscribeFulfilment,
+} from '@/lib/fulfilment';
 import { serverStoreSnapshot, setStore, storeSnapshot, subscribeStore } from '@/lib/prefs';
 import { categoryIcon } from '@/lib/product-images';
 import { type Promo, promosFor } from '@/lib/promos';
-import { frequentSkus } from '@/lib/orders';
-import { ordersFor } from '@/lib/crm';
+import {
+  allOrders,
+  frequentSkus,
+  localOrdersSnapshot,
+  serverLocalOrdersSnapshot,
+  subscribeOrders,
+} from '@/lib/orders';
 import { MENU } from '@/lib/kitchen';
 import { TIER_OF } from '@/lib/tiers';
 import { color, font, numeric, radius, shadow, space, type } from '@/theme/tokens';
@@ -78,6 +88,11 @@ export default function ShopScreen() {
   const { width } = useWindowDimensions();
   const session = useSyncExternalStore(subscribeSession, sessionSnapshot, serverSessionSnapshot);
   const storeId = useSyncExternalStore(subscribeStore, storeSnapshot, serverStoreSnapshot);
+  const { mode } = useSyncExternalStore(
+    subscribeFulfilment,
+    fulfilmentSnapshot,
+    serverFulfilmentSnapshot
+  );
   const cart = useSyncExternalStore(subscribeCart, cartSnapshot, serverCartSnapshot);
 
   const [query, setQuery] = useState('');
@@ -164,8 +179,20 @@ export default function ShopScreen() {
   );
 
   /** The one rail built from this customer rather than from the shop. Empty
-   *  for a new account by design — there is nothing honest to put in it. */
-  const orders = useMemo(() => (session ? ordersFor(session.customerId) : []), [session]);
+   *  for a new account by design — there is nothing honest to put in it.
+   *
+   *  Both sources. It read the CRM alone, so something bought in the app
+   *  last week never counted towards "you buy this often" — the rail
+   *  ignored the purchases the app itself was responsible for. */
+  const localOrders = useSyncExternalStore(
+    subscribeOrders,
+    localOrdersSnapshot,
+    serverLocalOrdersSnapshot
+  );
+  const orders = useMemo(
+    () => (session ? allOrders(session.customerId, localOrders) : []),
+    [session, localOrders]
+  );
   const again = useMemo(() => {
     if (!sectioned) return [];
     const byId = new Map(shelf.map((p) => [p.sku, p]));
@@ -234,7 +261,15 @@ export default function ShopScreen() {
           onPress={() => setStorePickerOpen(true)}
           accessibilityRole="button"
           style={styles.storeBtn}>
-          <Text style={styles.storeLabel}>COLLECT FROM</Text>
+          {/* The shop still decides what is on the shelf — stock is per
+              location — so this control matters either way. What changes is
+              what the shop IS to this customer today: somewhere to walk to,
+              or the kitchen the bag leaves from. A header that says COLLECT
+              FROM to somebody who has chosen delivery is the app forgetting
+              its own setting one screen later. */}
+          <Text style={styles.storeLabel}>
+            {mode === 'delivery' ? 'DELIVERED FROM' : 'COLLECT FROM'}
+          </Text>
           <View style={styles.storeRow}>
             <Text style={styles.storeName}>{store.name}</Text>
             <ChevronDown size={15} color="#fff" strokeWidth={2.6} />
@@ -290,7 +325,9 @@ export default function ShopScreen() {
                     it pushed the first product off the screen, which is the
                     one thing this layout exists to prevent. It now lives on
                     What's on, the screen devoted to shares. */}
-                {category === 'all' && <Text style={styles.sectionTitle}>Buy a share</Text>}
+                {category === 'all' && (
+                  <Text style={[styles.sectionTitle, styles.standaloneTitle]}>Buy a share</Text>
+                )}
                 {shownShares.map((a) => (
                   <ShareCard
                     key={a.id}
@@ -491,6 +528,10 @@ function ProductRail({
 /** Narrower than a grid card on purpose: the next one has to be visible at
  *  the edge or nobody swipes it. */
 const RAIL_CARD = 156;
+
+/** One number for the space under every section heading, so a heading in a
+ *  rail and a heading on its own cannot drift apart. */
+const SECTION_GAP = space.md;
 
 type Row = { kind: 'pair'; key: string; items: ShelfItem[] };
 type Ad = { kind: 'ad'; key: string; promo: Promo };
@@ -815,9 +856,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: space.md,
-    marginBottom: space.md,
+    marginBottom: SECTION_GAP,
   },
+  // Type only. The gap below a heading is layout, and baking it into the
+  // text style is how "Buy a share" ended up flush against its card while
+  // every rail had room: the rails got their gap from sectionHead, and the
+  // standalone heading had nothing to get it from.
   sectionTitle: { ...type.h2, color: color.ink },
+  standaloneTitle: { marginBottom: SECTION_GAP },
   sectionCaption: {
     fontFamily: font.medium,
     fontSize: 11,

@@ -23,10 +23,36 @@
  */
 
 import { ordersFor } from './crm';
+import { type Stage, type StageStep, planFor, stageOf } from './delivery';
+import type { Mode } from './fulfilment';
 import { storage } from './storage';
 import type { CustomerOrder, OrderLine } from './types';
 
 const ORDERS_KEY = 'fudfarmer_customer_orders';
+
+/**
+ * Where an order was going, frozen at the moment it was placed.
+ *
+ * A COPY of the address, never its id. The address book is editable and
+ * deletable; an order is a record of something that happened. If last
+ * month's delivery pointed at an address the customer has since renamed to
+ * "Old flat" and deleted, the receipt would quietly lose the one fact it
+ * exists to hold.
+ */
+export interface OrderFulfilment {
+  mode: Mode;
+  /** What delivery was charged for this order, at that day's rate. */
+  fee: number;
+  /** Pickup only: the shop it was cut and bagged at. */
+  collectFrom?: string;
+  /** Delivery only. */
+  address?: {
+    label: string;
+    line: string;
+    landmark?: string;
+    phone: string;
+  };
+}
 
 /** An order raised in the app. Carries the ledger entry it was paid with, so
  *  a wallet line can open its own breakdown and the two can never be matched
@@ -35,6 +61,12 @@ export interface LocalOrder extends CustomerOrder {
   ledgerId: string;
   /** Total taken off catalogue prices by the customer's tier. */
   saved: number;
+  /** Optional because orders written by earlier builds have no record of how
+   *  they were fulfilled. `fulfilmentOf` fills the gap from `collectFrom`
+   *  rather than letting those orders render blank. */
+  fulfilment?: OrderFulfilment;
+  /** Kept for orders written before `fulfilment` existed. New orders set it
+   *  inside `fulfilment` and here, so nothing reading the old field breaks. */
   collectFrom?: string;
 }
 
@@ -77,17 +109,22 @@ export interface NewOrderLine {
 }
 
 /**
- * Record an order paid from the wallet.
+ * Record an order the app took payment for.
+ *
+ * Named for the wallet until the checkout learned to take a card. The
+ * `ledgerId` is still the wallet entry id when the wallet paid, and the
+ * gateway's reference when it did not — which is why the wallet screen
+ * looks orders up BY that id rather than assuming every order has one.
  *
  * The reference is `FF-` plus the tail of the timestamp, matching the shape
  * the CRM gives its own sales so a customer quoting one on WhatsApp does not
  * have to explain which kind of order it was.
  */
-export function recordWalletOrder(args: {
+export function recordOrder(args: {
   customerId: string;
   ledgerId: string;
   lines: NewOrderLine[];
-  collectFrom?: string;
+  fulfilment: OrderFulfilment;
 }): LocalOrder {
   const lines: OrderLine[] = args.lines.map((l) => ({
     name: l.name,
@@ -97,7 +134,11 @@ export function recordWalletOrder(args: {
     unitPrice: l.unitPrice,
     lineTotal: l.unitPrice * l.quantity,
   }));
-  const amount = lines.reduce((a, l) => a + l.lineTotal, 0);
+  // The goods, then the delivery on top. Kept apart in the arithmetic so a
+  // receipt can show what the food cost and what carrying it cost, which is
+  // the first thing anybody checks on a delivery order.
+  const goods = lines.reduce((a, l) => a + l.lineTotal, 0);
+  const amount = goods + args.fulfilment.fee;
   const saved = args.lines.reduce((a, l) => a + (l.listPrice - l.unitPrice) * l.quantity, 0);
   const now = Date.now();
 
@@ -112,7 +153,8 @@ export function recordWalletOrder(args: {
     lines,
     ledgerId: args.ledgerId,
     saved,
-    collectFrom: args.collectFrom,
+    fulfilment: args.fulfilment,
+    collectFrom: args.fulfilment.collectFrom,
   };
 
   try {
@@ -168,4 +210,104 @@ export function frequentSkus(orders: CustomerOrder[]): { sku: string; times: num
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([sku, times]) => ({ sku, times }));
+}
+
+/**
+ * How an order was fulfilled, for any order from any source.
+ *
+ * Three kinds of record have to answer the same question and none of them
+ * stores it the same way:
+ *
+ *   App orders written now    → `fulfilment`, complete.
+ *   App orders written before → a `collectFrom` and nothing else.
+ *   CRM orders                → a `channel` ('Delivery', 'Walk-In', …) and
+ *                               sometimes a `deliveryStatus`.
+ *
+ * One function reads all three so the screens never branch on where an order
+ * came from. Where a field genuinely is not known it is left out rather than
+ * guessed — a CRM delivery has an address somewhere in the CRM, but not in
+ * anything projected to this device, and inventing one would be worse than
+ * showing none.
+ */
+export function fulfilmentOf(order: CustomerOrder): OrderFulfilment {
+  const local = order as LocalOrder;
+  if (local.fulfilment) return local.fulfilment;
+  if (local.collectFrom) return { mode: 'pickup', fee: 0, collectFrom: local.collectFrom };
+  return {
+    mode: order.channel === 'Delivery' ? 'delivery' : 'pickup',
+    fee: 0,
+  };
+}
+
+/** What the CRM's own wording means in the app's vocabulary. The CRM is the
+ *  source of truth for these orders, so its status WINS over anything the
+ *  clock would have derived. */
+const CRM_STAGE: Record<string, Stage> = {
+  'Pending Dispatch': 'packing',
+  'In Transit': 'moving',
+  Delivered: 'done',
+};
+
+export interface Track {
+  mode: Mode;
+  step: StageStep;
+  plan: StageStep[];
+  /** True when the stage was worked out from a clock rather than reported by
+   *  anybody. Screens that show it say so. */
+  simulated: boolean;
+}
+
+/**
+ * Where an order has got to.
+ *
+ * `now` is passed in rather than read, because reading the wall clock while
+ * rendering is both impure and silently stale — see lib/clock.ts.
+ *
+ * A cancelled order is not in progress and never finishes; it is shown as
+ * done so it drops straight out of the waiting list, and the payment state
+ * carries the news.
+ */
+export function trackOf(order: CustomerOrder, now: number): Track {
+  const f = fulfilmentOf(order);
+  const plan = planFor(f.mode);
+  const done = plan[plan.length - 1];
+
+  if (order.state === 'Cancelled') {
+    return { mode: f.mode, step: done, plan, simulated: false };
+  }
+
+  const reported = order.deliveryStatus ? CRM_STAGE[order.deliveryStatus] : undefined;
+  if (reported) {
+    return {
+      mode: f.mode,
+      step: plan.find((s) => s.key === reported) ?? done,
+      plan,
+      simulated: false,
+    };
+  }
+
+  // A CRM order with no delivery status was handled over the counter and is
+  // finished by the time it reaches this device. Running it through the clock
+  // would put a six-week-old walk-in sale back into "being packed".
+  //
+  // It also did not end the way a pickup ends. Nobody "collected" a walk-in
+  // sale; they bought it and carried it out, and the word for that is not
+  // the word for an order that waited on a counter.
+  if (!(order as LocalOrder).fulfilment && !(order as LocalOrder).collectFrom) {
+    const overTheCounter = order.channel === 'Walk-In';
+    return {
+      mode: f.mode,
+      step: overTheCounter ? { ...done, label: 'Bought in store' } : done,
+      plan,
+      simulated: false,
+    };
+  }
+
+  return { mode: f.mode, step: stageOf(order.date, f.mode, now), plan, simulated: true };
+}
+
+/** The orders somebody is currently waiting on, soonest-placed last so the
+ *  one most likely to arrive next sits at the top. */
+export function liveOrders(orders: CustomerOrder[], now: number): CustomerOrder[] {
+  return orders.filter((o) => trackOf(o, now).step.key !== 'done');
 }
