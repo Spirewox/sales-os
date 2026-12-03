@@ -11,7 +11,8 @@ while they were reviewed. These pages describe what was **built**. Where it diff
 | Customer contacts | Several named contacts per business customer, and other contacts (spouse, driver) for an individual, each with WhatsApp | [business-contacts.md](business-contacts.md) |
 | Multi-location managers | A user can be given several locations, and switch between them or see "All my locations" | [multi-location-managers.md](multi-location-managers.md) |
 | Reports | Analytics → Reports: 9 ready-made reports, custom reports you build, save, edit and export, and Ask (Explore moved here) | [reports.md](reports.md) |
-| Partner suppliers (3 Dec) | Suppliers who stock our shelves and are paid monthly for what sold, less our commission: onboarding, partner stock, a credit rule, monthly statements. The supplier portal is designed, not built | [partner-suppliers.md](partner-suppliers.md) |
+| Partner suppliers (3 Dec) | Suppliers who stock our shelves and are paid monthly for what sold, less our commission: onboarding, partner stock, a credit rule, monthly statements | [partner-suppliers.md](partner-suppliers.md) |
+| Supplier portal (3 Dec) | A read-only login for every supplier at `/portal`: deliveries, products and price comparison, performance, issues, and statements for partners. Never our customers or profit | [supplier-portal.md](supplier-portal.md) |
 
 ## What changed for people using the app
 
@@ -41,6 +42,7 @@ real API needs these changes. Each page has the full contract.
 | Inventory archiving | `PATCH inventory/:id/archive` and `/restore`, `?status=` on `GET inventory`, 409 on stock changes to an archived product, `archive_sku` permission |
 | Customer contacts | `contacts` on every customer, business or individual, and `business_address` (list rows too), validation, search by contact |
 | Multi-location managers | `hub_ids` on users, `hubs` on `GET users`, `visible_hub_ids` scoping on every list and metric |
+| Supplier portal | Portal users and invites, a separate portal session, `portal/*` calls built from allow-lists, `supplier_note` on issues, one permission |
 | Partner suppliers | `terms` and `commission_pct` on suppliers, partner fields on products, `CONSIGNMENT_IN`/`CONSIGNMENT_RETURN` movements, payout on sale lines, the credit rule, statements and payments, two permissions |
 | Reports | `GET analytics/reports/:key` for 9 reports, saved reports (`GET`, `POST`, `PUT`, `DELETE`) with `measures`, new Explore measure keys, `insights/explore/field-values`. The `insights/simulate/*` endpoints are no longer called. |
 
@@ -68,6 +70,6 @@ npm test
 node scripts/check.mjs
 ```
 
-`npm test` runs `node --test` over `lib/**/*.test.ts` (324 tests at the time of writing). The rules of each feature
+`npm test` runs `node --test` over `lib/**/*.test.ts` (346 tests at the time of writing). The rules of each feature
 live in pure `lib/` modules so they can be tested; screens are checked in the browser at 390 and 1280 px in both
 themes. `node scripts/check.mjs` is the design-system check and must exit 0.

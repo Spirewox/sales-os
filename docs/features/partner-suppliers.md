@@ -9,7 +9,7 @@ FudFarmer works with two kinds of supplier:
 
 Design: [2026-12-03-supplier-partners-design.md](../superpowers/specs/2026-12-03-supplier-partners-design.md). Plan:
 [2026-12-03-partner-suppliers.md](../superpowers/plans/2026-12-03-partner-suppliers.md). This page is stage 1, partners
-inside Sales OS. Stage 2, the supplier portal for both kinds, is designed in the same document and not built yet.
+inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-portal.md](supplier-portal.md).
 
 ## What a person sees
 
