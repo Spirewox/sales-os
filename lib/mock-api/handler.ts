@@ -728,6 +728,24 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, (body ?? {}) as Parameters<typeof saveUser>[3], isPos);
     return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
   }
+  // Issues are kept until a reload, so a note for the supplier shows in their portal.
+  const issueNew = method === 'post' ? path.match(/^suppliers\/([^/]+)\/issues$/) : null;
+  if (issueNew) {
+    const b = (body ?? {}) as Record<string, string>;
+    const issue = {
+      _id: db.newId('issue'), supplier: issueNew[1], supplier_name: db.suppliers.find((x) => x._id === issueNew[1])?.name ?? '', type: b.type, severity: b.severity,
+      description: b.description, status: 'Open', date: new Date().toISOString(), related_item: b.related_item_id, supplier_note: b.supplier_note, reported_by_name: currentMockUser().name,
+    };
+    db.supplierIssues.push(issue);
+    return { status: 200, data: issue };
+  }
+  const issueEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)\/issues\/([^/]+)$/) : null;
+  if (issueEdit) {
+    const issue = db.supplierIssues.find((x) => x._id === issueEdit[2]);
+    if (!issue) return { status: 404, data: { message: 'No such issue.' } };
+    Object.assign(issue, body ?? {}, (body as { status?: string })?.status === 'Resolved' ? { resolved_date: new Date().toISOString() } : {});
+    return { status: 200, data: issue };
+  }
   // Suppliers keep their terms in memory until a reload; partner rules refuse bad stock moves and credit sales.
   const supplierEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)$/) : null;
   if (supplierEdit || (method === 'post' && path === 'suppliers')) {

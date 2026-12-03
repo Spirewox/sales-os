@@ -5,6 +5,7 @@ import { Check, Copy } from 'lucide-react';
 import type { Supplier } from '@/types';
 import { formatDate } from '@/lib/format';
 import { supplierTermsLabel } from '@/lib/partner-suppliers';
+import { SupplierPortalAccess } from './supplier-portal-access';
 import { StarRating } from './star-rating';
 
 function Row({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
@@ -57,6 +58,7 @@ export function SupplierDetailsTab({ supplier: s }: Readonly<{ supplier: Supplie
           <Row label="Added">{formatDate(s.createdDate)}{s.addedByAgentName ? ` by ${s.addedByAgentName}` : ''}</Row>
         </dl>
       </section>
+      <SupplierPortalAccess supplier={s} />
       {s.notes && (
         <section aria-labelledby="supplier-notes">
           <h3 id="supplier-notes" className="text-sm font-semibold">Notes</h3>

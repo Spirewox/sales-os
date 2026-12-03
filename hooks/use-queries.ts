@@ -28,6 +28,7 @@ import {
   ApiStockLog,
   ApiSupplier,
   ApiSupplierIssue,
+  ApiPortalUser,
   ApiUsersListResponse,
   ApiRole,
   ApiFeedback,
@@ -1963,6 +1964,54 @@ export function supplierIssueRows(raw: unknown): ApiSupplierIssue[] {
   return Array.isArray(data) ? (data as ApiSupplierIssue[]) : [];
 }
 
+export type PortalUser = { id: string; name: string; email: string; status: ApiPortalUser['status']; invitedAt: string; usedAt?: string; lastSignInAt?: string };
+const mapPortalUser = (u: ApiPortalUser): PortalUser => ({ id: u._id, name: u.name, email: u.email, status: u.status, invitedAt: u.invited_at, usedAt: u.used_at, lastSignInAt: u.last_sign_in_at });
+
+/** The supplier's people with portal access, invited, active or removed. */
+export function usePortalUsers(supplierId: string | null) {
+  return useQuery({
+    queryKey: ['portalUsers', supplierId],
+    enabled: !!supplierId,
+    queryFn: async (): Promise<PortalUser[]> => {
+      if (!supplierId || !HAS_API) return [];
+      const raw = await axiosGet(`suppliers/${supplierId}/portal-users`, true) as { data?: ApiPortalUser[] };
+      return (raw.data ?? []).map(mapPortalUser);
+    },
+  });
+}
+
+/** Invite a supplier's person to the portal; returns the invite link (shown on screen in mock mode). */
+export function useInvitePortalUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ supplierId, ...body }: { supplierId: string; name: string; email: string }) => {
+      const raw = await axiosPost(`suppliers/${supplierId}/portal-users`, body, true) as { data?: ApiPortalUser & { invite_link?: string } };
+      return { user: raw.data ? mapPortalUser(raw.data) : null, inviteLink: raw.data?.invite_link };
+    },
+    onSuccess: (_d, vars) => qc.invalidateQueries({ queryKey: ['portalUsers', vars.supplierId] }),
+  });
+}
+
+export function useResendPortalInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ supplierId, userId }: { supplierId: string; userId: string }) => {
+      const raw = await axiosPost(`suppliers/${supplierId}/portal-users/${userId}/resend`, {}, true) as { data?: ApiPortalUser & { invite_link?: string } };
+      return { inviteLink: raw.data?.invite_link };
+    },
+    onSuccess: (_d, vars) => qc.invalidateQueries({ queryKey: ['portalUsers', vars.supplierId] }),
+  });
+}
+
+/** Remove portal access: the person is signed out everywhere and can't sign in again. */
+export function useRemovePortalUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ supplierId, userId }: { supplierId: string; userId: string }) => axiosDelete(`suppliers/${supplierId}/portal-users/${userId}`, true),
+    onSuccess: (_d, vars) => qc.invalidateQueries({ queryKey: ['portalUsers', vars.supplierId] }),
+  });
+}
+
 export type PartnerStatement = Statement & { payments: StatementPayment[] };
 
 /** A partner's monthly statements, newest first (no lines). Pay-up-front suppliers have none. */
@@ -2064,6 +2113,8 @@ export function useCreateSupplierIssue() {
       severity: string;
       description: string;
       related_item_id?: string;
+      /** The only issue text the supplier sees in their portal. */
+      supplier_note?: string;
     }) => {
       const raw = await axiosPost(`suppliers/${supplierId}/issues`, dto, true) as ApiSupplierIssue;
       return mapSupplierIssue(raw);
@@ -2088,6 +2139,7 @@ export function useUpdateSupplierIssue() {
       issueId: string;
       status?: string;
       resolution_note?: string;
+      supplier_note?: string;
     }) => {
       const raw = await axiosPatch(
         `suppliers/${supplierId}/issues/${issueId}`,
