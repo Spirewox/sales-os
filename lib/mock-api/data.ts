@@ -676,7 +676,7 @@ stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 // Last month's Ade Farms catfish sale voided after that statement was paid: reversed on this month's statement.
 const lastMonth = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 1, 15));
 const voidedLate = sales.find((s) => !!s._id?.startsWith('sale_p') && s.item?.partner_supplier_id === 'sup_7' && statementMonth(s.date) === lastMonth);
-if (voidedLate) { voidedLate.status = 'Voided'; voidedLate.updatedAt = daysAgo(0); }
+if (voidedLate) { voidedLate.status = 'Voided'; voidedLate.voided_at = daysAgo(0); voidedLate.updatedAt = voidedLate.voided_at; }
 sales.sort((a, b) => b.date.localeCompare(a.date));
 
 /** Payments recorded against partner statements: supplier → month → payments. */

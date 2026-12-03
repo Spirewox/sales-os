@@ -111,16 +111,60 @@ export function buildStatement(a: { month: string; lines: StatementLine[]; payme
   };
 }
 
-/** Changes that land in a month already Paid move to the next open month as adjustments; a Paid statement never changes. */
-export function lateAdjustments(a: { paidMonths: Set<string>; changes: { month: string; line: StatementLine }[]; nextOpenMonth: string }): StatementLine[] {
+/**
+ * Changes to a month already Paid become adjustments; a Paid statement never changes. Each lands in `landsIn` (the
+ * month the change happened, which never moves afterwards), else in `nextOpenMonth`.
+ */
+export function lateAdjustments(a: { paidMonths: Set<string>; changes: { month: string; line: StatementLine; landsIn?: string }[]; nextOpenMonth: string }): StatementLine[] {
   return a.changes
     .filter((c) => a.paidMonths.has(c.month))
-    .map((c) => ({
-      ...c.line,
-      kind: 'adjustment' as const,
-      date: `${a.nextOpenMonth}-01`,
-      note: c.line.note ?? `Change to a sale of ${c.line.date}, after the ${c.month} statement was paid`,
-    }));
+    .map((c) => {
+      const landsIn = c.landsIn ?? a.nextOpenMonth;
+      return {
+        ...c.line,
+        kind: 'adjustment' as const,
+        date: c.landsIn && c.line.date.startsWith(landsIn) ? c.line.date : `${landsIn}-01`,
+        note: c.line.note ?? `Sale of ${c.line.date.slice(0, 10)} voided after the ${monthWords(c.month)} statement was paid`,
+      };
+    });
+}
+
+/** YYYY-MM-DD as seen in Lagos. */
+export function lagosDayOf(date: string | Date): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit' }).format(typeof date === 'string' ? new Date(date) : date);
+}
+
+/** The month after a YYYY-MM month. */
+export function nextMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+/** "November 2026". */
+export function monthWords(month: string): string {
+  return new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * A month that has ended owing less than nothing (a reversal with no sales against it) carries the amount into the
+ * next month, so it is netted against what is paid next instead of being lost. Months are YYYY-MM keys.
+ */
+export function carryNegativeBalances(byMonth: Map<string, StatementLine[]>, currentMonth: string): void {
+  const months = [...byMonth.keys()].sort();
+  for (let i = 0; i < months.length; i++) {
+    const month = months[i];
+    if (month >= currentMonth) break;
+    const owed = money((byMonth.get(month) ?? []).reduce((t, l) => t + l.payout, 0));
+    if (owed >= 0) continue;
+    const next = nextMonth(month);
+    const carry = (payout: number, date: string, note: string): StatementLine => ({
+      kind: 'adjustment', date, productId: '', productName: 'Balance carried', quantity: 0, unit: '',
+      shelfPrice: 0, salesValue: 0, commissionPct: 0, commission: 0, payout, note,
+    });
+    byMonth.get(month)!.push(carry(-owed, `${month}-28`, `Carried to ${monthWords(next)}`));
+    if (!byMonth.has(next)) { byMonth.set(next, []); months.splice(i + 1, 0, next); months.sort(); }
+    byMonth.get(next)!.push(carry(owed, `${next}-01`, `Carried from ${monthWords(month)}`));
+  }
 }
 
 export function owedToPartners(statements: { status: StatementStatus; balance: number }[]): number {

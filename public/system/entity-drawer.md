@@ -32,7 +32,7 @@ Real uses, 17 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --
 - Sales, sale drawer, lg, with tabs: `app/(app)/sales/sale-detail-panel.tsx:87`
 - POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:11`
 - Engagement, compensation drawer, md: `app/(app)/engagement/compensation-drawer.tsx:39`
-- Suppliers, supplier drawer, md, locked while an issue is being resolved: `app/(app)/suppliers/supplier-drawer.tsx:71`
+- Suppliers, supplier drawer, md, locked while an issue is being resolved: `app/(app)/suppliers/supplier-drawer.tsx:72`
 - Settings, location drawer, md: `app/(app)/settings/location-drawer.tsx:25`
 - Engagement, feedback drawer, md, locked while dirty: `app/(app)/engagement/feedback-drawer.tsx:65`
 - Engagement, enquiry drawer, md, locked while the note differs from the saved one: `app/(app)/engagement/enquiry-drawer.tsx:38`
@@ -262,10 +262,10 @@ gen-docs writes the table from `EntityDrawerProps` in `components/app/entity-dra
 - The person confirms one destructive step, such as voiding a sale. Use ConfirmDialog instead.
 
 ### Rules
-- `rule/entity-drawer-dismissible-dirty`: When the drawer holds typed text that is not saved yet, pass `dismissible` computed from that state, such as `dismissible={!dirty}`, instead of the default `true`, because an Escape or a backdrop click would close the drawer and drop the text. Evidence: app 4/5 drawers with in-drawer text entry pass it, `app/(app)/engagement/enquiry-drawer.tsx:40`, `app/(app)/engagement/feedback-drawer.tsx:67`, `app/(app)/suppliers/supplier-drawer.tsx:73`, `app/(app)/kitchen/job-panel.tsx:137`, stray `app/(app)/sales/sale-detail-panel.tsx:87` (edit mode with no `dismissible`). Check: review.
+- `rule/entity-drawer-dismissible-dirty`: When the drawer holds typed text that is not saved yet, pass `dismissible` computed from that state, such as `dismissible={!dirty}`, instead of the default `true`, because an Escape or a backdrop click would close the drawer and drop the text. Evidence: app 4/5 drawers with in-drawer text entry pass it, `app/(app)/engagement/enquiry-drawer.tsx:40`, `app/(app)/engagement/feedback-drawer.tsx:67`, `app/(app)/suppliers/supplier-drawer.tsx:74`, `app/(app)/kitchen/job-panel.tsx:137`, stray `app/(app)/sales/sale-detail-panel.tsx:87` (edit mode with no `dismissible`). Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title={enquiry.subject}><textarea value={note} onChange={(e) => setNote(e.target.value)} /></EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} dismissible={note === saved} title={enquiry.subject}><textarea value={note} onChange={(e) => setNote(e.target.value)} /></EntityDrawer>`
-- `rule/entity-drawer-destructive-overflow`: When a drawer action deletes, voids, cancels or deactivates the record, put it in `overflow` as an `OverflowMenu` item with `destructive: true` instead of in `actions`, because the actions row holds the frequent task and one slip there would destroy the record. Evidence: app 4/4 drawers with a destructive action put it in the overflow menu, `app/(app)/kitchen/job-panel.tsx:110`, `app/(app)/suppliers/supplier-drawer.tsx:90`, `app/(app)/sales/sale-detail-panel.tsx:108`, found by `rg -n "destructive: true"` over the 17 call-site files. Check: review.
+- `rule/entity-drawer-destructive-overflow`: When a drawer action deletes, voids, cancels or deactivates the record, put it in `overflow` as an `OverflowMenu` item with `destructive: true` instead of in `actions`, because the actions row holds the frequent task and one slip there would destroy the record. Evidence: app 4/4 drawers with a destructive action put it in the overflow menu, `app/(app)/kitchen/job-panel.tsx:110`, `app/(app)/suppliers/supplier-drawer.tsx:91`, `app/(app)/sales/sale-detail-panel.tsx:108`, found by `rg -n "destructive: true"` over the 17 call-site files. Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title="Sale S-10482" actions={<RowAction onClick={voidSale}>Void sale</RowAction>}>{body}</EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} title="Sale S-10482" overflow={<OverflowMenu items={[{ label: 'Void sale', destructive: true, onSelect: askToVoid }]} />}>{body}</EntityDrawer>`
 

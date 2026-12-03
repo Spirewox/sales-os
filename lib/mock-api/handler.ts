@@ -547,7 +547,11 @@ const GET_ROUTES: Route[] = [
   [/^inventory\/([^/]+)\/suppliers$/, () => ok([])],
   [/^inventory\/([^/]+)\/sales-performance$/, () => ok(null)],
   [/^suppliers$/, (_m, q) => {
-    const withOwed = db.suppliers.map((s) => (s.terms === 'partner' ? { ...s, owed: owedToPartners(partnerStatements(db, s._id, lagosDay())) } : s));
+    // Owed follows partner sales, so a partner later switched to pay up front still shows what we owe them.
+    const withOwed = db.suppliers.map((s) => {
+      const st = partnerStatements(db, s._id, lagosDay());
+      return st.length ? { ...s, owed: owedToPartners(st) } : s;
+    });
     return {
       data: withOwed.filter((s) => matches(q, s.name, s.contact_person) && (!q.get('terms') || s.terms === q.get('terms'))),
       summary: {

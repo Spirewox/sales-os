@@ -285,6 +285,8 @@ export interface ApiSale {
   hub?: string;
   hub_name?: string;
   status: string;
+  /** When the sale was voided; a partner statement keeps its reversal in that month. */
+  voided_at?: string;
   product_details?: string;
   payment_terms?: string;
   notes?: string;

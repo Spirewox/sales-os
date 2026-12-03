@@ -143,3 +143,48 @@ describe('sample partner data', () => {
     assert.equal(db.suppliers.filter((x) => x.terms === 'partner').length, 2);
   });
 });
+
+describe('statement fixes from review', () => {
+  const voidedIn = (db: PartnerDb, at: string) => {
+    const s = db.sales.find((x) => x._id === 's3')!;
+    (s as ApiSale & { voided_at?: string }).voided_at = at;
+    s.updatedAt = '2027-03-01T00:00:00Z'; // a later touch must not move the reversal
+    return db;
+  };
+
+  it('#1 keeps a late-void reversal on the month it was voided in, whatever today is', () => {
+    for (const today of ['2026-12-20', '2027-01-05', '2027-02-03']) {
+      const st = partnerStatements(voidedIn(fixture(), '2026-12-02T09:00:00Z'), 'ade', today);
+      const dec = st.find((s) => s.month === '2026-12')!;
+      assert.equal(dec.lines.filter((l) => l.kind === 'adjustment').reduce((n, l) => n + l.payout, 0), -4250, today);
+      assert.ok(st.filter((s) => s.month !== '2026-12').every((s) => !s.lines.some((l) => l.kind === 'adjustment' && l.payout === -4250)), today);
+    }
+  });
+
+  it('#2 drops a sale voided while its month was only part paid, with no adjustment', () => {
+    const db = voidedIn(fixture(), '2026-12-02T09:00:00Z');
+    db.statementPayments.ade['2026-11'] = [{ id: 'p1', amount: 5000, paidOn: '2026-12-01', reference: 'TRF-11' }];
+    const st = partnerStatements(db, 'ade', TODAY);
+    const nov = st.find((s) => s.month === '2026-11')!;
+    assert.equal(nov.owed, 4 * 4250);
+    assert.equal(nov.status, 'Part paid');
+    assert.ok(st.every((s) => !s.lines.some((l) => l.kind === 'adjustment')));
+  });
+
+  it('#3 carries a negative month to the next one instead of calling it paid', () => {
+    const db = voidedIn(fixture(), '2027-01-10T09:00:00Z');
+    const st = partnerStatements(db, 'ade', '2027-02-03');
+    const jan = st.find((s) => s.month === '2027-01')!;
+    assert.equal(jan.owed, 0);
+    const feb = st.find((s) => s.month === '2027-02')!;
+    const carry = feb.lines.find((l) => l.note?.startsWith('Carried from'));
+    assert.equal(carry?.payout, -4250);
+  });
+
+  it('#4 still shows statements for a partner switched to pay up front', () => {
+    const db = fixture();
+    db.suppliers[0].terms = 'upfront';
+    const st = partnerStatements(db, 'ade', TODAY);
+    assert.equal(st.find((s) => s.month === '2026-10')?.status, 'Due');
+  });
+});

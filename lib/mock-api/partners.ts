@@ -5,7 +5,7 @@
  */
 import type { ApiProduct, ApiSale, ApiStockLog, ApiSupplier } from '@/types/api';
 import {
-  buildStatement, commissionError, lateAdjustments, partnerCreditError, shelfUnitPrice, statementMonth,
+  buildStatement, carryNegativeBalances, commissionError, lagosDayOf, lateAdjustments, partnerCreditError, shelfUnitPrice, statementMonth,
   type Statement, type StatementLine, type StatementPayment,
 } from '../partner-suppliers';
 
@@ -105,48 +105,63 @@ function lossLine(l: ApiStockLog, product: ApiProduct, pct: number): StatementLi
   };
 }
 
-const lastPaid = (payments: StatementPayment[]) => payments.reduce((m, p) => (p.paidOn > m ? p.paidOn : m), '');
+const voidedAt = (s: ApiSale) => s.voided_at ?? String(s.updatedAt ?? s.date);
 
-/** Every statement for one partner, newest first, with payments and late adjustments. */
+/**
+ * Every statement for one supplier's partner sales, newest first, with payments, losses and late adjustments.
+ * Based on the partner sales themselves, so a partner later switched to pay up front keeps what is owed.
+ * A sale voided after its month was Paid stays on that statement and is reversed in the month it was voided; voided
+ * while its month was still owed (Open, Due or Part paid), it simply drops off.
+ */
 export function partnerStatements(db: PartnerDb, supplierId: string, today: string): (Statement & { payments: StatementPayment[] })[] {
   const supplier = db.suppliers.find((s) => s._id === supplierId);
-  if (supplier?.terms !== 'partner') return [];
   const pays = db.statementPayments[supplierId] ?? {};
   const byMonth = new Map<string, StatementLine[]>();
   const add = (month: string, line: StatementLine) => byMonth.set(month, [...(byMonth.get(month) ?? []), line]);
-  const voided: { month: string; sale: ApiSale }[] = [];
+  const voidedByMonth = new Map<string, ApiSale[]>();
 
   for (const s of db.sales) {
     const item = s.item ?? s.items?.[0];
     if (item?.partner_supplier_id !== supplierId) continue;
     const month = statementMonth(s.date);
-    if (s.status === 'Voided') {
-      // A sale voided after its month was paid stays on that statement; the reversal is an adjustment.
-      const paidOn = lastPaid(pays[month] ?? []);
-      if (paidOn && String(s.updatedAt ?? '') > paidOn) { add(month, saleLine(s)!); voided.push({ month, sale: s }); }
-      continue;
-    }
-    add(month, saleLine(s)!);
+    if (s.status === 'Voided') voidedByMonth.set(month, [...(voidedByMonth.get(month) ?? []), s]);
+    else add(month, saleLine(s)!);
   }
   for (const l of db.stockLogs) {
     const p = db.products.find((x) => x._id === refId(l.item));
     if (!p || p.partner_supplier_id !== supplierId) continue;
     if (String(l.type).toUpperCase() === 'ADJUSTMENT' && l.quantity < 0) {
-      add(statementMonth(String(l.date)), lossLine(l, p, p.commission_pct ?? supplier.commission_pct ?? 15));
+      add(statementMonth(String(l.date)), lossLine(l, p, p.commission_pct ?? supplier?.commission_pct ?? 15));
     }
   }
+  if (byMonth.size === 0 && voidedByMonth.size === 0 && Object.keys(pays).length === 0) return [];
 
   const current = statementMonth(today);
-  const first = (month: string) => buildStatement({ month, lines: byMonth.get(month) ?? [], payments: pays[month] ?? [], today });
-  const paidMonths = new Set([...byMonth.keys()].filter((m) => first(m).status === 'Paid'));
-  const adjustments = lateAdjustments({
-    paidMonths,
-    changes: voided.map((v) => ({ month: v.month, line: { ...saleLine(v.sale, -1)!, date: String(v.sale.updatedAt ?? today) } })),
-    nextOpenMonth: current,
-  });
-  adjustments.forEach((a) => add(current, a));
+  const changes: { month: string; line: StatementLine; landsIn: string }[] = [];
+  for (const [month, voided] of voidedByMonth) {
+    const base = (byMonth.get(month) ?? []).reduce((t, l) => t + l.payout, 0);
+    const sorted = [...voided].sort((a, b) => voidedAt(a).localeCompare(voidedAt(b)));
+    let keptPayout = 0;
+    sorted.forEach((v, i) => {
+      const when = voidedAt(v);
+      if (statementMonth(when) <= month) return; // voided while its own month was open: just gone
+      const stillLive = sorted.slice(i).reduce((t, x) => t + (saleLine(x)?.payout ?? 0), 0);
+      const owedThen = base + keptPayout + stillLive;
+      const day = lagosDayOf(when);
+      const paidThen = (pays[month] ?? []).filter((p) => p.paidOn <= day).reduce((t, p) => t + p.amount, 0);
+      if (owedThen > 0 && paidThen >= owedThen - 0.005) {
+        const line = saleLine(v)!;
+        add(month, line);
+        keptPayout += line.payout;
+        changes.push({ month, line: { ...saleLine(v, -1)!, date: when }, landsIn: statementMonth(when) });
+      }
+    });
+  }
+  lateAdjustments({ paidMonths: new Set(changes.map((c) => c.month)), changes, nextOpenMonth: current })
+    .forEach((a) => add(statementMonth(a.date), a));
   if (!byMonth.has(current)) byMonth.set(current, []);
-  return [...byMonth.keys()].sort().reverse().map(first);
+  carryNegativeBalances(byMonth, current);
+  return [...byMonth.keys()].sort().reverse().map((month) => buildStatement({ month, lines: byMonth.get(month) ?? [], payments: pays[month] ?? [], today }));
 }
 
 /** POST suppliers/:id/statements/:month/payments. */
