@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { PORTAL_PRODUCT_COLUMNS, portalDeliveryColumns, portalPerformanceColumns } from './portal';
+
+const headers = (cols: { header: string }[]) => cols.map((c) => c.header);
+
+describe('portal exports', () => {
+  it('give a pay up front supplier no sales value', () => {
+    assert.ok(!headers(portalPerformanceColumns('upfront')).includes('Sales value'));
+    assert.ok(headers(portalPerformanceColumns('partner')).includes('Sales value'));
+  });
+  it('name the delivery price for who it is', () => {
+    assert.ok(headers(portalDeliveryColumns('upfront')).includes('Price we paid'));
+    assert.ok(headers(portalDeliveryColumns('partner')).includes('Shelf price'));
+    assert.ok(!headers(portalDeliveryColumns('upfront')).includes('Shelf price'));
+  });
+  it('compare product prices without naming anyone', () => {
+    const h = headers(PORTAL_PRODUCT_COLUMNS);
+    assert.ok(h.includes('Your price') && h.includes('Lowest other price'));
+    const compared = PORTAL_PRODUCT_COLUMNS.find((c) => c.header === 'Compared')!;
+    assert.equal(compared.value({ comparison: { own: 4000, lowestOther: 3900, position: 'higher' } } as never), 'Higher');
+    assert.equal(compared.value({ comparison: { own: 4000, lowestOther: null, position: 'none' } } as never), 'No other supplier');
+  });
+});

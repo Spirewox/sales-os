@@ -17,7 +17,7 @@ Not applicable: hand-rolled. A React class component in `components/app/error-bo
 ## Examples
 Default: `docs/system/examples/section-error-boundary/default.tsx`.
 
-Real uses, 22 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
+Real uses, 23 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
 - Analytics, around the active tab's body, reset by tab: `app/(app)/analytics/page.tsx:138`.
 - Credits, around the credits list: `app/(app)/credits/page.tsx:176`.
 - Kitchen, around the active section, reset by section: `app/(app)/kitchen/page.tsx:127`.

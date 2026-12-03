@@ -16,7 +16,7 @@ Not applicable: hand-rolled. PageHeader is app code in `components/app/page-head
 ## Examples
 Default: `docs/system/examples/page-header/default.tsx`.
 
-Real uses, 12 call sites (`rg -n "<PageHeader\b" app components lib --glob '!components/app/**'`):
+Real uses, 13 call sites (`rg -n "<PageHeader\b" app components lib --glob '!components/app/**'`):
 - Analytics, title, description and tabs: `app/(app)/analytics/page.tsx:93`.
 - Credits, title and description only: `app/(app)/credits/page.tsx:159`.
 - Kitchen, one secondary and one primary button, tabs: `app/(app)/kitchen/page.tsx:109`.

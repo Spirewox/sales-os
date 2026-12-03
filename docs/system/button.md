@@ -20,7 +20,7 @@ Foundation: `shadcn button (base-nova, base)`, on `@base-ui/react/button`. Traps
 ## Examples
 Default: `docs/system/examples/button/default.tsx`.
 
-Real uses, 33 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
+Real uses, 34 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
 - Sales detail drawer, the migration's first screens: Save changes `app/(app)/sales/sale-detail-panel.tsx:74`, the void confirm `app/(app)/sales/sale-detail-panel.tsx:135` (`destructive-solid`) and the tab's save `app/(app)/sales/sale-detail-tabs.tsx:60`, all `size="control"` with `loading` in place of SubmitButton.
 - Customer profile, a contact's WhatsApp: `app/(app)/customers/customer-overview-tab.tsx:149` (`outline`, `sm`, rendered as a link with `nativeButton={false}`).
 - Customer contacts editor: Make primary `app/(app)/customers/contacts-editor.tsx:49` (`ghost`, `xs`), remove a contact `app/(app)/customers/contacts-editor.tsx:49` (`ghost`, `icon-sm`) and Add contact `app/(app)/customers/contacts-editor.tsx:80` (`ghost`, `sm`).
@@ -31,6 +31,7 @@ Real uses, 33 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '
 - Partner statements: All statements `app/(app)/suppliers/supplier-statements-tab.tsx:99` (`ghost`, `sm`), back to a partner's list of months.
 - Supplier portal access: Invite to portal `app/(app)/suppliers/supplier-portal-access.tsx:59` and Copy link `app/(app)/suppliers/supplier-portal-access.tsx:26` (`outline`, `sm`).
 - Supplier portal: Sign in `app/portal/(auth)/login/page.tsx:73`, Set password and sign in `app/portal/(auth)/accept-invite/page.tsx:67`, Send reset link `app/portal/(auth)/forgot-password/page.tsx:30` and Save password `app/portal/(auth)/reset-password/page.tsx:39` (`size="control"`, `loading`), and Sign out `components/portal/portal-header.tsx:19` (`ghost`, `sm`, `loading`).
+- Supplier portal statements: All statements `app/portal/(app)/statements-section.tsx:67` (`ghost`, `sm`).
 - Inside the ui folder: `components/ui/dialog.tsx:66`, `components/ui/dialog.tsx:112` and `components/ui/sheet.tsx:66`, and no screen imports Dialog or Sheet (`rg -n "components/ui/(dialog|sheet)" app components lib` finds only the files themselves).
 - Triage counted 152 raw `<button>` copies against 2 own Button uses (the design-system triage of 2026-11-23, Button family row). A plain tag count this session, `rg -c "<button(\s|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`, finds 216 `<button` tags. The app's actions are raw buttons, `RowAction` (`components/app/data-table.tsx:274`) and `SubmitButton` (`components/submit-button.tsx:16`, 18 uses). No migration is part of this spec.
 
