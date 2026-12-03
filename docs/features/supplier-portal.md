@@ -45,12 +45,15 @@ New suppliers first complete their profile, bank details included, before the po
   location, expiry and stock returned to them with its reason. Export.
 - **Products:**
   - stock left, low stock, sell-through and last sold for each product
-  - **your price** against the lowest price another supplier gives us for the same product (Lower, Same, Higher, No
-    other supplier), with that supplier's name, for example "Lowest ₦40,200 from Obasanjo Farms". The name is plain
-    text: nothing links to their profile, and their id never appears (changed 3 Dec at the user's request; it was
-    unnamed before)
+  - **your price** (what we pay them per unit) against the lowest price another supplier gives us for the same
+    product, laid out in the Your price column as:
+    - the price, with a **Lower**, **Same** or **Higher** badge beside it
+    - under it, the lowest price and who gives it, for example "Lowest ₦40,200 from Obasanjo Farms"
+    - or, when no other supplier sells it, "No other supplier" under the price (no badge)
+  - the other supplier's name is plain text: nothing links to their profile, and their id never appears. Changed 3 Dec
+    at the user's request; until then they were unnamed.
   - a product we also buy elsewhere is marked "estimated, shared with other suppliers"
-  - Export
+  - **Export**, with Your price, Lowest other price, **Lowest price from** (the supplier's name) and Compared
 - **Performance:** units sold, sales, sales per month, sell-through, last sold, best seller, a monthly trend and a
   per-product table. Only partners see sales value. Export.
 - **Issues:** the date, type, severity, product, status and the note written for them ("No note from Fudfarmer yet."
@@ -69,8 +72,9 @@ New suppliers first complete their profile, bank details included, before the po
   `resolution_note`). Statement payments therefore say `paid`, not `amount`.
 - **Pay up front: no sales money** (`UPFRONT_FORBIDDEN_KEYS`: `salesValue`, `revenue`, `earned`, `shelfPrice`). They
   know what we paid them, so a sales value would show our profit.
-- **Price comparison** (`priceComparison`): within ₦1 counts as Same. A partner's price is shelf price × (1 −
-  commission), compared with the latest purchase prices of the product set in *Compare with*.
+- **Price comparison** (`priceComparison`, `cheapestOther`): within ₦1 counts as Same. The cheapest other supplier is
+  named (the first of equal prices). A partner's price is shelf price × (1 − commission), compared with the latest
+  purchase prices of the product set in *Compare with*.
 - **One row per SKU:** a product held at several locations is one row, with its stock by location. A supplier's
   products are the SKUs they delivered, with every location's record of them.
 - **Shared products** (`deliveryShare`, `splitByShare`): units sold, sales count and stock left are the supplier's

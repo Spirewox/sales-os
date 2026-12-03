@@ -357,3 +357,11 @@ Behaviour (each section in `SectionErrorBoundary`):
 - [ ] **Step 2:** `npm test`, `node scripts/check.mjs`, `npx tsc --noEmit`, and eslint on changed files (only errors that
   were already there).
 - [ ] **Step 3: Commit** "Document the supplier portal".
+
+## Changed after the build (3 Dec)
+
+- At the user's request the price comparison now **names the cheapest other supplier** (`comparison.lowestSupplier`,
+  name only, no link, never an id) and the export gains **Lowest price from**. "No other supplier" moved under the
+  price. The Global Constraints and Task 5 text above describe the first build; `docs/features/supplier-portal.md`
+  describes what is built now.
+
