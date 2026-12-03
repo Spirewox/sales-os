@@ -1,13 +1,29 @@
 import type { ReactNode } from 'react';
-import { Boxes, ChefHat, HandCoins } from 'lucide-react';
+import { Boxes, ChefHat, FileText, HandCoins, TrendingUp, Truck } from 'lucide-react';
 import { BrandLogo, BrandMark } from '@/components/brand';
 import { cn } from '@/lib/utils';
 
-const HIGHLIGHTS = [
-  { icon: HandCoins, title: 'Sales and credit', text: 'Record a sale in seconds and see who owes what, by location.' },
-  { icon: Boxes, title: 'Stock and suppliers', text: 'Batches, expiry and reorders across every hub and RSP.' },
-  { icon: ChefHat, title: 'Kitchen and POS', text: 'Jobs costed from real prices, tills reconciled the same day.' },
-] as const;
+const COPY = {
+  staff: {
+    label: 'Fudfarmer Sales OS',
+    headline: 'Every sale, credit and kilo, in one place.',
+    highlights: [
+      { icon: HandCoins, title: 'Sales and credit', text: 'Record a sale in seconds and see who owes what, by location.' },
+      { icon: Boxes, title: 'Stock and suppliers', text: 'Batches, expiry and reorders across every hub and RSP.' },
+      { icon: ChefHat, title: 'Kitchen and POS', text: 'Jobs costed from real prices, tills reconciled the same day.' },
+    ],
+  },
+  // Suppliers see only what concerns their own products.
+  portal: {
+    label: 'Fudfarmer supplier portal',
+    headline: 'Your products at Fudfarmer, in one place.',
+    highlights: [
+      { icon: Truck, title: 'Deliveries and stock', text: 'Every delivery, and the stock left on our shelves.' },
+      { icon: TrendingUp, title: 'Performance', text: 'What sold, how fast, and how your price compares.' },
+      { icon: FileText, title: 'Statements', text: 'For partners: what sold each month and every payment.' },
+    ],
+  },
+} as const;
 
 /** Highlights arrive one after another, after the headline. */
 const HIGHLIGHT_DELAY = ['delay-300', 'delay-500', 'delay-700'] as const;
@@ -16,11 +32,12 @@ const HIGHLIGHT_DELAY = ['delay-300', 'delay-500', 'delay-700'] as const;
  * Shared frame for the signed-out screens: a brand panel on wide screens and the form column.
  * The panel is decoration plus three lines of copy; phones get the form with the logo above it.
  */
-export function AuthShell({ children }: Readonly<{ children: ReactNode }>) {
+export function AuthShell({ children, variant = 'staff' }: Readonly<{ children: ReactNode; variant?: 'staff' | 'portal' }>) {
+  const copy = COPY[variant];
   return (
     <div className="grid min-h-dvh bg-background lg:grid-cols-2">
       <aside
-        aria-label="Fudfarmer Sales OS"
+        aria-label={copy.label}
         className="relative hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 dark:bg-card dark:text-foreground"
       >
         {/* Oversized flower mark as quiet texture, cropped by the panel edge. */}
@@ -50,11 +67,11 @@ export function AuthShell({ children }: Readonly<{ children: ReactNode }>) {
         <div className="relative max-w-md space-y-8">
           <div className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both duration-700 ease-out delay-150 motion-reduce:animate-none">
             <h2 className="text-4xl leading-tight font-semibold tracking-tight text-balance">
-              Every sale, credit and kilo, in one place.
+              {copy.headline}
             </h2>
           </div>
           <ul className="space-y-5">
-            {HIGHLIGHTS.map(({ icon: Icon, title, text }, i) => (
+            {copy.highlights.map(({ icon: Icon, title, text }, i) => (
               <li
                 key={title}
                 className={cn(

@@ -1,0 +1,98 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { axiosGet, axiosPost } from '@/lib/api';
+import { periodRange, type Period } from '@/lib/period';
+import type { PortalDelivery, PortalIssue, PortalMe, PortalOverview, PortalPerformance, PortalProduct } from '@/lib/portal';
+import type { Statement } from '@/lib/partner-suppliers';
+
+/** A portal statement: payments say `paid`, and lines carry a short sale reference. */
+export type PortalStatement = Statement & { payments: { id: string; paid: number; paidOn: string; reference: string; note?: string }[] };
+
+const unwrap = <T,>(raw: unknown): T => ((raw as { data?: T })?.data ?? raw) as T;
+/** The period as Lagos days, `date_from` and `date_to`; nothing for all time. */
+const periodQuery = (p: Period) => {
+  const { from, to } = periodRange(p);
+  const q = new URLSearchParams();
+  if (from) q.set('date_from', from);
+  if (to) q.set('date_to', to);
+  return q.toString();
+};
+
+/** The signed-in portal person and their supplier, or null when nobody is signed in. */
+export function usePortalMe() {
+  return useQuery({
+    queryKey: ['portal', 'me'],
+    retry: false,
+    queryFn: async (): Promise<PortalMe | null> => {
+      try {
+        return unwrap<PortalMe>(await axiosGet('portal/me', true));
+      } catch {
+        return null;
+      }
+    },
+  });
+}
+
+export function usePortalLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ email, password }: { email: string; password: string }) => axiosPost('portal/auth/login', { identifier: email, password }, true),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}
+
+export function usePortalLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => axiosPost('portal/auth/logout', {}, true),
+    onSettled: () => { qc.removeQueries({ queryKey: ['portal'] }); },
+  });
+}
+
+export type InviteInfo = { state: 'valid' | 'expired' | 'used' | 'removed' | 'invalid'; name?: string; supplier?: string };
+
+export function useInviteInfo(token: string | null) {
+  return useQuery({
+    queryKey: ['portal-invite', token],
+    enabled: !!token,
+    retry: false,
+    queryFn: async (): Promise<InviteInfo> => {
+      try {
+        return unwrap<InviteInfo>(await axiosGet(`portal/auth/invite?token=${encodeURIComponent(token!)}`, false));
+      } catch {
+        return { state: 'invalid' };
+      }
+    },
+  });
+}
+
+export function useAcceptInvite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ token, password }: { token: string; password: string }) => axiosPost('portal/auth/accept-invite', { token, password }, true),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}
+
+export function usePortalForgotPassword() {
+  return useMutation({ mutationFn: async (email: string) => axiosPost('portal/auth/forgot-password', { email }, false) });
+}
+
+export function usePortalResetPassword() {
+  return useMutation({ mutationFn: async (b: { token: string; password: string }) => axiosPost('portal/auth/reset-password', b, false) });
+}
+
+const portalQuery = <T,>(key: unknown[], path: string, enabled = true) => ({
+  queryKey: ['portal', ...key],
+  enabled,
+  queryFn: async (): Promise<T> => unwrap<T>(await axiosGet(path, true)),
+});
+
+export const usePortalOverview = (p: Period) => useQuery(portalQuery<PortalOverview>(['overview', p], `portal/overview?${periodQuery(p)}`));
+export const usePortalDeliveries = (p: Period) => useQuery(portalQuery<PortalDelivery[]>(['deliveries', p], `portal/deliveries?${periodQuery(p)}`));
+export const usePortalProducts = () => useQuery(portalQuery<PortalProduct[]>(['products'], 'portal/products'));
+export const usePortalPerformance = (p: Period) => useQuery(portalQuery<PortalPerformance>(['performance', p], `portal/performance?${periodQuery(p)}`));
+export const usePortalIssues = () => useQuery(portalQuery<PortalIssue[]>(['issues'], 'portal/issues'));
+export const usePortalStatements = (enabled: boolean) => useQuery(portalQuery<Omit<PortalStatement, 'lines'>[]>(['statements'], 'portal/statements', enabled));
+export const usePortalStatement = (month: string | null) => useQuery(portalQuery<PortalStatement>(['statement', month], `portal/statements/${month}`, !!month));

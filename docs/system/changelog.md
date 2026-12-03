@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Give suppliers portal access (`3aef239`)
 - Send supplier terms only with permission, apply partner rules to bulk stock updates, keep statement quantities exact, price payouts by sale unit (`a2d0542`)
 - Keep late-void reversals in the month they happen, carry negative months, keep statements for switched partners (`47bbefd`)
 - Keep partner stock out of stock value and show it beside it (`f7414d0`)
