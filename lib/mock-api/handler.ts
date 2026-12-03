@@ -556,7 +556,7 @@ const GET_ROUTES: Route[] = [
       },
     };
   }],
-  [/^suppliers\/([^/]+)\/statements$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).map(({ lines: _l, ...st }) => st))],
+  [/^suppliers\/([^/]+)\/statements$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).map((st) => ({ ...st, lines: undefined })))],
   [/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).find((st) => st.month === m[2]) ?? null)],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {

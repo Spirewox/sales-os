@@ -1,6 +1,7 @@
 # Partner suppliers and the supplier portal: design
 
-Date: 3 Dec 2026. Branch `ds/2026-11-23-harden`. Status: approved 3 Dec 2026 ("lets build"). The user went ahead without answering the last three questions, so my
+Date: 3 Dec 2026. Branch `ds/2026-11-23-harden`. Status: approved 3 Dec 2026 ("lets build"). Stage 1 built 3 Dec, see `docs/features/partner-suppliers.md`; stage 2,
+the portal, not built yet. The user went ahead without answering the last three questions, so my
 recommendations for them stand, marked **(call)**: losses in our custody, shared products in the portal, issue notes.
 
 Lines marked **(call)** are decisions I made that the user has not confirmed; everything else the user said or

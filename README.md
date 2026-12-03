@@ -44,7 +44,8 @@ npm run lint
 
 | | |
 |---|---|
-| [docs/features](docs/features/README.md) | Features added in November 2026: data export, inventory archiving, customer contacts, multi-location managers, reports. Each page has what a person sees, the rules and the backend API contract. |
+| [docs/features](docs/features/README.md) | Features added since November 2026: data export, inventory archiving, customer contacts, multi-location managers, reports, partner suppliers. Each page has what a person sees, the rules and the backend API contract. |
+| [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-supplier-partners-design.md) | Designs, such as partner suppliers and the supplier portal |
 | [docs/restoration](docs/restoration/README.md) | Every KPI, chart, column and field of the old UI, and where it is now |
 | [docs/system](docs/system) and [public/system](public/system) | The design system: one page per component, and the rules |
 | [packages/ui](packages/ui/README.md) | The design system as an npm package, `@spirewox/ui`, published to GitHub Packages for use in other projects |

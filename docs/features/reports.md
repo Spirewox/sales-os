@@ -32,8 +32,8 @@ The tab has a toggle: **Reports** and **Ask**. Everything follows the page's loc
 | Sales | Payment methods | Method, Orders, Revenue, Share % | `sales.view` | yes |
 | Customers | Top customers | Customer, Type, Location, Orders, Spent, Last purchase | `customers.view` | yes |
 | Credit | Credit aging | Customer, Outstanding, Not due, 1-30, 31-60, 61-90, Over 90 days | `credits.view` | no, today's position |
-| Inventory | Stock valuation | Product, SKU, Location, On hand, Unit, Avg cost, Stock value | `inventory.view` | no, today's position |
-| Inventory | Stock movements | Product, Opening, Purchased, Transferred in, Transferred out, Sold, Adjusted, Closing | `inventory.view` | yes |
+| Inventory | Stock valuation | Product, SKU, Location, Owner, On hand, Unit, Avg cost, Stock value, Shelf value | `inventory.view` | no, today's position |
+| Inventory | Stock movements | Product, Opening, Purchased, From partners, Back to partners, Transferred in, Transferred out, Sold, Adjusted, Closing | `inventory.view` | yes |
 | Suppliers | Purchases by supplier | Supplier, Purchases, Total spend, Avg order, Last purchase | `suppliers.view` | yes |
 
 A report someone can't open is hidden; a shared link to one shows the library and "You don't have access to that report."
@@ -89,9 +89,9 @@ they get no "Total" figure; the server's `total` for them must be worked out ove
 
 | Data | Columns |
 |---|---|
-| Sales | Revenue, Orders*, Units Sold, Gross Profit, Avg Order Value*, Distinct Customers*, Cost of Goods, Gross Margin %*, Avg Selling Price*, Avg Units per Order*, Revenue per Customer*, Credit Sales, Cash Sales, Distinct Products* |
+| Sales | Revenue, Orders*, Units Sold, Gross Profit, Avg Order Value*, Distinct Customers*, Cost of Goods, Gross Margin %*, Avg Selling Price*, Avg Units per Order*, Revenue per Customer*, Credit Sales, Cash Sales, Distinct Products*, Partner Payouts, Commission Earned |
 | Customers | Customers, Total Spend, Total Orders, Avg Lifetime Value*, Credit Owed, Avg Order Value*, Avg Orders per Customer*, Customers Owing, Customers Overdue, Avg Credit Owed* |
-| Inventory | SKUs, Stock Value, Stock Units, Avg Selling Price*, Avg Margin %*, Retail Value, Potential Profit, Avg Unit Cost*, Low Stock SKUs, Out of Stock SKUs |
+| Inventory | SKUs, Stock Value, Stock Units, Avg Selling Price*, Avg Margin %*, Retail Value, Potential Profit, Avg Unit Cost*, Low Stock SKUs, Out of Stock SKUs, Partner Stock Value |
 | Suppliers | Suppliers, Procurement Spend, Retail Profit Generated, Open Issues, Avg Rating*, Avg Lead Time*, Avg Spend per Supplier*, Retail Profit per ₦ Spent* |
 | Stock Movements | Movements, Quantity, Value, Units In, Units Out, Value In, Value Out, Avg Unit Cost* |
 | Credits | Records, Amount Owed, Original Amount, Amount Paid, Collection Rate %*, Overdue Amount, Avg Amount Owed*, Flagged Records |

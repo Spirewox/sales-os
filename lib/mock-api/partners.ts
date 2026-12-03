@@ -37,7 +37,8 @@ export function saveSupplier(list: ApiSupplier[], id: string | null, body: Recor
     const err = commissionError(finalPct);
     if (err) return bad(err);
   }
-  const { hub_id: _hub, ...rest } = body;
+  const rest = { ...body };
+  delete rest.hub_id;
   if (existing) {
     Object.assign(existing, rest, { terms: finalTerms, commission_pct: finalPct });
     return { status: 200, data: existing };
