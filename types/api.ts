@@ -399,6 +399,13 @@ export interface ApiSupplier {
   commission_pct?: number;
   /** Partners only: unpaid balance of Due and Part paid statements. */
   owed?: number;
+  /** The supplier's own profile, completed when onboarded and editable from the portal. */
+  registration_number?: string;
+  tin?: string;
+  bank?: { bank_name: string; account_number: string; account_name: string; updated_at?: string; updated_by?: string };
+  /** Every bank change: who, when, and the last 4 digits before and after. */
+  bank_history?: { changed_at: string; changed_by: string; by_kind: 'supplier' | 'staff'; bank_name: string; old_last4?: string; new_last4: string }[];
+  profile_completed_at?: string;
 }
 
 /** A supplier's person with access to the supplier portal. */

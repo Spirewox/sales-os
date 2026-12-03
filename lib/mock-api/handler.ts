@@ -25,6 +25,7 @@ import {
   portalPerformance, portalProducts, portalStatement, portalStatements, removePortalUser, resendInvite,
 } from './portal';
 import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
+import { applySupplierBank, portalProfile, savePortalProfile } from './supplier-profiles';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -567,6 +568,11 @@ const GET_ROUTES: Route[] = [
   }],
   [/^suppliers\/([^/]+)\/statements$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).map((st) => ({ ...st, lines: undefined })))],
   [/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).find((st) => st.month === m[2]) ?? null)],
+  // Mock only: the emails a real backend would have sent about this supplier (bank change alerts).
+  [/^suppliers\/([^/]+)\/emails$/, (m) => {
+    const s = db.suppliers.find((x) => x._id === m[1]);
+    return ok(db.sentEmails.filter((e) => s && e.to.includes((s.email ?? '').toLowerCase())));
+  }],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {
     const name = db.suppliers.find((s) => s._id === m[1])?.name;
@@ -653,6 +659,11 @@ function portalRoute(method: string, path: string, q: URLSearchParams, body: unk
   const supplierId = (me.data as { supplier: { id: string } }).supplier.id;
   const ctx = { inRange: (d: string) => inRange(d, q) };
   if (path === 'portal/me') return { status: 200, data: ok(me.data) };
+  if (path === 'portal/profile' && method === 'get') return { status: 200, data: ok(portalProfile(db, supplierId)) };
+  if (path === 'portal/profile' && method === 'put') {
+    const res = savePortalProfile(db, supplierId, getPortalSession()!, (body ?? {}) as Parameters<typeof savePortalProfile>[3], new Date());
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
   if (path === 'portal/overview') return { status: 200, data: ok(portalOverview(db, supplierId, ctx)) };
   if (path === 'portal/deliveries') return { status: 200, data: ok(portalDeliveries(db, supplierId, ctx)) };
   if (path === 'portal/products') return { status: 200, data: ok(portalProducts(db, supplierId)) };
@@ -749,7 +760,11 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   // Suppliers keep their terms in memory until a reload; partner rules refuse bad stock moves and credit sales.
   const supplierEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)$/) : null;
   if (supplierEdit || (method === 'post' && path === 'suppliers')) {
-    return saveSupplier(db.suppliers, supplierEdit ? supplierEdit[1] : null, (body ?? {}) as Record<string, unknown>, () => db.newId('sup'));
+    // Bank details go through applySupplierBank, so a change is kept in the history, raised and emailed.
+    const { bank, ...rest } = (body ?? {}) as Record<string, unknown> & { bank?: Record<string, string> };
+    const res = saveSupplier(db.suppliers, supplierEdit ? supplierEdit[1] : null, rest, () => db.newId('sup'));
+    if (res.status === 200 && bank) applySupplierBank(db, (res.data as { _id: string })._id, bank, { name: currentMockUser().name, kind: 'staff' }, new Date());
+    return res;
   }
   const statementPay = method === 'post' ? path.match(/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})\/payments$/) : null;
   if (statementPay) {

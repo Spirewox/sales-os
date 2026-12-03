@@ -716,6 +716,17 @@ const hake = products.find((p) => p.name === 'Hake Fish')!;
 });
 stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
+// Ade Farms completed its profile when onboarded; the suppliers from before profiles existed haven't yet.
+Object.assign(suppliers.find((s) => s._id === 'sup_7')!, {
+  business_name: 'Ade Farms Ltd', registration_number: 'RC 1458823', contact_person: 'Adeola Bankole', email: 'hello@adefarms.ng',
+  bank: { bank_name: 'Access Bank', account_number: '0691234567', account_name: 'Ade Farms Ltd', updated_at: daysAgo(30), updated_by: 'Adeola Bankole' },
+  bank_history: [{ changed_at: daysAgo(30), changed_by: 'Adeola Bankole', by_kind: 'supplier', bank_name: 'Access Bank', new_last4: '4567' }],
+  profile_completed_at: daysAgo(29),
+});
+
+/** Emails the mock would have sent (bank change alerts), newest first, until a reload. */
+export const sentEmails: { to: string[]; subject: string; lines: string[]; at: string }[] = [];
+
 /** People with portal access: one at Ade Farms (partner), one at Atlantic Cold Stores, an expired invite at Mama Tee. */
 export const portalUsers: ApiPortalUser[] = [
   { _id: 'pu_1', name: 'Adeola Bankole', email: 'partner@adefarms.ng', supplier_id: 'sup_7', status: 'active', invited_at: daysAgo(30), used_at: daysAgo(29), last_sign_in_at: daysAgo(2) },

@@ -7,7 +7,24 @@ export type PriceComparisonPosition = 'lower' | 'same' | 'higher' | 'none';
 
 export type PortalMe = {
   user: { id: string; name: string; email: string };
-  supplier: { id: string; name: string; terms: PortalTerms; commissionPct?: number };
+  supplier: { id: string; name: string; terms: PortalTerms; commissionPct?: number; profileComplete: boolean };
+};
+
+/** What a supplier keeps up to date themselves: business, main contact and bank details. */
+export type PortalProfile = {
+  businessName: string;
+  businessType?: string;
+  address: string;
+  registrationNumber?: string;
+  tin?: string;
+  contactPerson: string;
+  phone: string;
+  email: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  /** Everyone a bank change is emailed to. */
+  alertEmails: string[];
 };
 
 export type PortalOverview = {

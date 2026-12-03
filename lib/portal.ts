@@ -15,7 +15,7 @@ export const PORTAL_FORBIDDEN_KEYS: readonly string[] = [
   'customer', 'customer_id', 'customerId', 'customer_name', 'customerName', 'customer_phone', 'amount',
   'amount_paid', 'profit', 'profit_amount', 'profitAmount', 'margin', 'avg_unit_cost', 'unit_cost', 'unitCost',
   'cost', 'agent', 'agent_name', 'agentName', 'reported_by', 'reported_by_name', 'resolved_by', 'recordedBy',
-  'description', 'resolution_note', 'discount',
+  'description', 'resolution_note', 'discount', 'rating', 'notes', 'total_spend', 'payment_terms',
 ];
 
 /** Extra fields a pay-up-front supplier's response must not hold: they know what we paid, so sales value shows our profit. */

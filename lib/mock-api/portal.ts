@@ -11,6 +11,7 @@ import {
 } from '../portal';
 import { effectiveCommission, lagosDayOf, shelfUnitPrice, type Statement, type StatementPayment } from '../partner-suppliers';
 import { partnerStatements, type PartnerDb } from './partners';
+import { isProfileComplete } from './supplier-profiles';
 
 export type PortalDb = PartnerDb & {
   supplierIssues: ApiSupplierIssue[];
@@ -292,7 +293,11 @@ export function portalMe(db: PortalDb, userId: string | null): Result {
   const s = supplierOf(db, u.supplier_id)!;
   const me: PortalMe = {
     user: { id: u._id, name: u.name, email: u.email },
-    supplier: { id: s._id, name: s.name, terms: isPartner(s) ? 'partner' : 'upfront', ...(isPartner(s) ? { commissionPct: s.commission_pct } : {}) },
+    supplier: {
+      id: s._id, name: s.name, terms: isPartner(s) ? 'partner' : 'upfront', ...(isPartner(s) ? { commissionPct: s.commission_pct } : {}),
+      // Until the supplier completes their profile (bank details included) the portal shows only that form.
+      profileComplete: isProfileComplete(s),
+    },
   };
   return { status: 200, data: me };
 }
