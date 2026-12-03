@@ -141,7 +141,7 @@ export default function SkeletonChartBlock() {
 <!-- Props generated from components/ui/skeleton.tsx with TypeScript by scripts/props-table.mjs -->
 No props of its own.
 
-Also accepts: .pnpm props (280).
+Also accepts: native element attributes from React's types.
 
 gen-docs writes the table from `React.ComponentProps<'div'>`. Skeleton adds no props of its own.
 - `className`: sets the height, width and radius of the bar. Every call site passes at least a height.

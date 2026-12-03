@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowUpRight, Bookmark, Calendar, ChevronRight, History, Loader2, Plus, RotateCcw, Search, Send, Sparkles } from 'lucide-react';
 import {
   useArchiveAskThread,
@@ -38,7 +38,9 @@ export function ExploreAsk({ scope, initialQ, onRefine }: Readonly<{ scope: Insi
   const { user } = useAuth();
   const isAdmin = user?.roleName === 'company_admin';
   const [q, setQ] = useState(initialQ ?? '');
-  const [threadId, setThreadId] = useState<string | null>(null);
+  // Opened from Bola's "See the full answer in Ask": start on that conversation.
+  const params = useSearchParams();
+  const [threadId, setThreadId] = useState<string | null>(() => params.get('thread'));
   const [view, setView] = useState<AskThreadView>('mine');
   const [asking, setAsking] = useState<string | null>(null);
   const [lastAsked, setLastAsked] = useState('');
@@ -370,6 +372,24 @@ function Block({ block }: Readonly<{ block: AskBlock }>) {
       );
     case 'records':
       return <RecordsList records={block.records} matched={block.matched} shown={block.shown} entityLabel={block.entityLabel} sortLabel={block.sortLabel} />;
+    case 'link':
+      return (
+        <Button variant="outline" size="sm" className="w-fit" render={<Link href={block.href} />} nativeButton={false}>
+          <ArrowUpRight aria-hidden /> {block.label}
+        </Button>
+      );
+    case 'steps':
+      return (
+        <section className="space-y-2 rounded-xl border bg-card p-4 text-sm">
+          <p className="font-medium">{block.title}</p>
+          <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">{block.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+          {block.link && (
+            <Button variant="outline" size="sm" render={<Link href={block.link.href} />} nativeButton={false}>
+              <ArrowUpRight aria-hidden /> {block.link.label}
+            </Button>
+          )}
+        </section>
+      );
     default:
       return null;
   }

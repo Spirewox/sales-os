@@ -212,7 +212,7 @@ export default function CheckboxStates() {
 <!-- Props generated from components/ui/checkbox.tsx with TypeScript by scripts/props-table.mjs -->
 No props of its own.
 
-Also accepts: .pnpm props (291).
+Also accepts: @base-ui/react props (16); native element attributes from React's types.
 
 gen-docs writes the table from `CheckboxPrimitive.Root.Props`. Checkbox adds no props of its own.
 - `checked`: the controlled value. Pair it with `onCheckedChange`.

@@ -196,7 +196,7 @@ function Sales() {
 
       {/* Phones: Record sale stays in reach at the bottom of the screen. */}
       {canCreate && (
-        <div className="fixed inset-x-4 bottom-4 z-30 md:hidden">
+        <div data-bottom-bar className="fixed inset-x-4 bottom-4 z-30 md:hidden">
           <button type="button" onClick={() => p.setShowAddModal(true)} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary text-sm font-medium text-primary-foreground shadow-lg">
             <Plus size={16} aria-hidden /> Record sale
           </button>

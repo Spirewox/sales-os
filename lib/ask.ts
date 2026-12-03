@@ -227,7 +227,11 @@ export type AskBlock =
   | { type: 'kpis'; periodLabel: string; compareLabel?: string; items: { label: string; kind: AskShowKind | 'label'; value: number; text?: string; deltaPct?: number | null }[] }
   | { type: 'chart'; title: string; kind: 'column' | 'bar' | 'line' | 'grouped_column' | 'stacked_column'; measureLabel: string; measureKind: AskValueKind; groupLabel: string; points?: { label: string; value: number }[]; categories?: string[]; series?: { label: string; values: number[] }[] }
   | { type: 'table'; title: string; columns: { label: string; kind: 'text' | AskShowKind }[]; rows: (string | number)[][]; truncated: boolean }
-  | { type: 'records'; title: string; records: FoundRecord[]; matched: number; shown: number; entityLabel: string; sortLabel: string };
+  | { type: 'records'; title: string; records: FoundRecord[]; matched: number; shown: number; entityLabel: string; sortLabel: string }
+  /** A page in Sales OS the person can open. */
+  | { type: 'link'; label: string; href: string }
+  /** How to do a task, step by step, with a link to where it starts. */
+  | { type: 'steps'; title: string; steps: string[]; link?: { label: string; href: string } };
 
 /** One saved conversation in the Ask list. */
 export interface AskThreadSummary { id: string; title: string; archived: boolean; turn_count: number; last_asked_at: string; user_name: string; mine: boolean }
