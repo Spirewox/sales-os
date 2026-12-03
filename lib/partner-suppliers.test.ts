@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  commissionError, effectiveCommission, partnerPayout, partnerCreditError, canChangeProductKind, statementMonth,
+  buildStatement, lateAdjustments, owedToPartners, partnerStockAtShelf, partnerMarginPct, type StatementLine,
+} from './partner-suppliers.ts';
+
+const line = (o: Partial<StatementLine>): StatementLine => ({
+  kind: 'sale', date: '2026-11-03', productId: 'p1', productName: 'Smoked catfish', quantity: 2, unit: 'Kg',
+  shelfPrice: 5000, salesValue: 10000, commissionPct: 15, commission: 1500, payout: 8500, ...o,
+});
+
+test('commission must be 15 to 100', () => {
+  assert.equal(commissionError(undefined), 'Enter a commission rate.');
+  assert.equal(commissionError(14.9), 'Commission must be at least 15%.');
+  assert.equal(commissionError(101), 'Commission cannot be more than 100%.');
+  assert.equal(commissionError(15), null);
+  assert.equal(commissionError(22.5), null);
+});
+
+test('a product rate overrides the partner rate', () => {
+  assert.equal(effectiveCommission({}, { commissionPct: 15 }), 15);
+  assert.equal(effectiveCommission({ commissionPct: 25 }, { commissionPct: 15 }), 25);
+});
+
+test('payout is list price times quantity less commission, to 2 places', () => {
+  assert.equal(partnerPayout({ listUnitPrice: 5000, quantity: 2, commissionPct: 15 }), 8500);
+  assert.equal(partnerPayout({ listUnitPrice: 1333.33, quantity: 3, commissionPct: 17.5 }), 3299.99);
+});
+
+test('credit is refused for a partner product without consent, naming both', () => {
+  const lines = [{ productName: 'Smoked catfish', partnerName: 'Ade Farms', isPartner: true, allowCredit: false }];
+  const msg = 'Ade Farms has not agreed to credit sales for Smoked catfish. Take full payment or remove it.';
+  assert.equal(partnerCreditError(lines, 'Full Credit'), msg);
+  assert.equal(partnerCreditError(lines, 'Partial Credit'), msg);
+  assert.equal(partnerCreditError(lines, 'Full Payment'), null);
+  assert.equal(partnerCreditError([{ ...lines[0], allowCredit: true }], 'Full Credit'), null);
+  assert.equal(partnerCreditError([{ productName: 'Hake', isPartner: false }], 'Full Credit'), null);
+});
+
+test('kind changes only with no stock at any location', () => {
+  assert.equal(canChangeProductKind([{ currentStock: 0 }, { currentStock: 0 }]), true);
+  assert.equal(canChangeProductKind([{ currentStock: 0 }, { currentStock: 3 }]), false);
+});
+
+test('statement month is the Lagos month', () => {
+  assert.equal(statementMonth('2026-11-30T23:30:00.000Z'), '2026-12');
+  assert.equal(statementMonth('2026-11-30T10:00:00.000Z'), '2026-11');
+});
+
+test('statement status follows the month and payments', () => {
+  const lines = [line({}), line({ kind: 'loss', payout: 4250, salesValue: 5000, commission: 750, quantity: 1 })];
+  const open = buildStatement({ month: '2026-12', lines, payments: [], today: '2026-12-03' });
+  assert.equal(open.status, 'Open');
+  assert.equal(open.owed, 12750);
+  const due = buildStatement({ month: '2026-11', lines, payments: [], today: '2026-12-03' });
+  assert.equal(due.status, 'Due');
+  const part = buildStatement({ month: '2026-11', lines, payments: [{ id: 'x', amount: 5000, paidOn: '2026-12-02', reference: 'TRF1' }], today: '2026-12-03' });
+  assert.deepEqual([part.status, part.paid, part.balance], ['Part paid', 5000, 7750]);
+  const paid = buildStatement({ month: '2026-11', lines, payments: [{ id: 'x', amount: 12750, paidOn: '2026-12-02', reference: 'TRF1' }], today: '2026-12-03' });
+  assert.equal(paid.status, 'Paid');
+  assert.equal(paid.units, 3);
+});
+
+test('a change to a Paid month becomes an adjustment on the next open month', () => {
+  const voided = line({ payout: -8500, salesValue: -10000, commission: -1500, quantity: -2, date: '2026-10-12' });
+  const out = lateAdjustments({ paidMonths: new Set(['2026-10']), changes: [{ month: '2026-10', line: voided }, { month: '2026-11', line: line({}) }], nextOpenMonth: '2026-12' });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].kind, 'adjustment');
+  assert.equal(out[0].payout, -8500);
+  assert.ok(out[0].date.startsWith('2026-12'));
+});
+
+test('owed to partners sums unpaid balances of Due and Part paid', () => {
+  assert.equal(owedToPartners([{ status: 'Due', balance: 100 }, { status: 'Part paid', balance: 50 }, { status: 'Open', balance: 999 }, { status: 'Paid', balance: 0 }]), 150);
+});
+
+test('partner stock is valued at shelf price, carton products by the carton', () => {
+  assert.equal(partnerStockAtShelf([
+    { currentStock: 4, partnerSupplierId: 's', unitOfMeasure: 'Kg', baseSellingPrice: 5000 },
+    { currentStock: 2, partnerSupplierId: 's', unitOfMeasure: 'Cartons', baseSellingPrice: 900, cartonPrice: 20000 },
+    { currentStock: -1, partnerSupplierId: 's', unitOfMeasure: 'Kg', baseSellingPrice: 5000 },
+    { currentStock: 9, unitOfMeasure: 'Kg', baseSellingPrice: 5000 },
+  ]), 60000);
+});
+
+test('partner margin is the commission, owned products return null', () => {
+  assert.equal(partnerMarginPct({ partnerSupplierId: 's' }, 15), 15);
+  assert.equal(partnerMarginPct({ partnerSupplierId: 's', commissionPct: 20 }, 15), 20);
+  assert.equal(partnerMarginPct({}, 15), null);
+});
