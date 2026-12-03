@@ -49,7 +49,12 @@ export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
       id: 'price', header: 'Your price', align: 'right', mobile: 'meta', sortValue: (p) => p.comparison.own,
       cell: (p) => (
         <span className="flex flex-col items-end gap-0.5">
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{formatMoney(p.comparison.own)} <StatusBadge tone={POSITION[p.comparison.position].tone}>{POSITION[p.comparison.position].label}</StatusBadge></span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            {formatMoney(p.comparison.own)}
+            {p.comparison.position !== 'none' && <StatusBadge tone={POSITION[p.comparison.position].tone}>{POSITION[p.comparison.position].label}</StatusBadge>}
+          </span>
+          {/* With nothing to compare against, say so under the price, like the lowest price line. */}
+          {p.comparison.position === 'none' && <span className="text-xs text-muted-foreground">No other supplier</span>}
           {/* The cheapest supplier's name, as plain text: no link to their profile. */}
           {p.comparison.lowestOther != null && <span className="text-xs text-muted-foreground">Lowest {formatMoney(p.comparison.lowestOther)}{p.comparison.lowestSupplier ? ` from ${p.comparison.lowestSupplier}` : ''}</span>}
         </span>
