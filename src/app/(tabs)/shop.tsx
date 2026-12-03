@@ -820,11 +820,11 @@ const styles = StyleSheet.create({
   sectionTitle: { ...type.h2, color: color.ink },
   sectionCaption: {
     fontFamily: font.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: color.inkDim,
     marginTop: 2,
   },
-  sectionAction: { fontFamily: font.extrabold, fontSize: 13, color: color.brand },
+  sectionAction: { fontFamily: font.bold, fontSize: 13, color: color.brand },
   /* Breaks the page gutter so the rail scrolls edge to edge: the first card
      sits on the margin and the next bleeds off the right, which is what
      tells you there is more without a row of dots. */
@@ -836,14 +836,13 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: space.md,
   },
-  countText: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim, ...numeric },
-  clearText: { fontFamily: font.extrabold, fontSize: 12, color: color.brand },
+  countText: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, ...numeric },
+  clearText: { fontFamily: font.bold, fontSize: 11, color: color.brand },
 
   empty: {
     fontFamily: font.medium,
     fontSize: 13,
     color: color.inkDim,
-    textAlign: 'center',
     marginTop: space.xxl,
     lineHeight: 20,
   },

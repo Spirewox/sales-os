@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   head: { flexDirection: 'row', gap: space.md },
-  emoji: { fontSize: 38 },
+  emoji: { fontSize: 36 },
   name: { ...type.h2, color: color.ink },
   tagline: {
     fontFamily: font.medium,
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   summaryWhen: { fontFamily: font.bold, fontSize: 13, color: color.ink },
   summaryPrice: {
     fontFamily: font.extrabold,
-    fontSize: 17,
+    fontSize: 15,
     color: color.ink,
     letterSpacing: -0.4,
     ...numeric,
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
 
   facts: { gap: 7, marginTop: space.lg },
   fact: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  factText: { flex: 1, fontFamily: font.semibold, fontSize: 12, color: color.inkDim },
+  factText: { flex: 1, fontFamily: font.semibold, fontSize: 11, color: color.inkDim },
   factNote: { fontFamily: font.bold, fontSize: 10, color: color.warn },
 
   priceRow: {
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryOff: { backgroundColor: color.surface2 },
-  primaryText: { fontFamily: font.extrabold, fontSize: 14, color: '#fff' },
+  primaryText: { fontFamily: font.extrabold, fontSize: 15, color: '#fff' },
   secondary: {
     marginTop: space.sm,
     height: 46,
@@ -438,12 +438,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  secondaryText: { fontFamily: font.extrabold, fontSize: 13, color: color.brand },
+  secondaryText: { fontFamily: font.bold, fontSize: 13, color: color.brand },
   fine: {
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 16,
     marginTop: space.md,
   },

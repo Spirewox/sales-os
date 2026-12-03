@@ -50,7 +50,7 @@ export function BuyAgain({
       <View style={styles.head}>
         <Text style={styles.title}>Buy again</Text>
         <Pressable onPress={onSeeAll} hitSlop={16}>
-          <Text style={styles.all}>All products</Text>
+          <Text style={styles.all}>All orders</Text>
         </Pressable>
       </View>
 
@@ -116,6 +116,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.15,
   },
   meta: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
-  price: { fontFamily: font.extrabold, fontSize: 13, color: color.ink, marginTop: 3 },
+  price: { fontFamily: font.bold, fontSize: 13, color: color.ink, marginTop: 3 },
 });
 

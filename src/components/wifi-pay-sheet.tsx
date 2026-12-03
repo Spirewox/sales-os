@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { ...type.h2, color: color.ink },
-  sub: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim, marginTop: 2 },
+  sub: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
 
   starts: {
     backgroundColor: color.amberWash,
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   startsLabel: { ...type.label, color: color.warn },
   startsValue: {
     fontFamily: font.bold,
-    fontSize: 14,
+    fontSize: 15,
     color: color.ink,
     marginTop: 3,
     letterSpacing: -0.2,
@@ -176,17 +176,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   lineLabel: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim },
-  lineLabelStrong: { fontFamily: font.extrabold, fontSize: 14, color: color.ink },
-  lineValue: { fontFamily: font.bold, fontSize: 14, color: color.ink, ...numeric },
+  lineLabelStrong: { fontFamily: font.extrabold, fontSize: 15, color: color.ink },
+  lineValue: { fontFamily: font.bold, fontSize: 15, color: color.ink, ...numeric },
   lineValueStrong: { fontFamily: font.extrabold, fontSize: 18, letterSpacing: -0.3 },
   rule: { height: 1, backgroundColor: color.line, marginVertical: 6 },
 
 
   fine: {
     fontFamily: font.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 17,
     marginTop: space.md,
   },

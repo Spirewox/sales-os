@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
     height: 44,
     marginTop: space.lg,
   },
-  codeBtnText: { fontFamily: font.extrabold, fontSize: 13, color: color.brand, letterSpacing: -0.2 },
+  codeBtnText: { fontFamily: font.bold, fontSize: 13, color: color.brand, letterSpacing: -0.2 },
 
   pitch: {
     backgroundColor: color.surface,
@@ -384,17 +384,17 @@ const styles = StyleSheet.create({
   },
   planBest: { borderColor: color.brand, borderWidth: 1.5 },
   planTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  planLabel: { fontFamily: font.extrabold, fontSize: 16, color: color.ink },
+  planLabel: { fontFamily: font.extrabold, fontSize: 15, color: color.ink },
   bestChip: {
     backgroundColor: color.brandWash,
     borderRadius: radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  bestText: { fontFamily: font.extrabold, fontSize: 9, color: color.brand, letterSpacing: 0.4 },
+  bestText: { fontFamily: font.bold, fontSize: 11, color: color.brand, letterSpacing: 0.4 },
   planBlurb: { fontFamily: font.medium, fontSize: 13, color: color.inkDim, marginTop: 2 },
   planBuy: { alignItems: 'flex-end' },
-  planPrice: { fontFamily: font.extrabold, fontSize: 16, color: color.ink, ...numeric },
+  planPrice: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, ...numeric },
   planShort: { fontFamily: font.bold, fontSize: 11, color: color.warn, marginTop: 2 },
 
   where: {
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     paddingHorizontal: space.xs,
   },
-  whereText: { flex: 1, fontFamily: font.semibold, fontSize: 12, color: color.inkDim, lineHeight: 17 },
+  whereText: { flex: 1, fontFamily: font.semibold, fontSize: 11, color: color.inkDim, lineHeight: 17 },
 
   note: {
     flexDirection: 'row',
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
     padding: space.md,
     marginTop: space.md,
   },
-  noteText: { flex: 1, fontFamily: font.medium, fontSize: 12, color: color.inkDim, lineHeight: 17 },
+  noteText: { flex: 1, fontFamily: font.medium, fontSize: 11, color: color.inkDim, lineHeight: 17 },
 
   pastRow: {
     flexDirection: 'row',
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pastTitle: { fontFamily: font.bold, fontSize: 14, color: color.ink },
+  pastTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink },
   pastMeta: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
-  pastCost: { fontFamily: font.extrabold, fontSize: 14, color: color.ink, ...numeric },
+  pastCost: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, ...numeric },
 });

@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     gap: space.sm,
   },
-  rulesTitle: { fontFamily: font.extrabold, fontSize: 13, color: color.ink },
+  rulesTitle: { fontFamily: font.bold, fontSize: 13, color: color.ink },
   rulesBody: { fontFamily: font.medium, fontSize: 13, color: color.inkDim, lineHeight: 19 },
   rulesStrong: { fontFamily: font.extrabold, color: color.ink },
 });

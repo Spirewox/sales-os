@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   },
   markDead: { backgroundColor: color.surface2 },
   title: { ...type.h2, color: color.ink },
-  sub: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim, marginTop: 2 },
+  sub: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
 
   field: {
     flexDirection: 'row',
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   fieldLabel: { ...type.label, color: color.inkFaint },
   fieldValue: {
     fontFamily: font.extrabold,
-    fontSize: 22,
+    fontSize: 20,
     color: color.ink,
     letterSpacing: 2,
     marginTop: 2,
@@ -200,14 +200,14 @@ const styles = StyleSheet.create({
   expiryLabel: { ...type.label, color: color.brand },
   expiryValue: {
     fontFamily: font.extrabold,
-    fontSize: 17,
+    fontSize: 15,
     color: color.ink,
     letterSpacing: -0.3,
     marginTop: 3,
   },
   expiryBody: {
     fontFamily: font.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: color.inkDim,
     lineHeight: 17,
     marginTop: 6,
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
 
   steps: {
     fontFamily: font.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: color.inkDim,
     lineHeight: 18,
     marginTop: space.lg,

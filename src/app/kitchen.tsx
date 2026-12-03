@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   heroLabelShut: { color: color.inkFaint },
   heroTitle: {
     fontFamily: font.extrabold,
-    fontSize: 30,
+    fontSize: 28,
     color: '#fff',
     letterSpacing: -1.1,
     marginTop: 4,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     paddingRight: space.sm,
   },
-  note: { flex: 1, fontFamily: font.medium, fontSize: 12, color: color.inkDim, lineHeight: 17 },
+  note: { flex: 1, fontFamily: font.medium, fontSize: 11, color: color.inkDim, lineHeight: 17 },
 
   section: {
     ...type.h2,
@@ -255,11 +255,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     height: 40,
   },
-  moveText: { fontFamily: font.extrabold, fontSize: 11, color: color.brand, letterSpacing: -0.1 },
+  moveText: { fontFamily: font.bold, fontSize: 11, color: color.brand, letterSpacing: -0.1 },
 
   foot: {
     fontFamily: font.medium,
-    fontSize: 12,
+    fontSize: 11,
     color: color.inkFaint,
     lineHeight: 17,
     marginTop: space.sm,

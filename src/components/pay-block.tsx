@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: color.line,
   },
-  label: { fontFamily: font.bold, fontSize: 14, color: color.ink },
+  label: { fontFamily: font.bold, fontSize: 15, color: color.ink },
   value: {
     flex: 1,
     textAlign: 'right',
@@ -173,7 +173,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 16,
     marginTop: space.md,
   },

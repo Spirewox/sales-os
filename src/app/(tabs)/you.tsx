@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink },
   rowSub: { fontFamily: font.medium, fontSize: 13, color: color.inkDim, marginTop: 2 },
-  change: { fontFamily: font.extrabold, fontSize: 13, color: color.brand },
+  change: { fontFamily: font.bold, fontSize: 13, color: color.brand },
 
   storeOption: {
     flexDirection: 'row',
@@ -296,10 +296,10 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginBottom: space.sm,
   },
-  messageTopic: { flex: 1, fontFamily: font.extrabold, fontSize: 13, color: color.ink },
+  messageTopic: { flex: 1, fontFamily: font.bold, fontSize: 13, color: color.ink },
   status: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
   statusText: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 0.3 },
-  messageBody: { fontFamily: font.medium, fontSize: 14, color: color.ink, lineHeight: 20 },
+  messageBody: { fontFamily: font.medium, fontSize: 15, color: color.ink, lineHeight: 20 },
   messageDate: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 6 },
   reply: {
     marginTop: space.md,
@@ -325,7 +325,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 17,
     marginTop: space.md,
     paddingHorizontal: space.md,

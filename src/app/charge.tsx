@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   heroLabel: { ...type.label, color: 'rgba(255,255,255,0.72)' },
   heroValue: {
     fontFamily: font.extrabold,
-    fontSize: 34,
+    fontSize: 36,
     color: '#fff',
     letterSpacing: -1.3,
     marginTop: 6,
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   },
   rate: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: space.lg },
   rateValue: { fontFamily: font.extrabold, fontSize: 18, color: color.ink, ...numeric },
-  rateUnit: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim },
+  rateUnit: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim },
   rateDivider: { width: 1, height: 16, backgroundColor: color.line, marginHorizontal: space.sm },
 
   card: {
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaOff: { backgroundColor: color.surface2 },
-  ctaText: { fontFamily: font.extrabold, fontSize: 14, color: '#fff' },
+  ctaText: { fontFamily: font.extrabold, fontSize: 15, color: '#fff' },
 
   point: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
   pointText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: color.inkDim, lineHeight: 18 },
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     padding: space.md,
     marginBottom: space.md,
   },
-  noteText: { flex: 1, fontFamily: font.semibold, fontSize: 12, color: color.inkDim, lineHeight: 17 },
+  noteText: { flex: 1, fontFamily: font.semibold, fontSize: 11, color: color.inkDim, lineHeight: 17 },
 
   demo: {
     flexDirection: 'row',
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   demoLabel: { ...type.label, color: color.clay },
-  demoText: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim },
+  demoText: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim },
 
   section: { ...type.h2, color: color.ink, marginTop: space.lg, marginBottom: space.md },
   pastRow: {
@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pastTitle: { fontFamily: font.bold, fontSize: 14, color: color.ink, ...numeric },
+  pastTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink, ...numeric },
   pastMeta: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
-  pastCost: { fontFamily: font.extrabold, fontSize: 14, color: color.ink, ...numeric },
+  pastCost: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, ...numeric },
 });

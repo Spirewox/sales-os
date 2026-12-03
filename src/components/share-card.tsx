@@ -92,13 +92,13 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     ...shadow.card,
   },
-  emoji: { fontSize: 34 },
-  title: { fontFamily: font.extrabold, fontSize: 16, color: color.ink, letterSpacing: -0.3 },
+  emoji: { fontSize: 36 },
+  title: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, letterSpacing: -0.3 },
   price: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim, marginTop: 2, ...numeric },
   yield: { fontFamily: font.medium, color: color.inkFaint },
 
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  left: { fontFamily: font.bold, fontSize: 12, color: color.inkDim, ...numeric },
+  left: { fontFamily: font.bold, fontSize: 11, color: color.inkDim, ...numeric },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

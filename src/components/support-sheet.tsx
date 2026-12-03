@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     ...shadow.card,
   },
-  emoji: { fontSize: 26 },
+  emoji: { fontSize: 24 },
   optionTitle: { fontFamily: font.extrabold, fontSize: 15, color: color.ink },
   optionBlurb: {
     fontFamily: font.medium,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     marginBottom: space.md,
   },
-  chosenText: { fontFamily: font.extrabold, fontSize: 11, color: color.brand },
+  chosenText: { fontFamily: font.bold, fontSize: 11, color: color.brand },
   input: {
     backgroundColor: color.surface,
     borderRadius: radius.card,
@@ -228,7 +228,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     marginTop: space.md,
     lineHeight: 17,
   },

@@ -54,9 +54,11 @@ const ENTRIES: Entry[] = [
   },
   {
     icon: Receipt,
-    label: 'Your purchases',
+    label: 'Your orders',
     blurb: 'Everything you have bought, itemised',
-    href: '/wallet',
+    // Was '/wallet', which showed the money ledger with orders mixed into
+    // it. What you bought and what you spent are different questions.
+    href: '/orders',
   },
   {
     icon: MessageSquare,

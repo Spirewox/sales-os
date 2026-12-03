@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
   },
   saleCard: { backgroundColor: color.brandWash },
   cardHead: { flexDirection: 'row', gap: space.md },
-  emoji: { fontSize: 30 },
+  emoji: { fontSize: 28 },
   cardTitle: { ...type.h2, color: color.ink },
   cardBlurb: {
     fontFamily: font.medium,
@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctaOff: { backgroundColor: color.surface2 },
-  ctaText: { fontFamily: font.extrabold, fontSize: 14, color: '#fff' },
+  ctaText: { fontFamily: font.extrabold, fontSize: 15, color: '#fff' },
 
   section: { ...type.h2, color: color.ink, marginTop: space.lg, marginBottom: space.md },
   request: {
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     ...shadow.card,
   },
-  requestTitle: { fontFamily: font.bold, fontSize: 14, color: color.ink },
+  requestTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink },
   requestMeta: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
   status: { borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
   statusText: { fontFamily: font.extrabold, fontSize: 10 },
@@ -468,7 +468,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 17,
     marginTop: space.md,
   },

@@ -202,15 +202,48 @@ export const shadow = {
  * Headings use tight tracking because Geist's default spacing is set for
  * text sizes and reads loose above about 24px.
  */
+/**
+ * The type scale.
+ *
+ * There were twenty-one sizes, six of them inside a 5px band — 11, 12, 13,
+ * 14, 15, 16 — which is not a hierarchy, it is noise. Two things the same
+ * size look the same; two things 1px apart look like a mistake. The scale
+ * below is nine steps and every one has a job:
+ *
+ *   10  all-caps micro labels (needs weight and tracking to read)
+ *   11  metadata — dates, units, counts, fine print
+ *   13  secondary body — blurbs, captions, option subtitles
+ *   15  body and most control labels
+ *   18  section headings
+ *   20  a card's own title
+ *   24  screen titles
+ *   28  a figure that is the point of the screen
+ *   36  a hero number
+ *
+ * Steps widen as they climb, which is what keeps the small end legible and
+ * the large end dramatic.
+ */
+export const size = {
+  label: 10,
+  meta: 11,
+  caption: 13,
+  body: 15,
+  heading: 18,
+  title: 20,
+  screen: 24,
+  figure: 28,
+  hero: 36,
+} as const;
+
 export const type = {
-  display: { fontFamily: font.extrabold, fontSize: 28, letterSpacing: -0.9 },
-  h1: { fontFamily: font.extrabold, fontSize: 24, letterSpacing: -0.7 },
-  h2: { fontFamily: font.bold, fontSize: 18, letterSpacing: -0.35 },
-  body: { fontFamily: font.regular, fontSize: 15 },
-  bodyStrong: { fontFamily: font.semibold, fontSize: 15 },
-  small: { fontFamily: font.medium, fontSize: 13 },
-  /** 10px all-caps labels. Always paired with inkFaint or an on-brand white. */
-  label: { fontFamily: font.extrabold, fontSize: 10, letterSpacing: 1.4 },
+  display: { fontFamily: font.extrabold, fontSize: size.figure, letterSpacing: -0.9 },
+  h1: { fontFamily: font.extrabold, fontSize: size.screen, letterSpacing: -0.7 },
+  h2: { fontFamily: font.bold, fontSize: size.heading, letterSpacing: -0.35 },
+  body: { fontFamily: font.regular, fontSize: size.body },
+  bodyStrong: { fontFamily: font.semibold, fontSize: size.body },
+  small: { fontFamily: font.medium, fontSize: size.caption },
+  /** All-caps micro labels. Always paired with inkFaint or an on-brand white. */
+  label: { fontFamily: font.extrabold, fontSize: size.label, letterSpacing: 1.4 },
 } as const;
 
 export const naira = (n: number): string => `₦${n.toLocaleString()}`;

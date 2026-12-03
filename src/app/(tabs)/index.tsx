@@ -168,7 +168,7 @@ export default function HomeScreen() {
         {/* Built from this customer's own order history, so it is empty for a
             brand-new account by design. That is the case the welcome card
             below covers. */}
-        <BuyAgain orders={orders} discount={discount} onSeeAll={() => router.push('/shop')} />
+        <BuyAgain orders={orders} discount={discount} onSeeAll={() => router.push('/orders')} />
 
         {!orders.length && (
           <View style={styles.welcome}>

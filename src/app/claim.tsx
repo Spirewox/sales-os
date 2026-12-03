@@ -614,7 +614,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
     borderRadius: radius.card,
     height: 68,
-    textAlign: 'center',
     fontFamily: font.mono,
     fontSize: 28,
     letterSpacing: 8,

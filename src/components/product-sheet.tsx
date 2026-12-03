@@ -75,36 +75,48 @@ export function ProductSheet({
         </View>
       </View>
 
-      {discounted && (
-        <Text style={styles.was}>
-          Was {naira(item.price)} · your member price saves {naira(item.price - trade)}
+      {/* The blurb sits directly under the thing it describes. It used to be
+          below the saving line, which put merchandising between a product
+          and its own description.
+
+          The boxed "SOLD BY / the kg" and "AVAILABILITY / In stock" pair is
+          gone. Labels are a last resort: "per kg" is already in the price
+          block two lines up, so the label restated it, and "In stock" needs
+          no heading to be understood. One quiet line carries what is left. */}
+      {!!item.blurb && <Text style={styles.blurb}>{item.blurb}</Text>}
+
+      <View style={styles.statusRow}>
+        <Text
+          style={[
+            styles.status,
+            {
+              color: blocked
+                ? color.clay
+                : item.stock === 'low'
+                  ? color.warn
+                  : color.brand,
+            },
+          ]}>
+          {item.unavailableHere
+            ? 'Not at this store'
+            : item.stock === 'out'
+              ? 'Out of stock'
+              : item.stock === 'low'
+                ? 'Low stock'
+                : 'In stock'}
         </Text>
-      )}
+        {discounted && (
+          <Text style={styles.saving}>
+            · was {naira(item.price)}, saving {naira(item.price - trade)}
+          </Text>
+        )}
+      </View>
+
       {item.pricePlaceholder && (
         <Text style={styles.tbc}>
           This price is not confirmed. Check it with the shop before you come.
         </Text>
       )}
-
-      {!!item.blurb && <Text style={styles.blurb}>{item.blurb}</Text>}
-
-      <View style={styles.facts}>
-        <Fact label="SOLD BY" value={`the ${item.unit}`} />
-        <View style={styles.divider} />
-        <Fact
-          label="AVAILABILITY"
-          value={
-            item.unavailableHere
-              ? 'Not at this store'
-              : item.stock === 'out'
-                ? 'Out of stock'
-                : item.stock === 'low'
-                  ? 'Low stock'
-                  : 'In stock'
-          }
-          tone={blocked ? color.clay : item.stock === 'low' ? color.warn : color.brand}
-        />
-      </View>
 
       {/* Location is the only thing that hides a product, so when it bites,
           say which shops can actually supply it rather than leaving someone
@@ -167,19 +179,10 @@ export function ProductSheet({
   );
 }
 
-function Fact({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.factLabel}>{label}</Text>
-      <Text style={[styles.factValue, !!tone && { color: tone }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginTop: space.lg },
   name: { ...type.h1, color: color.ink },
-  shelf: { fontFamily: font.semibold, fontSize: 12, color: color.inkDim, marginTop: 2 },
+  shelf: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim, marginTop: 2 },
   price: {
     fontFamily: font.extrabold,
     fontSize: 24,
@@ -188,31 +191,23 @@ const styles = StyleSheet.create({
     ...numeric,
   },
   per: { fontFamily: font.medium, fontSize: 11, color: color.inkDim },
-  was: { fontFamily: font.bold, fontSize: 12, color: color.brand, marginTop: space.sm },
-  tbc: { fontFamily: font.bold, fontSize: 12, color: color.warn, marginTop: space.sm },
+  tbc: { fontFamily: font.bold, fontSize: 11, color: color.warn, marginTop: space.sm },
   blurb: {
     fontFamily: font.medium,
-    fontSize: 14,
+    fontSize: 15,
     color: color.inkDim,
     lineHeight: 20,
     marginTop: space.md,
   },
+  // One line, one weight, colour doing the work — rather than two headed
+  // columns in a box for four words.
+  statusRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5, marginTop: space.md },
+  status: { fontFamily: font.bold, fontSize: 13 },
+  saving: { fontFamily: font.medium, fontSize: 13, color: color.inkDim },
 
-  facts: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: color.surface2,
-    borderRadius: radius.tile,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    marginTop: space.lg,
-  },
-  divider: { width: 1, alignSelf: 'stretch', backgroundColor: color.line, marginHorizontal: space.lg },
-  factLabel: { ...type.label, color: color.inkFaint },
-  factValue: { fontFamily: font.extrabold, fontSize: 14, color: color.ink, marginTop: 3 },
   where: {
     fontFamily: font.semibold,
-    fontSize: 12,
+    fontSize: 11,
     color: color.clay,
     marginTop: space.md,
     lineHeight: 17,
@@ -236,7 +231,7 @@ const styles = StyleSheet.create({
   },
   qty: {
     fontFamily: font.extrabold,
-    fontSize: 16,
+    fontSize: 15,
     color: color.ink,
     minWidth: 46,
     textAlign: 'center',
@@ -259,7 +254,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     marginTop: space.md,
   },
 });

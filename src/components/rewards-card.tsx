@@ -251,6 +251,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  giftText: { flex: 1, fontFamily: font.bold, fontSize: 14, lineHeight: 19 },
+  giftText: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
   giftNote: { fontFamily: font.semibold, fontSize: 11, marginTop: space.xs },
 });

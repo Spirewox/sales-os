@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  chipText: { fontFamily: font.extrabold, fontSize: 11 },
+  chipText: { fontFamily: font.bold, fontSize: 11 },
 
   card: {
     backgroundColor: color.surface,
@@ -180,7 +180,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     marginTop: space.lg,
   },
   refMono: { fontFamily: font.monoBold, color: color.ink },

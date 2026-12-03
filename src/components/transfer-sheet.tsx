@@ -346,7 +346,7 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim, flexShrink: 0 },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 1 },
-  rowValue: { fontFamily: font.extrabold, fontSize: 13, color: color.ink, textAlign: 'right' },
+  rowValue: { fontFamily: font.bold, fontSize: 13, color: color.ink, textAlign: 'right' },
   rowMono: { fontFamily: font.monoBold, letterSpacing: -0.2 },
   copyBtn: {
     width: 32,

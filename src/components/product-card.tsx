@@ -109,8 +109,12 @@ export function ProductCard({
       </View>
 
       <View style={styles.body}>
-        {/* Two lines, fixed: a one-line name and a two-line name next to each
-            other would otherwise push their prices out of alignment. */}
+        {/* The slack for a second line of name sits BELOW the price, not
+            between the name and the unit. Reserving it inside the group put
+            18px between "Hake" and "per kg" and 1px between "per kg" and the
+            price — which reads as the name belonging to something else.
+            Now the three lines are one tight group and the card still ends
+            level with its neighbour. */}
         <Text style={styles.name} numberOfLines={2}>
           {item.name}
         </Text>
@@ -157,7 +161,7 @@ const styles = StyleSheet.create({
   flagWarn: { backgroundColor: color.amberWash },
   flagBrand: { backgroundColor: color.brandWash },
   flagMuted: { backgroundColor: color.surface2 },
-  flagText: { fontFamily: font.extrabold, fontSize: 9, color: color.ink, letterSpacing: 0.2 },
+  flagText: { fontFamily: font.bold, fontSize: 11, color: color.ink, letterSpacing: 0.2 },
 
   add: {
     position: 'absolute',
@@ -193,20 +197,20 @@ const styles = StyleSheet.create({
     ...numeric,
   },
 
-  body: { padding: space.md, gap: 1 },
+  // Two lines of name, a unit and a price, with the slack at the end.
+  body: { padding: space.md, minHeight: 92 },
   name: {
     fontFamily: font.bold,
-    fontSize: 14,
+    fontSize: 15,
     color: color.ink,
     letterSpacing: -0.2,
     lineHeight: 18,
-    minHeight: 36,
   },
-  unit: { fontFamily: font.medium, fontSize: 11, color: color.inkDim },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 3 },
+  unit: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 2 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 },
   price: {
     fontFamily: font.extrabold,
-    fontSize: 16,
+    fontSize: 15,
     color: color.ink,
     letterSpacing: -0.4,
     ...numeric,
@@ -218,5 +222,5 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
     ...numeric,
   },
-  tbc: { fontFamily: font.bold, fontSize: 9, color: color.warn, marginTop: 2 },
+  tbc: { fontFamily: font.bold, fontSize: 11, color: color.warn, marginTop: 2 },
 });

@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addText: { fontFamily: font.extrabold, fontSize: 11, color: color.brand, letterSpacing: 0.4 },
+  addText: { fontFamily: font.bold, fontSize: 11, color: color.brand, letterSpacing: 0.4 },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',

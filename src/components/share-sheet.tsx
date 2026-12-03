@@ -237,7 +237,7 @@ function Chip({ icon: Icon, label }: { icon: typeof Clock; label: string }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: space.md },
-  emoji: { fontSize: 40 },
+  emoji: { fontSize: 36 },
   title: { ...type.h1, color: color.ink },
   blurb: {
     fontFamily: font.medium,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   facts: { flexDirection: 'row', alignItems: 'center', marginTop: space.xl },
   divider: { width: 1, alignSelf: 'stretch', backgroundColor: color.line, marginHorizontal: space.xl },
   factLabel: { ...type.label, color: color.inkFaint },
-  factValue: { fontFamily: font.extrabold, fontSize: 17, color: color.ink, marginTop: 4, ...numeric },
+  factValue: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, marginTop: 4, ...numeric },
 
   track: {
     height: 8,
@@ -327,12 +327,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  askText: { fontFamily: font.extrabold, fontSize: 14, color: color.brand },
+  askText: { fontFamily: font.extrabold, fontSize: 15, color: color.brand },
   fine: {
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 17,
     marginTop: space.md,
   },

@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   label: { ...type.label, color: 'rgba(255,255,255,0.72)' },
   balance: {
     fontFamily: font.extrabold,
-    fontSize: 34,
+    fontSize: 36,
     color: '#fff',
     letterSpacing: -1.4,
     marginTop: 6,

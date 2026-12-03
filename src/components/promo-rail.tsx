@@ -145,10 +145,10 @@ const styles = StyleSheet.create({
 
   full: { width: '100%', minHeight: 124 },
   kicker: { ...type.label, opacity: 0.75 },
-  title: { fontFamily: font.extrabold, fontSize: 17, letterSpacing: -0.4, marginTop: 4 },
+  title: { fontFamily: font.extrabold, fontSize: 15, letterSpacing: -0.4, marginTop: 4 },
   line: { fontFamily: font.semibold, fontSize: 13, marginTop: 3, lineHeight: 18, opacity: 0.9 },
   ctaRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: space.sm },
-  cta: { fontFamily: font.extrabold, fontSize: 13 },
+  cta: { fontFamily: font.bold, fontSize: 13 },
   badge: {
     alignSelf: 'flex-start',
     borderWidth: 1.5,
@@ -163,5 +163,5 @@ const styles = StyleSheet.create({
   art: { width: 86, height: 86, alignItems: 'center', justifyContent: 'center' },
   photo: { width: 86, height: 86, borderRadius: radius.chip, backgroundColor: color.surface2 },
   object: { width: 86, height: 86 },
-  emoji: { fontSize: 50 },
+  emoji: { fontSize: 36 },
 });

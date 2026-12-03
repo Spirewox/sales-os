@@ -568,7 +568,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  barTitle: { fontFamily: font.extrabold, fontSize: 13, color: '#fff', letterSpacing: -0.2 },
+  barTitle: { fontFamily: font.bold, fontSize: 13, color: '#fff', letterSpacing: -0.2 },
   barSub: { fontFamily: font.medium, fontSize: 11, color: 'rgba(255,255,255,0.65)', marginTop: 1 },
   barTotal: { fontFamily: font.extrabold, fontSize: 18, color: '#fff', letterSpacing: -0.3, ...numeric },
 
@@ -588,7 +588,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.line,
   },
-  choiceLabel: { fontFamily: font.bold, fontSize: 14, color: color.ink },
+  choiceLabel: { fontFamily: font.bold, fontSize: 15, color: color.ink },
   choiceValue: {
     flex: 1,
     textAlign: 'right',
@@ -626,11 +626,11 @@ const styles = StyleSheet.create({
 
   headActions: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   clearBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  clearText: { fontFamily: font.bold, fontSize: 12, color: color.inkDim },
+  clearText: { fontFamily: font.bold, fontSize: 11, color: color.inkDim },
   confirm: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  confirmText: { fontFamily: font.bold, fontSize: 12, color: color.ink },
-  confirmYes: { fontFamily: font.extrabold, fontSize: 13, color: color.danger },
-  confirmNo: { fontFamily: font.extrabold, fontSize: 13, color: color.brand },
+  confirmText: { fontFamily: font.bold, fontSize: 11, color: color.ink },
+  confirmYes: { fontFamily: font.bold, fontSize: 13, color: color.danger },
+  confirmNo: { fontFamily: font.bold, fontSize: 13, color: color.brand },
 
   line: {
     flexDirection: 'row',
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     minWidth: 42,
   },
   lineName: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: color.ink },
-  lineAmount: { fontFamily: font.extrabold, fontSize: 13, color: color.ink, ...numeric },
+  lineAmount: { fontFamily: font.bold, fontSize: 13, color: color.ink, ...numeric },
 
   totalRow: {
     flexDirection: 'row',
@@ -696,7 +696,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: color.inkFaint,
     marginTop: space.md,
-    textAlign: 'center',
     lineHeight: 17,
   },
 });

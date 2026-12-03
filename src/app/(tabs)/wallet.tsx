@@ -578,7 +578,7 @@ const styles = StyleSheet.create({
   },
   segBtn: { flex: 1, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   segBtnOn: { backgroundColor: color.surface, ...shadow.card },
-  segText: { fontFamily: font.extrabold, fontSize: 13, color: color.inkDim },
+  segText: { fontFamily: font.bold, fontSize: 13, color: color.inkDim },
 
 
   body: { paddingHorizontal: space.lg, paddingTop: space.lg },
@@ -697,7 +697,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  creditPayText: { fontFamily: font.extrabold, fontSize: 13, color: color.clay },
+  creditPayText: { fontFamily: font.bold, fontSize: 13, color: color.clay },
 
   none: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xxl },
   noneTitle: { fontFamily: font.extrabold, fontSize: 18, color: color.ink, marginTop: space.lg },
@@ -705,7 +705,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 13,
     color: color.inkDim,
-    textAlign: 'center',
     marginTop: 6,
     lineHeight: 19,
   },
@@ -714,7 +713,6 @@ const styles = StyleSheet.create({
     fontFamily: font.medium,
     fontSize: 11,
     color: color.inkDim,
-    textAlign: 'center',
     lineHeight: 17,
     marginTop: space.xl,
     paddingHorizontal: space.md,
