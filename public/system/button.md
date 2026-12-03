@@ -21,7 +21,7 @@ Foundation: `shadcn button (base-nova, base)`, on `@base-ui/react/button`. Traps
 ## Examples
 Default: `docs/system/examples/button/default.tsx`.
 
-Real uses, 47 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
+Real uses, 57 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
 - Sales detail drawer, the migration's first screens: Save changes `app/(app)/sales/sale-detail-panel.tsx:74`, the void confirm `app/(app)/sales/sale-detail-panel.tsx:135` (`destructive-solid`) and the tab's save `app/(app)/sales/sale-detail-tabs.tsx:60`, all `size="control"` with `loading` in place of SubmitButton.
 - Credits drawer, Write off on a credit item that owes under ₦1: `components/credits/credit-item-card.tsx:81` (`outline`, default size, matching the item's 32px Pay and Extend buttons).
 - Credits, flagged credit reviews: View review on an item under review `components/credits/credit-item-card.tsx:91` (`outline`, default size, beside Write off), and the review drawer's Approve, Approve another action and Reject `components/credits/credit-review-drawer.tsx:69`, `components/credits/credit-review-drawer.tsx:70`, `components/credits/credit-review-drawer.tsx:71` (`size="control"`; Approve `default`, the other two `outline`).
@@ -380,7 +380,7 @@ export default function ButtonAsLink() {
 | `size?` | `"default" \| "xs" \| "sm" \| "lg" \| "control" \| "icon" \| "icon-xs" \| "icon-sm" \| "icon-lg"` | `"default"` |  |
 | `variant?` | `"default" \| "outline" \| "secondary" \| "ghost" \| "destructive" \| "destructive-solid" \| "link"` | `"default"` |  |
 
-Also accepts: .pnpm props (290).
+Also accepts: @base-ui/react props (className, focusableWhenDisabled, nativeButton, render); native element attributes from React's types.
 
 gen-docs writes the table from `ButtonPrimitive.Props` and `VariantProps<typeof buttonVariants>`.
 - `variant`: defaults to `default`.

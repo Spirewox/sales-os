@@ -15,7 +15,7 @@ Foundation: `shadcn textarea (base-nova, base)`. Traps checked: `trap/color-only
 ## Examples
 Default: `docs/system/examples/textarea/default.tsx`.
 
-Real uses, 4 call sites: three in the flagged credit review forms (the flag details `components/credits/flag-credit-form.tsx:61`, and the reviewer's notes `components/credits/credit-review-drawer.tsx:166` and `components/credits/credit-review-drawer.tsx:185`), and the Ask question box `app/(app)/analytics/explore-ask.tsx:220`, which grows with the text. Elsewhere the app draws 14 raw native textareas (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:160`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
+Real uses, 5 call sites: three in the flagged credit review forms (the flag details `components/credits/flag-credit-form.tsx:61`, and the reviewer's notes `components/credits/credit-review-drawer.tsx:166` and `components/credits/credit-review-drawer.tsx:185`), the Ask question box `app/(app)/analytics/explore-ask.tsx:225`, which grows with the text, and Bola's question box `components/assistant/assistant.tsx:222`. Elsewhere the app draws 14 raw native textareas (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:160`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
 
 ### Example files
 | File | Covers | Caption |
@@ -130,7 +130,7 @@ export default function TextareaStates() {
 <!-- Props generated from components/ui/textarea.tsx with TypeScript by scripts/props-table.mjs -->
 No props of its own.
 
-Also accepts: .pnpm props (294).
+Also accepts: native element attributes from React's types.
 
 gen-docs writes the table from `React.ComponentProps<'textarea'>`. Textarea adds no props of its own.
 - `className`: overrides the field classes, such as a taller `min-h-28` for a long message.

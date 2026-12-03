@@ -17,6 +17,7 @@ import { buildReport } from './reports';
 import { deleteSavedReport, saveReport, updateSavedReport } from './saved-reports';
 import { mockFieldValues, runMockExplore, type ExploreBody, type ExploreContext } from './explore';
 import { askInThread, createAskStore, getThread, listThreads, updateThread } from './ask';
+import { mockAssistantHelp } from './assistant';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
 
@@ -621,11 +622,16 @@ const GET_ROUTES: Route[] = [
 
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
   // Ask: agent-shaped answers from the sample sales, and the persona's saved threads (no model called).
-  if (path === 'insights/ask' || path.startsWith('insights/ask/')) {
+  if (path === 'insights/ask' || path.startsWith('insights/ask/') || path === 'insights/assistant') {
     const u = currentMockUser();
     const asker = { id: u.id, name: u.name, permissions: u.permissions, isAdmin: u.roleName === 'company_admin' };
     const notFound = { status: 404, data: { message: 'Thread not found' } };
-    if (method === 'post' && path === 'insights/ask') {
+    // Bola: help and greetings without data; data questions go on to the Ask answer, in a saved thread.
+    if (method === 'post' && path === 'insights/assistant') {
+      const help = mockAssistantHelp(String((body as { question?: unknown } | null)?.question ?? ''), u.permissions);
+      if (help) return { status: 200, data: ok({ ...help, thread_id: '' }) };
+    }
+    if (method === 'post' && (path === 'insights/ask' || path === 'insights/assistant')) {
       const b = (body ?? {}) as Record<string, unknown>;
       const scope = new URLSearchParams(['hub_id', 'period', 'date_from', 'date_to'].flatMap((k) => (typeof b[k] === 'string' ? [[k, b[k] as string]] : [])));
       const ctx: ExploreContext = { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h ?? undefined) };
