@@ -30,6 +30,7 @@ export const ALL_PERMISSIONS = [
   'suppliers.manage_terms',
   'suppliers.mark_statement_paid',
   'suppliers.manage_portal',
+  'suppliers.edit_bank',
   'customers.view',
   'customers.create',
   'customers.edit',
@@ -124,6 +125,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'suppliers.manage_terms', label: 'Set partner terms and commission' },
       { key: 'suppliers.mark_statement_paid', label: 'Record partner payments' },
       { key: 'suppliers.manage_portal', label: 'Give suppliers portal access' },
+      { key: 'suppliers.edit_bank', label: 'Edit supplier bank details' },
     ],
   },
   {
@@ -214,6 +216,7 @@ export const PERMISSION_MAP: Record<Permission, string> = {
   'suppliers.manage_terms': 'manage_supplier_terms',
   'suppliers.mark_statement_paid': 'record_partner_payments',
   'suppliers.manage_portal': 'manage_supplier_portal',
+  'suppliers.edit_bank': 'edit_supplier_bank',
   'customers.view': 'view_customers',
   'customers.create': 'add_customer',
   'customers.edit': 'edit_customer',

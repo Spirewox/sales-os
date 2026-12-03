@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useRecordStatementPayment, type PartnerStatement } from '@/hooks/use-queries';
 import type { Supplier } from '@/types';
-import { formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { lagosDay } from '@/lib/period';
 import { statementMonthLabel } from '@/lib/exports/statements';
 import { DateField, FormField, FormSection, FormSheet } from '@/components/app';
@@ -43,6 +43,18 @@ export function StatementPaymentForm({ supplier, statement, onClose }: Readonly<
       submitting={record.isPending}
       disabledReason={disabledReason}
     >
+      <FormSection title="Pay into">
+        {supplier.bank ? (
+          <dl className="grid grid-cols-3 gap-x-3 gap-y-1 rounded-xl border bg-muted/20 p-3 text-sm">
+            <dt className="text-muted-foreground">Bank</dt><dd className="col-span-2">{supplier.bank.bankName}</dd>
+            <dt className="text-muted-foreground">Account</dt><dd className="col-span-2 font-mono">{supplier.bank.accountNumber}</dd>
+            <dt className="text-muted-foreground">Name</dt><dd className="col-span-2">{supplier.bank.accountName}</dd>
+            {supplier.bank.updatedAt && <dd className="col-span-3 text-xs text-muted-foreground">Last changed {formatDate(supplier.bank.updatedAt)}{supplier.bank.updatedBy ? ` by ${supplier.bank.updatedBy}` : ''}</dd>}
+          </dl>
+        ) : (
+          <p role="alert" className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm text-warning">{supplier.name} has no bank details yet. Ask them to complete their profile in the supplier portal before you pay.</p>
+        )}
+      </FormSection>
       <FormSection title="Payment">
         <FormField label="Amount paid (₦)" htmlFor="statement-pay-amount" required hint="Less than the balance records a part payment." error={tooMuch ? `More than the ${formatMoney(statement.balance)} still owed.` : null}>
           <Input id="statement-pay-amount" type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={tooMuch || undefined} data-autofocus />

@@ -593,6 +593,13 @@ export interface Supplier {
   commissionPct?: number;
   /** Partners: unpaid balance of Due and Part paid statements. */
   owed?: number;
+  /** The supplier's own profile, completed when onboarded. */
+  registrationNumber?: string;
+  tin?: string;
+  bank?: { bankName: string; accountNumber: string; accountName: string; updatedAt?: string; updatedBy?: string };
+  bankHistory?: { changedAt: string; changedBy: string; byKind: 'supplier' | 'staff'; bankName: string; oldLast4?: string; newLast4: string }[];
+  /** Business, main contact and bank details all present. */
+  profileComplete: boolean;
 }
 
 export interface SupplierIssue {

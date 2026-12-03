@@ -54,6 +54,7 @@ export function supplierColumns(): Column<SupplierRow>[] {
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span className="truncate">{s.name}</span>
             {!s.isActive && <StatusBadge tone="neutral">Inactive</StatusBadge>}
+            {s.isActive && !s.profileComplete && <StatusBadge tone="warning">Profile incomplete</StatusBadge>}
           </span>
           <span className="truncate text-xs font-normal text-muted-foreground">
             <span className="font-mono">{s.code || '-'}</span>

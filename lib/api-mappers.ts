@@ -1,3 +1,4 @@
+import { profileComplete } from '@/lib/supplier-profile';
 import {
   ApiHub,
   ApiCustomer,
@@ -411,6 +412,14 @@ export function mapSupplier(s: ApiSupplier, hubMap?: Record<string, string>): Su
     terms: s.terms === 'partner' ? 'partner' : 'upfront',
     commissionPct: s.terms === 'partner' ? s.commission_pct : undefined,
     owed: typeof s.owed === 'number' ? s.owed : undefined,
+    registrationNumber: s.registration_number,
+    tin: s.tin,
+    bank: s.bank ? { bankName: s.bank.bank_name, accountNumber: s.bank.account_number, accountName: s.bank.account_name, updatedAt: s.bank.updated_at, updatedBy: s.bank.updated_by } : undefined,
+    bankHistory: s.bank_history?.map((h) => ({ changedAt: h.changed_at, changedBy: h.changed_by, byKind: h.by_kind, bankName: h.bank_name, oldLast4: h.old_last4, newLast4: h.new_last4 })),
+    profileComplete: profileComplete({
+      businessName: s.business_name ?? s.name, address: s.address, contactPerson: s.contact_person, phone: s.phone, email: s.email,
+      bankName: s.bank?.bank_name, accountNumber: s.bank?.account_number, accountName: s.bank?.account_name,
+    }),
   };
 }
 

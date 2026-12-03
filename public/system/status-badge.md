@@ -13,7 +13,7 @@ Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TON
 ## Examples
 Default: `docs/system/examples/status-badge/default.tsx`.
 
-Real uses, 113 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists 91 lines, some holding 2 tags; the check counts tags).
+Real uses, 116 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists 91 lines, some holding 2 tags; the check counts tags).
 
 - Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:63`, `app/(app)/sales/sale-detail-panel.tsx:91`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
 - Stock table and product drawer, stock domain: `app/(app)/inventory/stock-tab.tsx:102`, `app/(app)/inventory/product-drawer.tsx:93`, `app/(app)/analytics/inventory-tab.tsx:123`

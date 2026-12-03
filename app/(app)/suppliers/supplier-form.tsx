@@ -10,6 +10,8 @@ import { FormField, FormSection, FormSheet, Segmented, fieldClass } from '@/comp
 import { usePermissions } from '@/hooks/use-permissions';
 import { Input } from '@/components/ui/input';
 import { DEFAULT_COMMISSION, SUPPLIER_TERMS_LABEL, commissionError, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
+import { NIGERIAN_BANKS, profileErrors, supplierBankBody } from '@/lib/supplier-profile';
+import { FilterSelect } from '@/components/filter-select';
 import { cn } from '@/lib/utils';
 import { StarRatingInput } from './star-rating';
 import { BUSINESS_TYPES, PAYMENT_TERMS, supplierPayload, toggleCategory } from './supplier-utils';
@@ -49,18 +51,26 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
   const terms: SupplierTerms = form.terms ?? 'upfront';
   const termsChanged = isEdit && terms !== supplier!.terms;
   const commissionProblem = terms === 'partner' ? commissionError(form.commissionPct) : null;
+  // Bank details: only with "Edit supplier bank details". A change is emailed to the supplier and kept in a history.
+  const canEditBank = can('suppliers.edit_bank');
+  const [bank, setBank] = useState(() => ({ bankName: supplier?.bank?.bankName, accountNumber: supplier?.bank?.accountNumber, accountName: supplier?.bank?.accountName }));
+  const bankTouched = bank.bankName !== supplier?.bank?.bankName || bank.accountNumber !== supplier?.bank?.accountNumber || bank.accountName !== supplier?.bank?.accountName;
+  const bankErrors = profileErrors(bank);
+  const bankProblem = canEditBank && bankTouched && (bank.bankName || bank.accountNumber || bank.accountName)
+    ? bankErrors.bankName ?? bankErrors.accountNumber ?? bankErrors.accountName ?? null
+    : null;
 
   // Hubs may load after the sheet opens: fall back to the first active one.
   const hubId = form.hubId || hubs.find((h) => h.name === form.location)?.id || (isEdit ? undefined : activeHubs[0]?.id);
   const name = form.name?.trim() ?? '';
   const duplicate = !!name && existing.some((s) => s.id !== supplier?.id && s.name.toLowerCase() === name.toLowerCase());
-  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : commissionProblem;
+  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : commissionProblem ?? bankProblem;
   const pending = createSupplier.isPending || updateSupplier.isPending;
 
   const submit = () => {
     if (disabledReason || pending) return;
     // Terms go only from someone allowed to set them, so an edit by anyone else isn't refused for it.
-    const body = supplierPayload(form, hubId, canSetTerms);
+    const body = { ...supplierPayload(form, hubId, canSetTerms), ...(bankTouched ? supplierBankBody(bank, canEditBank) : {}) };
     if (supplier) {
       updateSupplier.mutate({ id: supplier.id, ...body }, {
         onSuccess: (updated) => { toast.success('Supplier updated.'); onSaved?.(updated); onClose(); },
@@ -188,6 +198,34 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
           </div>
         </div>
       </FormSection>
+
+      <FormSection title="Registration" description="The supplier can also fill these in from their portal." optional defaultOpen={!!(supplier?.registrationNumber || supplier?.tin)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="CAC registration number" htmlFor={`${id}-rc`}>
+            <Input id={`${id}-rc`} value={form.registrationNumber ?? ''} onChange={(e) => patch({ registrationNumber: e.target.value })} />
+          </FormField>
+          <FormField label="TIN" htmlFor={`${id}-tin`}>
+            <Input id={`${id}-tin`} value={form.tin ?? ''} onChange={(e) => patch({ tin: e.target.value })} />
+          </FormField>
+        </div>
+      </FormSection>
+
+      {canEditBank && (
+        <FormSection title="Bank details" description="Where Fudfarmer pays them. Suppliers usually enter these in their portal. A change is emailed to the supplier." optional defaultOpen={!!supplier?.bank}>
+          <FormField label="Bank" htmlFor={`${id}-bank`}>
+            <FilterSelect id={`${id}-bank`} value={bank.bankName || 'none'} onChange={(v) => setBank((b) => ({ ...b, bankName: v === 'none' ? undefined : v }))} options={[{ value: 'none', label: 'Choose the bank' }, ...NIGERIAN_BANKS.map((b) => ({ value: b, label: b }))]} />
+          </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Account number" htmlFor={`${id}-account`} hint="10 digits.">
+              <Input id={`${id}-account`} inputMode="numeric" autoComplete="off" value={bank.accountNumber ?? ''} onChange={(e) => setBank((b) => ({ ...b, accountNumber: e.target.value }))} />
+            </FormField>
+            <FormField label="Account name" htmlFor={`${id}-account-name`}>
+              <Input id={`${id}-account-name`} value={bank.accountName ?? ''} onChange={(e) => setBank((b) => ({ ...b, accountName: e.target.value }))} />
+            </FormField>
+          </div>
+          {bankProblem && <p role="alert" className="text-xs text-destructive">{bankProblem}</p>}
+        </FormSection>
+      )}
 
       <FormSection title="Notes" optional defaultOpen={isEdit && !!supplier?.notes}>
         <FormField label="Notes" htmlFor={`${id}-notes`}>
