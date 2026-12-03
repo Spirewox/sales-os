@@ -163,3 +163,38 @@ test('stock value counts owned stock at cost; partner stock is shown apart at sh
   ]);
   assert.deepEqual(out, { cost: 4000, retail: 5000, partnerShelf: 30000 });
 });
+
+test('#5 supplier body leaves terms out for someone who may not set them', async () => {
+  const { partnerSupplierBody } = await import('./partner-suppliers');
+  assert.deepEqual(partnerSupplierBody('partner', 20, false), {});
+});
+
+test('#8 list price follows the unit actually sold', async () => {
+  const { listUnitPriceForSaleUnit } = await import('./partner-suppliers');
+  const carton = { unitOfMeasure: 'Cartons', baseSellingPrice: 4500, cartonPrice: 85000 };
+  assert.equal(listUnitPriceForSaleUnit(carton, 'Carton'), 85000);
+  assert.equal(listUnitPriceForSaleUnit(carton, 'Kg'), 4500);
+  assert.equal(listUnitPriceForSaleUnit(carton, undefined), 85000);
+  const kg = { unitOfMeasure: 'Kg', baseSellingPrice: 7500, cartonPrice: 140000 };
+  assert.equal(listUnitPriceForSaleUnit(kg, 'Carton'), 140000);
+  assert.equal(listUnitPriceForSaleUnit(kg, 'Kg'), 7500);
+  assert.equal(listUnitPriceForSaleUnit({ unitOfMeasure: 'Units', baseSellingPrice: 500 }, undefined), 500);
+});
+
+test('#7 statement quantities keep decimals and are summed per unit', async () => {
+  const { unitsByUnit } = await import('./partner-suppliers');
+  const l = (quantity: number, unit: string) => ({ quantity, unit }) as never;
+  assert.equal(unitsByUnit([l(2.5, 'Kg'), l(1.25, 'Kg'), l(3, 'Cartons'), l(0, '')]), '3.75 Kg, 3 Cartons');
+});
+
+test('#6 a bulk stock update follows the partner stock rules', async () => {
+  const { batchMoveError } = await import('./partner-suppliers');
+  const cat = { name: 'Smoked Catfish', partnerSupplierId: 's' };
+  const hake = { name: 'Hake Fish' };
+  assert.equal(batchMoveError('PURCHASE', [{ item: hake, quantity: 2 }, { item: cat, quantity: 3 }]), 'Smoked Catfish is a partner product. Receive it from the partner instead.');
+  assert.equal(batchMoveError('CONSIGNMENT_IN', [{ item: hake, quantity: 2 }]), 'Hake Fish is not a partner product.');
+  assert.match(batchMoveError('ADJUSTMENT', [{ item: cat, quantity: -1 }]) ?? '', /^Give a reason/);
+  assert.equal(batchMoveError('ADJUSTMENT', [{ item: cat, quantity: -1 }], 'Damaged'), null);
+  assert.equal(batchMoveError('PURCHASE', [{ item: hake, quantity: 2 }]), null);
+  assert.equal(batchMoveError('TRANSFER', [{ item: cat, quantity: 2 }]), null);
+});

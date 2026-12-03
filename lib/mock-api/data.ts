@@ -23,7 +23,7 @@ import type {
 } from '@/types/api';
 import type { CrmNotification } from '@/lib/kitchen-types';
 import { PRODUCT_CATEGORY_COLORS } from '@/lib/product-categories';
-import { partnerPayout, shelfUnitPrice, statementMonth, type StatementPayment } from '@/lib/partner-suppliers';
+import { listUnitPriceForSaleUnit, partnerPayout, shelfUnitPrice, statementMonth, type StatementPayment } from '@/lib/partner-suppliers';
 
 // ── Seeded RNG so the data is stable across reloads ─────────────────────────
 let seed = 20261120;
@@ -643,7 +643,8 @@ for (let i = 0; i < 32; i++) {
   const p = i === 7 ? partnerProducts[1] : pick(partnerProducts);
   const cust = pick(customers);
   const qty = p.unit_of_measure === 'Cartons' ? int(1, 3) : p.unit_of_measure === 'Units' ? int(5, 40) : int(1, 8);
-  const shelf = shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price });
+  // Sold in the stock unit, so the list price is the price for that unit.
+  const shelf = listUnitPriceForSaleUnit({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }, p.unit_of_measure === 'Cartons' ? 'Carton' : undefined);
   const gross = qty * shelf;
   const discount = chance(0.15) ? round(gross * 0.05) : 0;
   const amount = gross - discount;

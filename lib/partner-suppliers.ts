@@ -189,9 +189,25 @@ export function partnerMarginPct(item: { partnerSupplierId?: string; commissionP
   return effectiveCommission(item, { commissionPct: supplierCommission });
 }
 
-/** The terms part of a supplier create or update body. */
-export function partnerSupplierBody(terms: SupplierTerms, commissionPct?: number): { terms: SupplierTerms; commission_pct?: number } {
+/** The terms part of a supplier create or update body; nothing when the person may not set terms. */
+export function partnerSupplierBody(terms: SupplierTerms, commissionPct?: number, canSetTerms = true): { terms?: SupplierTerms; commission_pct?: number } {
+  if (!canSetTerms) return {};
   return terms === 'partner' ? { terms, commission_pct: commissionPct ?? DEFAULT_COMMISSION } : { terms: 'upfront' };
+}
+
+/** The list price of one unit as sold: by the carton at the carton price, by the kg (or base unit) at the base price. */
+export function listUnitPriceForSaleUnit(item: { unitOfMeasure?: string; baseSellingPrice?: number; cartonPrice?: number }, saleUnit?: string): number {
+  const unit = (saleUnit ?? '').toLowerCase();
+  if (unit === 'carton' || unit === 'cartons') return item.cartonPrice ?? 0;
+  if (unit) return item.baseSellingPrice ?? 0;
+  return shelfUnitPrice(item);
+}
+
+/** "3.75 Kg, 3 Cartons": a statement's quantities summed per unit, decimals kept. */
+export function unitsByUnit(lines: Pick<StatementLine, 'quantity' | 'unit'>[]): string {
+  const by = new Map<string, number>();
+  for (const l of lines) if (l.unit && l.quantity) by.set(l.unit, (by.get(l.unit) ?? 0) + l.quantity);
+  return [...by.entries()].map(([u, n]) => `${Math.round(n * 100) / 100} ${u}`).join(', ');
 }
 
 /** "Partner · 15%" or "Pay up front". */
@@ -287,4 +303,24 @@ export function stockValueSplit(items: (ShelfItem & { avgUnitCost?: number })[])
     retail += onHand * shelfUnitPrice(i);
   }
   return { cost: money(cost), retail: money(retail), partnerShelf: partnerStockAtShelf(items) };
+}
+
+/**
+ * The partner stock rules for a movement of one or more products: partner products are received, never purchased;
+ * owned products can't be received from a partner; partner stock removed by an adjustment needs a reason, since it is
+ * paid to the partner as a loss. Used by every stock form and the mock API.
+ */
+export function batchMoveError(
+  type: string,
+  rows: { item: { name: string; partnerSupplierId?: string }; quantity: number }[],
+  reason?: string,
+): string | null {
+  const t = String(type).toUpperCase();
+  for (const { item, quantity } of rows) {
+    if (!quantity) continue;
+    if (t === 'PURCHASE' && item.partnerSupplierId) return `${item.name} is a partner product. Receive it from the partner instead.`;
+    if ((t === 'CONSIGNMENT_IN' || t === 'CONSIGNMENT_RETURN') && !item.partnerSupplierId) return `${item.name} is not a partner product.`;
+    if (t === 'ADJUSTMENT' && item.partnerSupplierId && quantity < 0 && !reason?.trim()) return 'Give a reason: partner stock lost in our care is paid to the partner.';
+  }
+  return null;
 }

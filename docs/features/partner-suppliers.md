@@ -77,7 +77,7 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is designed in the
   - a month with some payment is **Part paid**
   - a month paid in full is **Paid**
 - **The list** shows Month, Status, Owed, Paid, Balance and Paid on. Opening a month shows:
-  - totals: Units, Sales value at shelf price, Commission, Owed
+  - totals: Sales (with the quantity sold per unit, decimals kept), Sales value at shelf price, Commission, Owed
   - the payments
   - the lines: date, product, quantity, sales value, commission and payout. Losses and adjustments are labelled
 - **Record payment** (for *Record partner payments*): amount (the balance, or less for a part payment), paid on,
@@ -100,7 +100,8 @@ All of these live in `lib/partner-suppliers.ts` (tested).
 
 - **Commission:** 15 to 100 (`commissionError`). A product's own rate overrides the partner's (`effectiveCommission`).
 - **What we owe for a sale line:** the list price for the unit sold × quantity × (1 − commission), to 2 places
-  (`partnerPayout`).
+  (`partnerPayout`). The list price follows the sale unit: by the carton at the carton price, by the kg at the base
+  price (`listUnitPriceForSaleUnit`).
   - FudFarmer absorbs discounts: the payout uses the shelf price, not the price charged.
   - The line's **cost is the payout**, so gross profit on a partner line is our commission, and every existing profit
     figure stays right.
@@ -108,8 +109,13 @@ All of these live in `lib/partner-suppliers.ts` (tested).
   the sale, not when the customer pays; we carry the collection risk.
 - **Statements** (`buildStatement`):
   - Open while the month runs, then Due, Part paid or Paid by payments
-  - a sale voided after its month is Paid stays on that statement and is reversed as an **adjustment** on the open
-    month (`lateAdjustments`); a Paid statement never changes
+  - a sale voided after its month was **Paid** stays on that statement and is reversed as an **adjustment** in the
+    month it was voided, where it stays (`lateAdjustments`); a Paid statement never changes
+  - a sale voided while its month was still owed (Open, Due or Part paid) simply drops off that statement
+  - a month that ends owing less than nothing (a reversal with no sales against it) carries the amount to the next
+    month as "Carried from …" (`carryNegativeBalances`)
+  - statements follow the partner's sales, so a partner later switched to Pay up front keeps its statements and Owed
+    figure until they are settled
 - **Losses:** partner stock removed by an adjustment (theft, damage, count shortfall) is a **Loss** line at shelf
   price less commission. Stock returned to the partner is not paid for.
 - **Changing kind:** a product changes between owned and partner only with no stock at any location
@@ -122,16 +128,19 @@ All of these live in `lib/partner-suppliers.ts` (tested).
 | Item | Shape and behaviour |
 |------|---------------------|
 | `ApiSupplier.terms` | `'upfront' \| 'partner'`. Existing suppliers `upfront`. `GET suppliers?terms=` filters. |
-| `ApiSupplier.commission_pct` | Partners only, 15 to 100. 400 "Commission must be at least 15%." / "Commission cannot be more than 100%." on `POST`/`PATCH suppliers`. Needs `manage_supplier_terms`. |
-| `ApiSupplier.owed` | Partners only, read only: the unpaid balance of Due and Part paid statements. `GET suppliers` summary gains `owed_to_partners`. |
+| `ApiSupplier.commission_pct` | Partners only, 15 to 100. 400 "Commission must be at least 15%." / "Commission cannot be more than 100%." on `POST`/`PATCH suppliers`. `terms` and `commission_pct` need `manage_supplier_terms`; the form leaves both out for anyone without it. |
+| `ApiSupplier.owed` | Read only, on any supplier with partner sales (a partner switched to pay up front included): the unpaid balance of Due and Part paid statements. `GET suppliers` summary gains `owed_to_partners`. |
 | `ApiProduct.partner_supplier_id`, `partner_supplier_name` | Set on a partner product. Accepted on `POST inventory` and `PATCH inventory/:id` with `avg_unit_cost: 0`. |
 | `ApiProduct.commission_pct` | Optional own rate (null uses the partner's). `partner_commission_pct` is read only, the partner's current rate. |
 | `ApiProduct.allow_credit`, `compare_with_sku` | Boolean, default false; an owned SKU or null. |
 | Movement types `CONSIGNMENT_IN`, `CONSIGNMENT_RETURN` | On `POST inventory/stock-logs`. `unit_cost` 0, `unit_price` the shelf price, `supplier_id` the partner. Returns carry `reason` and a negative quantity. 400 on `PURCHASE` of a partner product ("Smoked Catfish is a partner product. Receive it from the partner instead.") and on `CONSIGNMENT_*` for an owned product. |
-| Adjustments of partner stock | A reduction needs a reason (400 "Give a reason: partner stock lost in our care is paid to the partner."). Each adds a loss line to that month's statement. |
-| Sale lines | Partner lines record `partner_supplier_id`, `commission_pct`, `partner_payout` at the time of sale; `unit_cost` = payout ÷ quantity. |
+| Adjustments of partner stock | A reduction needs a reason (400 "Give a reason: partner stock lost in our care is paid to the partner."), sent as `reason` on `inventory/stock-logs` or in `notes` on `inventory/batch`. Each adds a loss line to that month's statement. |
+| `POST inventory/batch` | The same partner rules as `inventory/stock-logs`, for every row in `updates`: no `PURCHASE` of a partner product, no `CONSIGNMENT_*` for an owned one, a reason for reducing partner stock. |
+| Sale lines | Partner lines record `partner_supplier_id`, `commission_pct`, `partner_payout` at the time of sale, from the list price for the sale unit; `unit_cost` = payout ÷ quantity. |
+| `PATCH sales/:id` | Recomputes `partner_payout` from the edited quantity and unit. A change to a sale in a Paid month leaves that statement as it was and adds the difference as an adjustment in the month of the edit. |
+| `ApiSale.voided_at` | When a sale was voided. The reversal of a partner sale voided after its month was Paid lands in that month and never moves; `updatedAt` must not be used. |
 | Credit rule | `POST sales` (and `sales/import/validate` rows) with a payment mode other than Full Payment and a partner product without `allow_credit`: 400 with the message above. A till sale that syncs after being sold offline is accepted and flagged `credit_without_consent: true`. |
-| `GET suppliers/:id/statements` | `{ data: Statement[] }`, newest first, without `lines`, current month included. Empty for pay up front. |
+| `GET suppliers/:id/statements` | `{ data: Statement[] }`, newest first, without `lines`, current month included. Empty for a supplier with no partner sales. |
 | `GET suppliers/:id/statements/:yyyy-mm` | `{ data: Statement }` with `lines`. |
 | `Statement` | `{ month, status: 'Open' \| 'Due' \| 'Part paid' \| 'Paid', lines: Line[], units, salesValue, commission, owed, paid, balance, payments: { id, amount, paidOn, reference, note?, recordedBy? }[] }` (camelCase, as saved reports). |
 | `Line` | `{ kind: 'sale' \| 'loss' \| 'adjustment', date, saleId?, productId, productName, quantity, unit, shelfPrice, salesValue, commissionPct, commission, payout, location?, flag?: 'credit_without_consent', note? }` |

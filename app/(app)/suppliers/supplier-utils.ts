@@ -41,7 +41,7 @@ export const toggleCategory = (list: ProductCategory[] | undefined, cat: Product
   (list || []).includes(cat) ? (list || []).filter((c) => c !== cat) : [...(list || []), cat];
 
 /** API body for create and update. */
-export function supplierPayload(form: Partial<Supplier>, hubId: string | undefined) {
+export function supplierPayload(form: Partial<Supplier>, hubId: string | undefined, canSetTerms = true) {
   return {
     name: form.name?.trim(),
     business_name: form.businessName?.trim() || undefined,
@@ -56,7 +56,7 @@ export function supplierPayload(form: Partial<Supplier>, hubId: string | undefin
     lead_time_days: form.leadTimeDays,
     rating: form.rating,
     notes: form.notes?.trim() || undefined,
-    ...partnerSupplierBody(form.terms ?? 'upfront', form.commissionPct),
+    ...partnerSupplierBody(form.terms ?? 'upfront', form.commissionPct, canSetTerms),
   };
 }
 

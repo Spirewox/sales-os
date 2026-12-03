@@ -5,7 +5,7 @@
  */
 import type { ApiProduct, ApiSale, ApiStockLog, ApiSupplier } from '@/types/api';
 import {
-  buildStatement, carryNegativeBalances, commissionError, lagosDayOf, lateAdjustments, partnerCreditError, shelfUnitPrice, statementMonth,
+  batchMoveError, buildStatement, carryNegativeBalances, commissionError, lagosDayOf, lateAdjustments, partnerCreditError, shelfUnitPrice, statementMonth,
   type Statement, type StatementLine, type StatementPayment,
 } from '../partner-suppliers';
 
@@ -51,17 +51,17 @@ export function saveSupplier(list: ApiSupplier[], id: string | null, body: Recor
 
 const isPartnerProduct = (p?: ApiProduct) => !!p?.partner_supplier_id;
 
-/** POST inventory/stock-logs: the partner rules a movement must follow. */
-export function checkStockMove(products: ApiProduct[], body: { item_id?: string; type?: string; quantity?: number; reason?: string }): string | null {
-  const p = products.find((x) => x._id === body.item_id);
-  if (!p) return null;
-  const type = String(body.type ?? '').toUpperCase();
-  if (type === 'PURCHASE' && isPartnerProduct(p)) return `${p.name} is a partner product. Receive it from the partner instead.`;
-  if ((type === 'CONSIGNMENT_IN' || type === 'CONSIGNMENT_RETURN') && !isPartnerProduct(p)) return `${p.name} is not a partner product.`;
-  if (type === 'ADJUSTMENT' && isPartnerProduct(p) && Number(body.quantity) < 0 && !body.reason?.trim()) {
-    return 'Give a reason: partner stock lost in our care is paid to the partner.';
-  }
-  return null;
+/** POST inventory/stock-logs and POST inventory/batch: the partner rules a movement must follow. */
+export function checkStockMove(
+  products: ApiProduct[],
+  body: { item_id?: string; type?: string; quantity?: number; reason?: string; notes?: string; updates?: { item_id?: string; quantity?: number }[] },
+): string | null {
+  const moves = body.updates ?? [{ item_id: body.item_id, quantity: body.quantity }];
+  const rows = moves.flatMap((m) => {
+    const p = products.find((x) => x._id === m.item_id);
+    return p ? [{ item: { name: p.name, partnerSupplierId: p.partner_supplier_id }, quantity: Number(m.quantity) || 0 }] : [];
+  });
+  return batchMoveError(String(body.type ?? ''), rows, body.reason ?? body.notes);
 }
 
 /** POST sales: refuse credit on partner products the partner hasn't agreed to sell on credit. */

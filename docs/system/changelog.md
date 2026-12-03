@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Keep late-void reversals in the month they happen, carry negative months, keep statements for switched partners (`47bbefd`)
 - Keep partner stock out of stock value and show it beside it (`f7414d0`)
 - Add partner statements (`f9780ea`)
 - Stock partner products (`e6447d4`)

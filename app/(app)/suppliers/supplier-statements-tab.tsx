@@ -7,7 +7,8 @@ import { useExport } from '@/hooks/use-export';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { Supplier } from '@/types';
 import { formatCount, formatDate, formatMoney, formatMoneyShort } from '@/lib/format';
-import type { StatementLine, StatementStatus } from '@/lib/partner-suppliers';
+import { unitsByUnit, type StatementLine, type StatementStatus } from '@/lib/partner-suppliers';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 import { STATEMENT_EXPORT_COLUMNS, statementMonthLabel, statementTitle } from '@/lib/exports/statements';
 import { Button } from '@/components/ui/button';
 import { DataTable, EmptyState, KpiStrip, RowAction, StatusBadge, type Column, type Tone } from '@/components/app';
@@ -86,7 +87,7 @@ function StatementView({ supplier, month, onBack }: Readonly<{ supplier: Supplie
         </span>
       ),
     },
-    { id: 'qty', header: 'Quantity', align: 'right', mobile: 'meta', sortValue: (l) => l.quantity, cell: (l) => <span className="whitespace-nowrap">{formatCount(l.quantity)} {l.unit}</span> },
+    { id: 'qty', header: 'Quantity', align: 'right', mobile: 'meta', sortValue: (l) => l.quantity, cell: (l) => (l.unit ? <span className="whitespace-nowrap">{formatStockQuantity(l.quantity, l.unit)} {l.unit}</span> : '-') },
     { id: 'value', header: 'Sales value', align: 'right', hideBelow: 'lg', sortValue: (l) => l.salesValue, cell: (l) => formatMoney(l.salesValue) },
     { id: 'commission', header: 'Commission', align: 'right', hideBelow: 'xl', sortValue: (l) => l.commission, cell: (l) => <span className="whitespace-nowrap">{formatMoney(l.commission)} <span className="text-xs text-muted-foreground">{l.commissionPct}%</span></span> },
     { id: 'payout', header: 'Payout', align: 'right', mobile: 'value', sortValue: (l) => l.payout, cell: (l) => <span className="font-medium">{formatMoney(l.payout)}</span> },
@@ -110,7 +111,8 @@ function StatementView({ supplier, month, onBack }: Readonly<{ supplier: Supplie
         label={`${title} totals`}
         loading={isLoading}
         cells={[
-          { label: 'Units', value: formatCount(st?.units ?? 0) },
+          // Kg, cartons and units don't add up, so the quantity sold is given per unit.
+          { label: 'Sales', value: formatCount(st?.lines.filter((l) => l.kind === 'sale').length ?? 0), detail: st ? unitsByUnit(st.lines) || 'Nothing sold' : undefined },
           { label: 'Sales value', value: formatMoneyShort(st?.salesValue ?? 0), detail: `${formatMoney(st?.salesValue ?? 0)} at shelf price` },
           { label: 'Commission', value: formatMoneyShort(st?.commission ?? 0), detail: `${formatMoney(st?.commission ?? 0)} kept by FudFarmer` },
           { label: 'Owed', value: formatMoneyShort(st?.owed ?? 0), detail: st && st.paid > 0 ? `${formatMoney(st.owed)}, ${formatMoney(st.paid)} paid` : `${formatMoney(st?.owed ?? 0)}, nothing paid yet` },

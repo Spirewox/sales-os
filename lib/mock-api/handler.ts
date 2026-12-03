@@ -677,7 +677,7 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     const res = recordStatementPayment(db, statementPay[1], statementPay[2], (body ?? {}) as Parameters<typeof recordStatementPayment>[3], currentMockUser().name, lagosDay(), () => db.newId('spay'));
     return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
   }
-  if (method === 'post' && path === 'inventory/stock-logs') {
+  if (method === 'post' && (path === 'inventory/stock-logs' || path === 'inventory/batch')) {
     const err = checkStockMove(db.products, (body ?? {}) as Parameters<typeof checkStockMove>[1]);
     if (err) return { status: 400, data: { message: err } };
   }

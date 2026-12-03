@@ -59,16 +59,17 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
 
   const submit = () => {
     if (disabledReason || pending) return;
-    const body = supplierPayload(form, hubId);
+    // Terms go only from someone allowed to set them, so an edit by anyone else isn't refused for it.
+    const body = supplierPayload(form, hubId, canSetTerms);
     if (supplier) {
       updateSupplier.mutate({ id: supplier.id, ...body }, {
         onSuccess: (updated) => { toast.success('Supplier updated.'); onSaved?.(updated); onClose(); },
-        onError: () => toast.error('Unable to update supplier.'),
+        onError: (err) => toast.error(err.message || 'Unable to update supplier.'),
       });
     } else {
       createSupplier.mutate(body, {
         onSuccess: () => { toast.success('Supplier added.'); onClose(); },
-        onError: () => toast.error('Unable to add supplier.'),
+        onError: (err) => toast.error(err.message || 'Unable to add supplier.'),
       });
     }
   };
