@@ -82,8 +82,14 @@ export const color = {
  * `pill` stays full. That is the documented exception and the only one:
  * buttons and status chips are pills, everything rectangular is 4, and a
  * reader can tell which from the shape alone.
+ *
+ * `sheet` is the two big structural curves — a bottom sheet's top edge and
+ * the green header's bottom edge. They were 28 and 26, and a lone 26pt
+ * sweep in an app where everything else is 4 reads as something nobody got
+ * round to rather than as emphasis. It is its own token because those two
+ * are a brand shape and may want to move independently later.
  */
-export const radius = { card: 4, pill: 999, tile: 4, chip: 4 } as const;
+export const radius = { card: 4, pill: 999, tile: 4, chip: 4, sheet: 4 } as const;
 
 /** 8-point grid. Every value divisible by 4; xl was 22, which was not. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

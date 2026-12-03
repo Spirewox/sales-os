@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
   plate: {
     maxHeight: '92%',
     backgroundColor: color.bg,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     overflow: 'hidden',
   },
   tall: { height: '92%' },
