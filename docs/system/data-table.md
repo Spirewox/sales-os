@@ -18,7 +18,7 @@ Foundation: hand-rolled on the native `table` element, with `Skeleton` from `com
 ## Examples
 Default: `docs/system/examples/data-table/default.tsx`.
 
-Real uses, 35 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, so 35 tables render in all.
+Real uses, 37 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, so 40 tables render in all.
 
 - Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:177`
 - Customers, server pages and server sort: `app/(app)/customers/page.tsx:219`
@@ -123,7 +123,7 @@ gen-docs writes the tables for DataTable, RowAction and TableFooter from the typ
 - `rule/data-table-right-figures`: When a column holds amounts, counts or percentages, set `align: "right"` on it instead of left-aligning figures, because right-aligned cells get `tabular-nums` (`components/app/data-table.tsx:202`), so digits line up down the column and do not jitter on re-sort. Evidence: principle platform: tabular figures in Geist, the visual rule "Figures use tabular-nums" in `app/globals.css:10`. Check: review.
   - Don't: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed) }`
   - Do: `{ id: "owed", header: "Owed", cell: (r) => money(r.owed), align: "right", mobile: "value" }`
-- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:190`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:77`, calls a supplier and is in the run report. Check: review.
+- `rule/data-table-whatsapp-contact`: When a row action contacts a customer, render `RowAction` with a WhatsApp `href`, `external` and the label "WhatsApp" instead of a `tel:` link labelled "Call", because customers are reached by WhatsApp only in this product. Evidence: app 2/2 customer-contact row actions use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:190`, and the one `tel:` RowAction, `app/(app)/suppliers/supplier-drawer.tsx:79`, calls a supplier and is in the run report. Check: review.
   - Don't: `<RowAction href={`tel:${r.phone}`}>Call</RowAction>`
   - Do: `<RowAction href={whatsAppHref(r.phone)} external ariaLabel={`WhatsApp ${r.customerName}`}>WhatsApp</RowAction>`
 

@@ -12,10 +12,11 @@ import { SupplierIssuesTab, type ResolveState } from './supplier-issues-tab';
 import { SupplierPerformanceTab } from './supplier-performance-tab';
 import { SupplierProductsTab } from './supplier-products-tab';
 import { SupplierPurchasesTab } from './supplier-purchases-tab';
+import { SupplierStatementsTab } from './supplier-statements-tab';
 import { logValue } from './supplier-utils';
 import { supplierTermsLabel } from '@/lib/partner-suppliers';
 
-type DrawerTab = 'purchases' | 'issues' | 'products' | 'performance' | 'details';
+type DrawerTab = 'purchases' | 'statements' | 'issues' | 'products' | 'performance' | 'details';
 
 /** One supplier: Call, Record purchase and Log issue up top; Edit and Deactivate in `⋯`. Purchases first. */
 export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Readonly<{
@@ -53,6 +54,7 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
 
   const tabs: SectionTab<DrawerTab>[] = [
     { id: 'purchases', label: isPartner ? 'Deliveries' : 'Purchases', count: purchases.length },
+    { id: 'statements', label: 'Statements', hidden: !isPartner },
     { id: 'issues', label: 'Issues', count: openIssues, countTone: 'warning' },
     { id: 'products', label: 'Products', count: productCount },
     { id: 'performance', label: 'Performance' },
@@ -95,6 +97,7 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
     >
       <SectionErrorBoundary label="Supplier details" resetKey={`${s.id}-${tab}`}>
         {tab === 'purchases' && <SupplierPurchasesTab purchases={purchases} loading={purchasesLoading} inventory={inventory} agentName={agentName} action={purchaseButton} partner={isPartner} />}
+        {tab === 'statements' && isPartner && <SupplierStatementsTab supplier={s} />}
         {tab === 'issues' && <SupplierIssuesTab issues={issues} loading={issuesLoading} inventory={inventory} canResolve={canResolve} resolve={resolve} setResolve={setResolve} action={issueButton} />}
         {tab === 'products' && <SupplierProductsTab purchases={purchases} inventory={inventory} />}
         {tab === 'performance' && (purchasesLoading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading purchases…</p> : <SupplierPerformanceTab purchases={purchases} partner={isPartner} />)}

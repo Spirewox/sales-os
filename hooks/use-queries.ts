@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient, keepPreviousData, useQueries } from '@tanstack/react-query';
+import type { Statement, StatementPayment } from '@/lib/partner-suppliers';
 import { useLayoutEffect } from 'react';
 import { HAS_API, requireApi } from '@/lib/require-api';
 import { submitBulkJob, waitForBulkJob } from '@/lib/bulk-jobs';
@@ -1960,6 +1961,50 @@ export function supplierIssueRows(raw: unknown): ApiSupplierIssue[] {
   if (Array.isArray(raw)) return raw as ApiSupplierIssue[];
   const data = (raw as { data?: unknown } | null)?.data;
   return Array.isArray(data) ? (data as ApiSupplierIssue[]) : [];
+}
+
+export type PartnerStatement = Statement & { payments: StatementPayment[] };
+
+/** A partner's monthly statements, newest first (no lines). Pay-up-front suppliers have none. */
+export function usePartnerStatements(supplierId: string | null) {
+  return useQuery({
+    queryKey: ['partnerStatements', supplierId],
+    enabled: !!supplierId,
+    queryFn: async (): Promise<Omit<PartnerStatement, 'lines'>[]> => {
+      if (!supplierId || !HAS_API) return [];
+      const raw = await axiosGet(`suppliers/${supplierId}/statements`, true) as { data?: Omit<PartnerStatement, 'lines'>[] };
+      return raw.data ?? [];
+    },
+  });
+}
+
+/** One month's statement with its lines and payments. */
+export function usePartnerStatement(supplierId: string | null, month: string | null) {
+  return useQuery({
+    queryKey: ['partnerStatement', supplierId, month],
+    enabled: !!supplierId && !!month,
+    queryFn: async (): Promise<PartnerStatement | null> => {
+      if (!supplierId || !month || !HAS_API) return null;
+      const raw = await axiosGet(`suppliers/${supplierId}/statements/${month}`, true) as { data?: PartnerStatement | null };
+      return raw.data ?? null;
+    },
+  });
+}
+
+/** Record a payment (or part payment) against a partner's statement. */
+export function useRecordStatementPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ supplierId, month, ...body }: { supplierId: string; month: string; amount: number; paid_on: string; reference: string; note?: string }) => {
+      const raw = await axiosPost(`suppliers/${supplierId}/statements/${month}/payments`, body, true) as { data?: PartnerStatement };
+      return raw.data ?? null;
+    },
+    onSuccess: (_d, vars) => {
+      qc.invalidateQueries({ queryKey: ['partnerStatements', vars.supplierId] });
+      qc.invalidateQueries({ queryKey: ['partnerStatement', vars.supplierId] });
+      qc.invalidateQueries({ queryKey: ['suppliers'] });
+    },
+  });
 }
 
 export function useSupplierIssues(supplierId: string | null) {
