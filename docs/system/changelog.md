@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Add the supplier portal screens (`fe46cd9`)
 - Add portal sign-in (`8e2e37a`)
 - Give suppliers portal access (`3aef239`)
 - Send supplier terms only with permission, apply partner rules to bulk stock updates, keep statement quantities exact, price payouts by sale unit (`a2d0542`)

@@ -1,9 +1,9 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { axiosGet, axiosPost } from '@/lib/api';
+import { axiosGet, axiosPost, axiosPut } from '@/lib/api';
 import { periodRange, type Period } from '@/lib/period';
-import type { PortalDelivery, PortalIssue, PortalMe, PortalOverview, PortalPerformance, PortalProduct } from '@/lib/portal';
+import type { PortalDelivery, PortalIssue, PortalMe, PortalOverview, PortalPerformance, PortalProduct, PortalProfile } from '@/lib/portal';
 import type { Statement } from '@/lib/partner-suppliers';
 import { portalSessionEnded } from '@/lib/portal-session';
 
@@ -101,3 +101,20 @@ export const usePortalPerformance = (p: Period) => useQuery(portalQuery<PortalPe
 export const usePortalIssues = () => useQuery(portalQuery<PortalIssue[]>(['issues'], 'portal/issues'));
 export const usePortalStatements = (enabled: boolean) => useQuery(portalQuery<Omit<PortalStatement, 'lines'>[]>(['statements'], 'portal/statements', enabled));
 export const usePortalStatement = (month: string | null) => useQuery(portalQuery<PortalStatement>(['statement', month], `portal/statements/${month}`, !!month));
+
+/** The supplier's own profile: business, main contact and bank details. */
+export const usePortalProfile = () => useQuery(portalQuery<PortalProfile>(['profile'], 'portal/profile'));
+
+export type PortalProfileBody = {
+  business_name: string; business_type?: string; address: string; registration_number?: string; tin?: string;
+  contact_person: string; phone: string; email: string; bank: { bank_name: string; account_number: string; account_name: string };
+};
+
+/** Save the profile. Changes apply straight away; a bank change is emailed to the supplier. */
+export function useSavePortalProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: PortalProfileBody) => unwrap<PortalProfile>(await axiosPut('portal/profile', body, true)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}

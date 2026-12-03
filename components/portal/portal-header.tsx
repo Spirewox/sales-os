@@ -1,6 +1,7 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { LogOut, UserRound } from 'lucide-react';
 import { BrandLogo } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import type { PortalMe } from '@/lib/portal';
@@ -13,9 +14,14 @@ export function PortalHeader({ me, onSignOut, signingOut }: Readonly<{ me: Porta
         <BrandLogo variant="color" width={104} className="shrink-0 dark:hidden" />
         <BrandLogo variant="white" width={104} className="hidden shrink-0 dark:block" />
         <div className="min-w-0 flex-1 border-l pl-3">
-          <p className="truncate text-sm font-semibold">{me.supplier.name}</p>
+          <Link href="/portal" className="block truncate text-sm font-semibold hover:underline">{me.supplier.name}</Link>
           <p className="truncate text-xs text-muted-foreground">Supplier portal · {me.user.name}</p>
         </div>
+        {me.supplier.profileComplete && (
+          <Button variant="ghost" size="sm" nativeButton={false} render={<Link href="/portal/profile" />}>
+            <UserRound aria-hidden /> <span className="max-sm:sr-only">My profile</span>
+          </Button>
+        )}
         <Button variant="ghost" size="sm" onClick={onSignOut} loading={signingOut}>
           <LogOut aria-hidden /> Sign out
         </Button>
