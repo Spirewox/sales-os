@@ -11,6 +11,7 @@ import type { CreditCustomerSummary } from '@/types/credits';
 import { isHistoricalDate } from '@/lib/historical-date';
 import { defaultVolumeUnit, isVolumeUom, type SaleFormUnit, volumeUnitOptions, volumeUnitPrice } from '@/lib/volume-units';
 import { catalogBatchPriceError, creditWarningText, fmt, getAmountPaidForMode } from './sales-utils';
+import { partnerCreditError } from '@/lib/partner-suppliers';
 
 export const MEAL_PRODUCT_ID = '__meal__';
 
@@ -164,12 +165,20 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
       }
       if (isVolumeProduct && !saleUnit) errors.saleUnit = `Select ${volumeUnitOptions(selectedInventoryItem?.unitOfMeasure).join(' or ')}.`;
     }
+    // A partner's product goes on credit only where the partner agreed (their bulk products).
+    if (!isMealSale && selectedInventoryItem) {
+      const partnerError = partnerCreditError([{
+        productName: selectedInventoryItem.name, partnerName: selectedInventoryItem.partnerSupplierName,
+        isPartner: !!selectedInventoryItem.partnerSupplierId, allowCredit: selectedInventoryItem.allowCredit,
+      }], paymentMode);
+      if (partnerError) errors.paymentMode = partnerError;
+    }
     if (paymentMode !== PaymentMode.FULL_PAYMENT && !dueDate) errors.dueDate = 'Set a due date for credit sales.';
     if (!selectedHubId) errors.hub = 'Choose a fulfilment hub under Details.';
     return errors;
   })();
   // Order matters: the first message is shown next to the disabled Save button.
-  const firstError = ['customerId', 'productId', 'productDetails', 'saleUnit', 'quantity', 'saleWeightKg', 'amount', 'dueDate', 'hub']
+  const firstError = ['customerId', 'productId', 'productDetails', 'saleUnit', 'quantity', 'saleWeightKg', 'paymentMode', 'amount', 'dueDate', 'hub']
     .map((k) => validationErrors[k])
     .find(Boolean) ?? null;
 
