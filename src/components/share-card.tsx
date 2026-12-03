@@ -76,15 +76,27 @@ export function ShareCard({
         </View>
       </View>
 
-      <ChevronRight size={18} color={color.inkFaint} strokeWidth={2.6} />
+      <ChevronRight
+        size={18}
+        color={color.inkFaint}
+        strokeWidth={2.6}
+        style={{ alignSelf: 'center' }}
+      />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // An icon beside a multi-line block aligns to the FIRST line, not to the
+  // block's centre. Centred, the emoji floated beside the second line with
+  // nothing to relate to, and the card read as two things that happened to
+  // be adjacent rather than one thing with a picture of itself.
+  //
+  // The chevron is the exception and keeps itself centred: it refers to the
+  // whole card, not to the title.
   card: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: space.md,
     backgroundColor: color.surface,
     borderRadius: radius.card,
@@ -92,7 +104,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
     ...shadow.card,
   },
-  emoji: { fontSize: 36 },
+  emoji: { fontSize: 36, marginTop: -2 },
   title: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, letterSpacing: -0.3 },
   price: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim, marginTop: 2, ...numeric },
   yield: { fontFamily: font.medium, color: color.inkFaint },

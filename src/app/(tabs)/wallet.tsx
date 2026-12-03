@@ -2,7 +2,6 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  Ban,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -14,8 +13,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useBottomRoom } from '@/components/cart-bar';
+import { router } from 'expo-router';
 import { OrderSheet } from '@/components/order-sheet';
-import { RewardsCard } from '@/components/rewards-card';
 import { TransferSheet } from '@/components/transfer-sheet';
 import { WalletCard } from '@/components/wallet-card';
 import { serverSessionSnapshot, sessionSnapshot, subscribeSession } from '@/lib/auth';
@@ -38,6 +37,10 @@ import { TIER_OF } from '@/lib/tiers';
 import type { CreditSummary, CustomerOrder, Tier } from '@/lib/types';
 import {
   balanceOf,
+  byDay,
+  dayLabel,
+  flowSince,
+  spendByKind,
   type LedgerEntry,
   pendingOf,
   requestTopUp,
@@ -92,8 +95,6 @@ export default function WalletScreen() {
       {view === 'wallet' ? (
         <WalletView
           tier={profile?.tier}
-          totalSpent={profile?.totalSpent ?? 0}
-          totalOrders={profile?.totalOrders ?? 0}
           customerId={session?.customerId}
           topInset={hasCredit ? 0 : insets.top + 10}
         />
@@ -130,14 +131,10 @@ function Seg({
 
 function WalletView({
   tier,
-  totalSpent,
-  totalOrders,
   customerId,
   topInset,
 }: {
   tier?: Tier;
-  totalSpent: number;
-  totalOrders: number;
   customerId?: string;
   topInset: number;
 }) {
@@ -163,6 +160,11 @@ function WalletView({
     [customerId, local]
   );
 
+  const flow = useMemo(() => flowSince(entries), [entries]);
+  const breakdown = useMemo(() => spendByKind(entries), [entries]);
+  const biggest = breakdown[0]?.total ?? 1;
+  const days = useMemo(() => byDay(entries), [entries]);
+
   return (
     <>
       <ScrollView
@@ -176,28 +178,90 @@ function WalletView({
           onTopUp={() => setTopUpOpen(true)}
         />
 
-        {!!tier && (
-          <View style={{ marginTop: space.md }}>
-            <RewardsCard tier={tier} totalSpent={totalSpent} totalOrders={totalOrders} />
+        {/* ── How the money moved ──
+            A balance says how much is left. It does not say whether you are
+            putting in as much as you take out, which is the question people
+            actually bring to a wallet. Thirty days, both directions, from
+            the ledger that was already there. */}
+        {(flow.in > 0 || flow.out > 0) && (
+          <View style={styles.flowCard}>
+            <Text style={styles.flowTitle}>Last 30 days</Text>
+            <View style={styles.flowRow}>
+              <Flow icon={ArrowDownLeft} label="In" value={flow.in} tone={color.brand} />
+              <View style={styles.flowDivider} />
+              <Flow icon={ArrowUpRight} label="Out" value={flow.out} tone={color.clay} />
+            </View>
+            {/* The bar is the comparison the two figures only imply. */}
+            {flow.in + flow.out > 0 && (
+              <View style={styles.flowBar}>
+                <View
+                  style={[
+                    styles.flowFill,
+                    { flex: Math.max(flow.in, 1), backgroundColor: color.brand },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.flowFill,
+                    { flex: Math.max(flow.out, 1), backgroundColor: color.clay },
+                  ]}
+                />
+              </View>
+            )}
           </View>
         )}
 
-        <Text style={styles.section}>Purchases</Text>
-        {purchases.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Nothing bought yet</Text>
-            <Text style={styles.emptyBody}>
-              Everything you buy shows here, itemised — whether you pay in the app or at the
-              shop.
+        {/* ── Where it went ──
+            Grouped off each spend's own description, which is written by the
+            thing being sold. Nothing is inferred about the customer. */}
+        {breakdown.length > 0 && (
+          <>
+            <Text style={styles.section}>Where it went</Text>
+            <View style={styles.card}>
+              {breakdown.map((b, i) => (
+                <View key={b.label} style={[styles.spendRow, i > 0 && styles.spendRowTop]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.spendLabel} numberOfLines={1}>
+                      {b.label}
+                    </Text>
+                    <View style={styles.spendTrack}>
+                      <View
+                        style={[
+                          styles.spendFill,
+                          { width: `${Math.max(4, (b.total / biggest) * 100)}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                  <Text style={styles.spendValue}>{naira(b.total)}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        {/* Orders have their own screen now. A second copy of that list here
+            made the wallet answer two questions badly instead of one well:
+            this tab is about money, /orders is about goods. */}
+        <Pressable
+          onPress={() => router.push('/orders')}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.ordersRow, pressed && { opacity: 0.9 }]}>
+          <View style={styles.ordersIcon}>
+            <Receipt size={17} color={color.brand} strokeWidth={2.4} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.ordersTitle}>Your orders</Text>
+            <Text style={styles.ordersBlurb}>
+              {purchases.length
+                ? `${purchases.length} ${purchases.length === 1 ? 'order' : 'orders'}, itemised`
+                : 'Everything you buy, itemised'}
             </Text>
           </View>
-        ) : (
-          purchases.map((o) => (
-            <PurchaseRow key={o.id} order={o} onPress={() => setShowing(o)} />
-          ))
-        )}
+          <ChevronRight size={18} color={color.inkFaint} strokeWidth={2.5} />
+        </Pressable>
 
-        <Text style={styles.section}>Wallet activity</Text>
+        <Text style={styles.section}>Activity</Text>
         {entries.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Nothing here yet</Text>
@@ -206,16 +270,21 @@ function WalletView({
             </Text>
           </View>
         ) : (
-          entries.map((e) => (
-            <LedgerRow
-              key={e.id}
-              entry={e}
-              // A spend line can open the order it paid for. The two are the
-              // same event — money out, goods in — and making the row inert
-              // was what left "Order · 3 items" unanswerable.
-              order={orderForLedger(e.id, local)}
-              onOpenOrder={setShowing}
-            />
+          days.map(({ day, entries: group }) => (
+            <View key={day}>
+              <Text style={styles.dayHead}>{dayLabel(day)}</Text>
+              {group.map((e) => (
+                <LedgerRow
+                  key={e.id}
+                  entry={e}
+                  // A spend line can open the order it paid for. The two are
+                  // the same event — money out, goods in — and making the row
+                  // inert was what left "Order · 3 items" unanswerable.
+                  order={orderForLedger(e.id, local)}
+                  onOpenOrder={setShowing}
+                />
+              ))}
+            </View>
           ))
         )}
 
@@ -240,56 +309,27 @@ function WalletView({
   );
 }
 
-/** One purchase, closed. Amount and date carry the glance; the item names
- *  carry the recognition, which is what people actually scan for. */
-function PurchaseRow({ order: o, onPress }: { order: CustomerOrder; onPress: () => void }) {
-  const date = new Date(o.date).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
-  const names = o.lines.map((l) => l.name).join(', ');
-
-  // A cancelled order is in the list because hiding it would leave a customer
-  // hunting for a purchase they remember making — but it is not money spent,
-  // so it must not wear the same green tick and the same solid figure as one.
-  const tone =
-    o.state === 'Cancelled'
-      ? { fg: color.inkFaint, bg: color.surface2, amount: color.inkFaint }
-      : o.state === 'On credit'
-        ? { fg: color.clay, bg: color.clayWash, amount: color.ink }
-        : o.state === 'Requested'
-          ? { fg: color.warn, bg: color.amberWash, amount: color.inkDim }
-          : { fg: color.brand, bg: color.brandWash, amount: color.ink };
-
+/** One direction of the month's money. The icon and the colour carry the
+ *  direction so the figure does not need a sign in front of it. */
+function Flow({
+  icon: Icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: typeof ArrowDownLeft;
+  label: string;
+  value: number;
+  tone: string;
+}) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${naira(o.amount)}, ${o.state}, on ${date}. ${o.lines.length} items. Open breakdown.`}
-      style={({ pressed }) => [styles.purchase, pressed && { opacity: 0.85 }]}>
-      <View style={[styles.purchaseIcon, { backgroundColor: tone.bg }]}>
-        {o.state === 'Cancelled' ? (
-          <Ban size={17} color={tone.fg} strokeWidth={2.3} />
-        ) : (
-          <Receipt size={17} color={tone.fg} strokeWidth={2.3} />
-        )}
+    <View style={{ flex: 1, gap: 4 }}>
+      <View style={styles.flowHead}>
+        <Icon size={14} color={tone} strokeWidth={2.8} />
+        <Text style={styles.flowLabel}>{label}</Text>
       </View>
-
-      <View style={{ flex: 1 }}>
-        <View style={styles.purchaseTop}>
-          <Text style={[styles.purchaseAmount, { color: tone.amount }]}>{naira(o.amount)}</Text>
-          <Text style={styles.purchaseDate}>{date}</Text>
-        </View>
-        <Text style={styles.purchaseItems} numberOfLines={1}>
-          {names}
-        </Text>
-        <Text style={styles.purchaseMeta}>
-          {o.lines.length} {o.lines.length === 1 ? 'item' : 'items'} ·{' '}
-          <Text style={{ color: tone.fg }}>
-            {o.channel === 'App' ? 'Paid in the app' : o.state}
-          </Text>
-        </Text>
-      </View>
-
-      <ChevronRight size={18} color={color.inkFaint} strokeWidth={2.6} />
-    </Pressable>
+      <Text style={[styles.flowValue, { color: tone }]}>{naira(value)}</Text>
+    </View>
   );
 }
 
@@ -304,9 +344,12 @@ function LedgerRow({
 }) {
   const isIn = e.amount > 0;
   const pending = e.status === 'pending';
-  const date = new Date(e.createdAt).toLocaleDateString('en-NG', {
-    day: 'numeric',
-    month: 'short',
+  // The date lives on the day header above the group now. Repeating it on
+  // every row under a heading that already says "Today" is the kind of
+  // duplication that makes a list feel like a spreadsheet.
+  const time = new Date(e.createdAt).toLocaleTimeString('en-NG', {
+    hour: '2-digit',
+    minute: '2-digit',
   });
 
   const body = (
@@ -336,7 +379,7 @@ function LedgerRow({
           {e.description}
         </Text>
         <Text style={styles.ledgerMeta}>
-          {date}
+          {time}
           {!!e.reference && <Text style={{ color: color.inkFaint }}> · {e.reference}</Text>}
         </Text>
         {pending && (
@@ -569,6 +612,88 @@ function CreditCard({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
 
+  card: {
+    backgroundColor: color.surface,
+    borderRadius: radius.card,
+    ...shadow.card,
+  },
+
+  /* ── last 30 days ── */
+  flowCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.card,
+    padding: space.lg,
+    marginTop: space.md,
+    ...shadow.card,
+  },
+  flowTitle: { ...type.label, color: color.inkFaint },
+  flowRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.md },
+  flowDivider: {
+    width: 1,
+    alignSelf: 'stretch',
+    backgroundColor: color.line,
+    marginHorizontal: space.lg,
+  },
+  flowHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  flowLabel: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim },
+  flowValue: { fontFamily: font.extrabold, fontSize: 20, letterSpacing: -0.5, ...numeric },
+  flowBar: {
+    flexDirection: 'row',
+    gap: 3,
+    height: 6,
+    marginTop: space.lg,
+  },
+  flowFill: { height: '100%', borderRadius: 3 },
+
+  /* ── where it went ── */
+  spendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  spendRowTop: { borderTopWidth: 1, borderTopColor: color.line },
+  spendLabel: { fontFamily: font.bold, fontSize: 13, color: color.ink },
+  spendTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: color.surface2,
+    marginTop: 6,
+    overflow: 'hidden',
+  },
+  spendFill: { height: '100%', borderRadius: 3, backgroundColor: color.brand },
+  spendValue: { fontFamily: font.extrabold, fontSize: 13, color: color.ink, ...numeric },
+
+  /* ── link to orders ── */
+  ordersRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: color.surface,
+    borderRadius: radius.card,
+    padding: space.md,
+    marginTop: space.lg,
+    ...shadow.card,
+  },
+  ordersIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: color.brandWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ordersTitle: { fontFamily: font.bold, fontSize: 15, color: color.ink },
+  ordersBlurb: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
+
+  dayHead: {
+    ...type.label,
+    color: color.inkFaint,
+    marginTop: space.lg,
+    marginBottom: space.sm,
+  },
+
   segWrap: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   seg: {
     flexDirection: 'row',
@@ -603,28 +728,6 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
 
-  purchase: {
-    backgroundColor: color.surface,
-    borderRadius: radius.chip,
-    padding: 13,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    marginBottom: space.sm,
-    ...shadow.card,
-  },
-  purchaseIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: color.brandWash,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  purchaseTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  purchaseAmount: { fontFamily: font.extrabold, fontSize: 15, color: color.ink, ...numeric },
-  purchaseDate: { fontFamily: font.semibold, fontSize: 11, color: color.inkDim },
-  purchaseItems: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim, marginTop: 2 },
   purchaseMeta: { fontFamily: font.bold, fontSize: 11, color: color.inkDim, marginTop: 3 },
   ledgerLink: { fontFamily: font.bold, fontSize: 11, color: color.brand, marginTop: 3 },
 

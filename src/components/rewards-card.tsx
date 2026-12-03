@@ -1,6 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import { Gift } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { verticalIcon } from '@/lib/product-images';
@@ -23,6 +22,20 @@ import { font, naira, numeric, radius, shadow, space, type } from '@/theme/token
  *
  * One ink per tier, varied by weight and size. The old card used a second,
  * paler colour for secondary lines; on a metal that just reads as dirt.
+ *
+ * It lives on the Rewards screen and nowhere else. It was also the second
+ * thing on the Wallet tab, which is a tab about money — a tier card there
+ * interrupted the balance with something that is not a balance, and was the
+ * card's third copy after Home's row and Rewards itself.
+ *
+ * It briefly folded its gifts away behind a toggle. That only made sense
+ * while it was somewhere the gifts were a distraction; on the screen about
+ * rewards, hiding the rewards behind a tap is the wrong trade.
+ *
+ * ONE GIFT SYMBOL. The 3D box in the corner is it. The gifts below are a
+ * list, and a list marker that restates "gift" on every row — in the same
+ * metaphor as the object already sitting above it — is decoration competing
+ * with itself. They are dots.
  */
 
 interface Skin {
@@ -152,22 +165,22 @@ export function RewardsCard({
       )}
 
       {/* The actual rewards: things, not percentages. */}
-      <View style={styles.gifts}>
-        <Text style={[styles.giftsLabel, { color: skin.ink }]}>
-          YOURS AS A {def.label.toUpperCase()} MEMBER
-        </Text>
-        {def.gifts.map((g) => (
-          <View key={g} style={styles.giftRow}>
-            <View style={[styles.giftDot, { backgroundColor: skin.medal }]}>
-              <Gift size={12} color={skin.glyph} strokeWidth={2.8} />
+      {def.gifts.length > 0 && (
+        <View style={styles.gifts}>
+          <Text style={[styles.giftsLabel, { color: skin.ink }]}>
+            YOURS AS A {def.label.toUpperCase()} MEMBER
+          </Text>
+          {def.gifts.map((g) => (
+            <View key={g} style={styles.giftRow}>
+              <View style={[styles.giftDot, { backgroundColor: skin.medal }]} />
+              <Text style={[styles.giftText, { color: skin.ink }]}>{g}</Text>
             </View>
-            <Text style={[styles.giftText, { color: skin.ink }]}>{g}</Text>
-          </View>
-        ))}
-        <Text style={[styles.giftNote, { color: skin.ink }]}>
-          Collect them with your next order at any shop.
-        </Text>
-      </View>
+          ))}
+          <Text style={[styles.giftNote, { color: skin.ink }]}>
+            Collect them with your next order at any shop.
+          </Text>
+        </View>
+      )}
     </LinearGradient>
   );
 }
@@ -233,6 +246,7 @@ const styles = StyleSheet.create({
     ...numeric,
   },
 
+  giftsLabel: { ...type.label, marginBottom: space.md },
   gifts: {
     marginTop: space.lg,
     // Frosted light, not a dark hole: the panel is part of the same plate.
@@ -242,14 +256,15 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.55)',
     padding: space.lg,
   },
-  giftsLabel: { ...type.label, marginBottom: space.md },
+
   giftRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.sm },
   giftDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    // Sits on the first line's optical centre rather than the row's, so a
+    // gift that wraps to two lines keeps its marker beside the first.
+    marginTop: 7,
   },
   giftText: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
   giftNote: { fontFamily: font.semibold, fontSize: 11, marginTop: space.xs },

@@ -195,3 +195,89 @@ export function tradePrice(price: number, discountPct: number): number {
   if (discountPct <= 0) return price;
   return Math.round((price * (1 - discountPct / 100)) / 50) * 50;
 }
+
+/* ─────────── Reading the ledger ───────────
+ *
+ * A wallet that only shows a balance and a list answers "how much have I
+ * got" and nothing else. These two functions answer the questions people
+ * actually bring to a wallet: where did it go, and am I putting in as much
+ * as I take out.
+ *
+ * Both read the ledger that is already there. Nothing new is stored, and
+ * nothing is inferred about the customer beyond what they themselves did.
+ */
+
+/** Money in and money out over the last 30 days. Pending top-ups are
+ *  excluded: money staff have not confirmed is not money in. */
+export function flowSince(entries: LedgerEntry[], days = 30, now = Date.now()): {
+  in: number;
+  out: number;
+} {
+  const from = now - days * 86_400_000;
+  let moneyIn = 0;
+  let moneyOut = 0;
+  for (const e of entries) {
+    if (e.status !== 'confirmed') continue;
+    if (new Date(e.createdAt).getTime() < from) continue;
+    if (e.amount > 0) moneyIn += e.amount;
+    else moneyOut += -e.amount;
+  }
+  return { in: moneyIn, out: moneyOut };
+}
+
+/**
+ * What the wallet actually paid for, biggest first.
+ *
+ * Grouped off the description's own prefix — "Wi-Fi · 1 day", "Order · 3
+ * items", "Whole cow share · 1 share" — because that string is written at
+ * the point of sale by the thing being sold, and is the only label the
+ * ledger carries. A spend whose description has no separator falls into
+ * its own group under its full text rather than into an "Other" bucket
+ * that hides what it was.
+ */
+export function spendByKind(
+  entries: LedgerEntry[],
+  days = 30,
+  now = Date.now()
+): { label: string; total: number }[] {
+  const from = now - days * 86_400_000;
+  const groups = new Map<string, number>();
+  for (const e of entries) {
+    if (e.status !== 'confirmed' || e.amount >= 0) continue;
+    if (new Date(e.createdAt).getTime() < from) continue;
+    const label = e.description.split('·')[0].trim() || e.description;
+    groups.set(label, (groups.get(label) ?? 0) + -e.amount);
+  }
+  return [...groups.entries()]
+    .map(([label, total]) => ({ label, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+/** Day buckets for the activity list, newest first. A flat list of forty
+ *  rows gives no sense of when anything happened. */
+export function byDay(entries: LedgerEntry[]): { day: string; entries: LedgerEntry[] }[] {
+  const out: { day: string; entries: LedgerEntry[] }[] = [];
+  for (const e of entries) {
+    const day = e.createdAt.slice(0, 10);
+    const last = out[out.length - 1];
+    if (last && last.day === day) last.entries.push(e);
+    else out.push({ day, entries: [e] });
+  }
+  return out;
+}
+
+/** "Today", "Yesterday", or the date. Relative labels only go two days
+ *  back — "3 days ago" is work to decode, where a date is not. */
+export function dayLabel(day: string, now = Date.now()): string {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const d = new Date(`${day}T12:00:00`);
+  const diff = Math.round((today.getTime() - d.setHours(0, 0, 0, 0)) / 86_400_000);
+  if (diff <= 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return new Date(`${day}T12:00:00`).toLocaleDateString('en-NG', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
