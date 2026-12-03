@@ -2,10 +2,11 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { Splash } from '@/components/splash';
 import { Toaster } from '@/components/toast';
 import { color } from '@/theme/tokens';
 
@@ -14,6 +15,10 @@ import { color } from '@/theme/tokens';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // The animated splash owns the screen until it says otherwise. Flipped
+  // from the animation's own completion callback, never from an effect.
+  const [opened, setOpened] = useState(false);
+
   // Each weight is its own family: see theme/tokens.ts for why, and
   // scripts/build-fonts.py for why these are built rather than downloaded.
   /* eslint-disable @typescript-eslint/no-require-imports --
@@ -33,6 +38,10 @@ export default function RootLayout() {
   useEffect(() => {
     // Hide on error too. A font that failed to decode is a cosmetic problem;
     // a splash screen that never lifts is a dead app.
+    //
+    // By the time this runs the tree below has rendered, and the first thing
+    // in it is our own splash in the identical green — so what the native
+    // one uncovers is a screen that looks exactly like itself.
     if (loaded || error) SplashScreen.hideAsync();
   }, [loaded, error]);
 
@@ -51,6 +60,7 @@ export default function RootLayout() {
           }}
         />
         <Toaster />
+        {!opened && <Splash onDone={() => setOpened(true)} />}
       </View>
     </SafeAreaProvider>
   );
