@@ -150,6 +150,9 @@ export enum StockMovementType {
   ADJUSTMENT = 'ADJUSTMENT',
   TRANSFER = 'TRANSFER',
   RETURN = 'RETURN',
+  /** Partner stock in (no cost) and back out to the partner. */
+  CONSIGNMENT_IN = 'CONSIGNMENT_IN',
+  CONSIGNMENT_RETURN = 'CONSIGNMENT_RETURN',
 }
 
 export interface AuditLog {
@@ -243,6 +246,12 @@ export interface InventoryItem {
   expenseCountUnit?: 'carton' | 'kg';
   expenseQty?: number;
   expenseValueAmount?: number;
+  /** Partner products: the partner who owns the stock, its own commission, credit consent and price comparison. */
+  partnerSupplierId?: string;
+  partnerSupplierName?: string;
+  commissionPct?: number;
+  allowCredit?: boolean;
+  compareWithSku?: string;
 }
 
 export interface StockLog {
@@ -457,6 +466,10 @@ export interface Sale {
     batchAllocations?: { batchNumber: string; quantity: number; unitCost: number }[];
     unitCost?: number;
     unitPrice?: number;
+    partnerSupplierId?: string;
+    commissionPct?: number;
+    partnerPayout?: number;
+    creditWithoutConsent?: boolean;
   };
   productDetails?: string;
   isCredit?: boolean;
@@ -574,6 +587,11 @@ export interface Supplier {
   createdDate: string;
   addedByAgentId?: string;
   addedByAgentName?: string;
+  /** Pay up front (default) or partner. */
+  terms: 'upfront' | 'partner';
+  commissionPct?: number;
+  /** Partners: unpaid balance of Due and Part paid statements. */
+  owed?: number;
 }
 
 export interface SupplierIssue {
@@ -586,6 +604,7 @@ export interface SupplierIssue {
   date: string;
   status: 'Open' | 'Resolved';
   resolutionNote?: string;
+  supplierNote?: string;
   resolvedDate?: string;
   reportedByAgentId?: string;
   reportedByAgentName?: string;

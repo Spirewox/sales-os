@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   commissionError, effectiveCommission, partnerPayout, partnerCreditError, canChangeProductKind, statementMonth,
   buildStatement, lateAdjustments, owedToPartners, partnerStockAtShelf, partnerMarginPct, type StatementLine,
-} from './partner-suppliers.ts';
+} from './partner-suppliers';
 
 const line = (o: Partial<StatementLine>): StatementLine => ({
   kind: 'sale', date: '2026-11-03', productId: 'p1', productName: 'Smoked catfish', quantity: 2, unit: 'Kg',
@@ -88,4 +88,24 @@ test('partner margin is the commission, owned products return null', () => {
   assert.equal(partnerMarginPct({ partnerSupplierId: 's' }, 15), 15);
   assert.equal(partnerMarginPct({ partnerSupplierId: 's', commissionPct: 20 }, 15), 20);
   assert.equal(partnerMarginPct({}, 15), null);
+});
+
+test('supplier body sends commission only for partners', async () => {
+  const { partnerSupplierBody } = await import('./partner-suppliers');
+  assert.deepEqual(partnerSupplierBody('upfront', 30), { terms: 'upfront' });
+  assert.deepEqual(partnerSupplierBody('partner', 20), { terms: 'partner', commission_pct: 20 });
+});
+
+test('supplier terms label', async () => {
+  const { supplierTermsLabel } = await import('./partner-suppliers');
+  assert.equal(supplierTermsLabel({ terms: 'partner', commissionPct: 15 }), 'Partner · 15%');
+  assert.equal(supplierTermsLabel({ terms: 'upfront' }), 'Pay up front');
+  assert.equal(supplierTermsLabel({}), 'Pay up front');
+});
+
+test('movement labels name partner stock moves', async () => {
+  const { movementLabel } = await import('./partner-suppliers');
+  assert.equal(movementLabel('CONSIGNMENT_IN'), 'Received from partner');
+  assert.equal(movementLabel('CONSIGNMENT_RETURN'), 'Returned to partner');
+  assert.equal(movementLabel('PURCHASE'), 'PURCHASE');
 });

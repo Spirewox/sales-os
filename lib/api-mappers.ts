@@ -288,6 +288,10 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
           batchAllocations: (item as any).batch_allocations?.map((allocation: any) => ({ batchNumber: allocation.batch_number, quantity: allocation.quantity, unitCost: allocation.unit_cost })),
           unitCost: item.unit_cost,
           unitPrice: item.unit_price,
+          partnerSupplierId: item.partner_supplier_id,
+          commissionPct: item.commission_pct,
+          partnerPayout: item.partner_payout,
+          creditWithoutConsent: item.credit_without_consent === true,
         }
       : undefined,
     productDetails: s.product_details ?? derivedProductDetails,
@@ -338,6 +342,11 @@ export function mapInventoryItem(p: ApiProduct, hubMap?: Record<string, string>)
     expenseCountUnit: p.expense_count_unit,
     expenseQty: p.expense_qty,
     expenseValueAmount: p.expense_value_amount,
+    partnerSupplierId: p.partner_supplier_id || undefined,
+    partnerSupplierName: p.partner_supplier_name,
+    commissionPct: p.commission_pct,
+    allowCredit: p.allow_credit === true,
+    compareWithSku: p.compare_with_sku,
   };
 }
 
@@ -398,6 +407,9 @@ export function mapSupplier(s: ApiSupplier, hubMap?: Record<string, string>): Su
     createdDate: toDateStr(s.createdAt) || new Date().toISOString().split('T')[0],
     addedByAgentId: addedBy?._id || (typeof s.added_by === 'string' ? s.added_by : undefined),
     addedByAgentName: addedBy?.full_name,
+    terms: s.terms === 'partner' ? 'partner' : 'upfront',
+    commissionPct: s.terms === 'partner' ? s.commission_pct : undefined,
+    owed: typeof s.owed === 'number' ? s.owed : undefined,
   };
 }
 
@@ -413,6 +425,7 @@ export function mapSupplierIssue(i: ApiSupplierIssue): SupplierIssue {
     date: toDateStr(i.date),
     status: i.status as SupplierIssue['status'],
     resolutionNote: i.resolution_note,
+    supplierNote: i.supplier_note,
     resolvedDate: i.resolved_date ? toDateStr(i.resolved_date) : undefined,
     reportedByAgentId: reported?._id || (typeof i.reported_by === 'string' ? i.reported_by : undefined),
     reportedByAgentName: i.reported_by_name || reported?.full_name,

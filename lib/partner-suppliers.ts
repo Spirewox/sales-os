@@ -144,3 +144,23 @@ export function partnerMarginPct(item: { partnerSupplierId?: string; commissionP
   if (!item.partnerSupplierId) return null;
   return effectiveCommission(item, { commissionPct: supplierCommission });
 }
+
+/** The terms part of a supplier create or update body. */
+export function partnerSupplierBody(terms: SupplierTerms, commissionPct?: number): { terms: SupplierTerms; commission_pct?: number } {
+  return terms === 'partner' ? { terms, commission_pct: commissionPct ?? DEFAULT_COMMISSION } : { terms: 'upfront' };
+}
+
+/** "Partner · 15%" or "Pay up front". */
+export function supplierTermsLabel(s: { terms?: SupplierTerms; commissionPct?: number }): string {
+  return s.terms === 'partner' ? `Partner · ${s.commissionPct ?? DEFAULT_COMMISSION}%` : SUPPLIER_TERMS_LABEL.upfront;
+}
+
+export const PARTNER_MOVEMENT_LABEL: Record<string, string> = {
+  CONSIGNMENT_IN: 'Received from partner',
+  CONSIGNMENT_RETURN: 'Returned to partner',
+};
+
+/** Display name for a movement type; other types pass through. */
+export function movementLabel(type: string): string {
+  return PARTNER_MOVEMENT_LABEL[String(type).toUpperCase()] ?? type;
+}

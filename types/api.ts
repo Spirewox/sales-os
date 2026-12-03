@@ -262,6 +262,12 @@ export interface ApiSaleItem {
   batch_number?: string;
   unit_cost?: number;
   unit_price?: number;
+  /** Partner lines: who is owed, at what rate, and how much (shelf price times quantity less commission). */
+  partner_supplier_id?: string;
+  commission_pct?: number;
+  partner_payout?: number;
+  /** A till sale that synced after being sold on credit without the partner's consent. */
+  credit_without_consent?: boolean;
 }
 
 export interface ApiSale {
@@ -330,6 +336,15 @@ export interface ApiProduct {
   expense_value_amount?: number;
   expense_write_off_sale_id?: string;
   expense_allocated_to?: { sale_id: string; amount: number }[];
+  /** Set on a partner product: the partner who owns this stock. */
+  partner_supplier_id?: string;
+  partner_supplier_name?: string;
+  /** A partner product's own commission; blank uses the partner's. */
+  commission_pct?: number;
+  /** The partner agreed this product may be sold on credit. */
+  allow_credit?: boolean;
+  /** An owned SKU to compare a partner product's price with. */
+  compare_with_sku?: string;
 }
 
 export interface ApiStockLog {
@@ -374,6 +389,12 @@ export interface ApiSupplier {
   total_spend?: number;
   createdAt?: string;
   added_by?: string | { _id?: string; full_name?: string };
+  /** How we work with them: buy up front (default) or partner (they stock our shelves, we take a commission). */
+  terms?: 'upfront' | 'partner';
+  /** Partners only: our commission on each sale, 15 to 100. */
+  commission_pct?: number;
+  /** Partners only: unpaid balance of Due and Part paid statements. */
+  owed?: number;
 }
 
 export interface ApiSupplierIssue {
@@ -386,6 +407,8 @@ export interface ApiSupplierIssue {
   date: string;
   status: string;
   resolution_note?: string;
+  /** The only issue text shown in the supplier portal. */
+  supplier_note?: string;
   resolved_date?: string;
   reported_by?: string | { _id?: string; full_name?: string };
   reported_by_name?: string;

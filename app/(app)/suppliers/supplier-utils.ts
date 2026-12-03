@@ -3,6 +3,7 @@ import {
   type ProductCategory, type StockLog, type Supplier, type SupplierIssue,
 } from '@/types';
 import { lagosDay } from '@/lib/period';
+import { partnerSupplierBody } from '@/lib/partner-suppliers';
 
 export const BUSINESS_TYPES = Object.values(SupplierBusinessType);
 export const PAYMENT_TERMS = Object.values(PaymentTerms);
@@ -55,6 +56,7 @@ export function supplierPayload(form: Partial<Supplier>, hubId: string | undefin
     lead_time_days: form.leadTimeDays,
     rating: form.rating,
     notes: form.notes?.trim() || undefined,
+    ...partnerSupplierBody(form.terms ?? 'upfront', form.commissionPct),
   };
 }
 
