@@ -171,6 +171,17 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
+/** Still to come, soonest first. A night that has happened is not a listing,
+ *  and showing it with a Reserve button is how someone turns up to a locked
+ *  door. */
+export function upcomingEvents(now = Date.now()): FudEvent[] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return EVENTS.filter((e) => new Date(e.date).getTime() >= today.getTime()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+}
+
 /** What this store can supply.
  *
  *  There is NO tier gating: every customer can buy the entire in-store range.
@@ -189,9 +200,32 @@ export function shelfFor(storeId: string): ShelfItem[] {
 }
 
 /* ─────────── Events ───────────
- * These are ticketed, with real capacity — not announcements. Entry is paid
- * through the Alade Market WhatsApp, not at the venue.
+ *
+ * THESE ARE NOT ANIMAL SHARES. They are real evenings the business runs in
+ * Ikeja — Jollof Friday, Suya & Small Chops Night — ticketed, with a venue,
+ * a start time and real capacity. Worth saying plainly because the Events
+ * tile used to open What's on, which is shares and sales, so the one thing
+ * in the app actually called "Events" showed you meat.
+ *
+ * Entry is paid through the Alade Market WhatsApp, not at the venue.
  */
+
+/**
+ * PLACEHOLDER DATES. The two events below are real, taken from the business
+ * (the venue, the price and the capacity are theirs); the dates were
+ * '2026-10-30' and '2026-11-06' and had both passed, which rendered the
+ * screen as an empty list and read as broken rather than unseeded. They are
+ * relative now so the prototype always has something on.
+ *
+ * REAL DATES HAVE TO COME FROM THE BUSINESS before this ships. An evening
+ * advertised on a night nobody is cooking is worse than no listing.
+ */
+const inDays = (n: number): string => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 export interface FudEvent {
   id: string;
@@ -215,15 +249,15 @@ export const EVENTS: FudEvent[] = [
   {
     id: 'ev-jollof', name: 'Jollof Friday',
     tagline: 'Jollof rice & jollof pasta, sides, mocktails and cocktails',
-    date: '2026-10-30', startTime: '6:00 PM', endTime: '9:00 PM',
+    date: inDays(5), startTime: '6:00 PM', endTime: '9:00 PM',
     venue: '19a Akin Osiyemi Street, off Allen Avenue',
     city: 'Lagos', price: 15_000, seats: 50, seatsLeft: 50, emoji: '\u{1F35A}',
   },
   {
     id: 'ev-suya', name: 'Suya & Small Chops Night',
     tagline: 'Suya, small chops and drinks',
-    // The site shows "6 Nov" with no year — assuming 2026, to confirm.
-    date: '2026-11-06', startTime: '6:00 PM', endTime: '9:00 PM',
+    // The site showed "6 Nov" with no year, so the real cadence is unknown.
+    date: inDays(12), startTime: '6:00 PM', endTime: '9:00 PM',
     venue: '19a Akin Osiyemi Street, off Allen Avenue',
     city: 'Lagos', price: 15_000, seats: 50, seatsLeft: 32, emoji: '\u{1F356}',
     dateUnconfirmed: true,

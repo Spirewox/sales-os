@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   /* a unit is out */
   hero: {
     backgroundColor: color.brand,
-    borderRadius: 26,
+    borderRadius: 4,
     padding: space.xl,
     overflow: 'hidden',
     marginBottom: space.md,

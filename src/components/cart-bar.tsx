@@ -1,7 +1,18 @@
 import * as Linking from 'expo-linking';
-import { MessageCircle, ShoppingBag, Wallet as WalletIcon, X } from 'lucide-react-native';
-import { useMemo, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Check,
+  ChevronDown,
+  Hash,
+  MapPin,
+  MessageCircle,
+  ShoppingBag,
+  Store,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react-native';
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OrderSuccess } from '@/components/order-success';
@@ -15,9 +26,20 @@ import { PRODUCTS, STORE_OF, whatsappLink } from '@/lib/catalog';
 import { profileFor } from '@/lib/crm';
 import { serverStoreSnapshot, storeSnapshot, subscribeStore } from '@/lib/prefs';
 import {
+  DELIVERY_FEE_IS_PLACEHOLDER,
+  feeFor,
+  fulfilmentSnapshot,
+  type Mode,
+  ready,
+  serverFulfilmentSnapshot,
+  setFulfilment,
+  subscribeFulfilment,
+} from '@/lib/fulfilment';
+import { PayBlock } from '@/components/pay-block';
+import { type PayMethod, settle } from '@/lib/pay';
+import {
   balanceOf,
   serverWalletSnapshot,
-  spend,
   subscribeWallet,
   tradePrice,
   walletSnapshot,
@@ -166,25 +188,76 @@ function CheckoutSheet({
   const profile = useMemo(() => (session ? profileFor(session.customerId) : null), [session]);
   const balance = balanceOf(ledger);
   const store = STORE_OF[storeId];
-  const affordable = balance >= total;
 
-  const payFromWallet = () => {
-    // spend() re-checks the balance and returns null rather than writing a
-    // negative one. Belt and braces: two taps on a slow screen is all it
-    // takes to try to spend the same money twice.
-    const entry = spend(total, `Order · ${lines.length} ${lines.length === 1 ? 'item' : 'items'}`);
-    if (!entry) {
-      toast('Your balance has changed. Check it and try again.', 'error');
+  const f = useSyncExternalStore(
+    subscribeFulfilment,
+    fulfilmentSnapshot,
+    serverFulfilmentSnapshot
+  );
+  const fee = feeFor(f.mode);
+  const grand = total + fee;
+  const blocker = ready(f);
+
+  const [busy, setBusy] = useState(false);
+  const [expand, setExpand] = useState<'none' | 'get'>('none');
+
+
+  /**
+   * Emptying the basket asks twice.
+   *
+   * There is no undo — the lines are gone and rebuilding them means finding
+   * every product again — and the control sits a thumb's width from the
+   * close button on a sheet people open to check a total. A single tap that
+   * silently destroys the work is the wrong trade for saving one tap.
+   *
+   * Inline rather than a dialog: the question is about the thing on screen,
+   * and a modal over a modal to ask "are you sure" is heavier than what it
+   * is protecting.
+   */
+  const [confirmClear, setConfirmClear] = useState(false);
+
+
+  const close = () => {
+    setConfirmClear(false);
+    onClose();
+  };
+
+  const clearBasket = () => {
+    const n = lines.length;
+    clearCart();
+    setConfirmClear(false);
+    onClose();
+    toast(`Basket cleared · ${n} ${n === 1 ? 'item' : 'items'} removed`);
+  };
+
+  /**
+   * Take the money, then write the order.
+   *
+   * One handler for the wallet and the gateway: lib/pay.ts settles either
+   * and hands back a reference, so the order is recorded identically
+   * whichever way it was paid for. Nothing is written until that reference
+   * exists — a frontend that records optimistically and reconciles later
+   * shows someone a receipt for a payment that declined.
+   */
+  const payFor = async (method: PayMethod) => {
+    setBusy(true);
+    const out = await settle(
+      grand,
+      `Order · ${lines.length} ${lines.length === 1 ? 'item' : 'items'}${f.mode === 'delivery' ? ' + delivery' : ''}`,
+      method
+    );
+    setBusy(false);
+    if (!out.ok) {
+      if (!('cancelled' in out)) toast(out.reason, 'error');
       return;
     }
-    // Written only after the debit succeeds, and carrying the ledger entry's
-    // id: the wallet line and the itemised order are then the same event seen
-    // from two sides, rather than two records matched up by guessing.
     if (session) {
       recordWalletOrder({
         customerId: session.customerId,
-        ledgerId: entry.id,
-        collectFrom: store?.name,
+        ledgerId: out.reference,
+        // Only a pickup has a shop to collect from. A delivery that claimed
+        // one would print a collection point on an order nobody collects.
+        collectFrom: f.mode === 'pickup' ? store?.name : undefined,
         lines: lines.map((l) => ({
           name: l.product.name,
           sku: l.product.sku,
@@ -196,7 +269,7 @@ function CheckoutSheet({
       });
     }
     const saved = lines.reduce((sum, l) => sum + (l.product.price - l.each) * l.qty, 0);
-    onPaid({ total, saved, items: lines.length });
+    onPaid({ total: grand, saved, items: lines.length });
     clearCart();
     onClose();
   };
@@ -233,12 +306,42 @@ function CheckoutSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose}>
+    <Sheet open={open} onClose={close}>
         <View style={styles.sheetHead}>
           <Text style={styles.sheetTitle}>Your basket</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close">
-            <X size={20} color={color.inkDim} strokeWidth={2.4} />
-          </Pressable>
+          <View style={styles.headActions}>
+            {confirmClear ? (
+              <View style={styles.confirm}>
+                <Text style={styles.confirmText}>Empty it?</Text>
+                <Pressable
+                  onPress={clearBasket}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Yes, remove all ${lines.length} items`}>
+                  <Text style={styles.confirmYes}>Yes</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setConfirmClear(false)}
+                  hitSlop={10}
+                  accessibilityRole="button">
+                  <Text style={styles.confirmNo}>Keep</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPress={() => setConfirmClear(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Clear basket"
+                style={styles.clearBtn}>
+                <Trash2 size={14} color={color.inkDim} strokeWidth={2.4} />
+                <Text style={styles.clearText}>Clear</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={close} hitSlop={10} accessibilityLabel="Close">
+              <X size={20} color={color.inkDim} strokeWidth={2.4} />
+            </Pressable>
+          </View>
         </View>
 
         <ScrollView style={{ maxHeight: 220 }} showsVerticalScrollIndicator={false}>
@@ -256,34 +359,75 @@ function CheckoutSheet({
           ))}
         </ScrollView>
 
+        <Choice
+          icon={f.mode === 'pickup' ? Store : Truck}
+          label={f.mode === 'pickup' ? 'Pick up' : 'Delivery'}
+          value={f.mode === 'pickup' ? (store?.name ?? 'At the shop') : `+${naira(fee)}`}
+          open={expand === 'get'}
+          onToggle={() => setExpand((e) => (e === 'get' ? 'none' : 'get'))}>
+          <Option
+            label="Pick up"
+            sub={store?.name}
+            on={f.mode === 'pickup'}
+            onPress={() => {
+              setFulfilment({ ...f, mode: 'pickup' as Mode });
+              setExpand('none');
+            }}
+          />
+          <Option
+            label="Delivery"
+            sub={`${naira(feeFor('delivery'))}${DELIVERY_FEE_IS_PLACEHOLDER ? ' · not yet confirmed' : ''}`}
+            on={f.mode === 'delivery'}
+            onPress={() => setFulfilment({ ...f, mode: 'delivery' as Mode })}
+          />
+          {f.mode === 'delivery' && (
+            <View style={styles.deliveryBox}>
+              <View style={styles.fieldRow}>
+                <MapPin size={15} color={color.inkDim} strokeWidth={2.4} />
+                <TextInput
+                  value={f.address ?? ''}
+                  onChangeText={(v) => setFulfilment({ ...f, address: v })}
+                  placeholder="Where should we bring it?"
+                  placeholderTextColor={color.inkFaint}
+                  style={styles.field}
+                />
+              </View>
+              <View style={styles.fieldRow}>
+                <Hash size={15} color={color.inkDim} strokeWidth={2.4} />
+                <TextInput
+                  value={f.phone ?? ''}
+                  onChangeText={(v) => setFulfilment({ ...f, phone: v })}
+                  placeholder="Phone for the rider"
+                  placeholderTextColor={color.inkFaint}
+                  keyboardType="phone-pad"
+                  style={styles.field}
+                />
+              </View>
+            </View>
+          )}
+        </Choice>
+
         <View style={styles.totalRow}>
-          <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.totalValue}>{naira(total)}</Text>
+          <View>
+            <Text style={styles.totalLabel}>Total</Text>
+            {f.mode === 'delivery' && (
+              <Text style={styles.totalSub}>
+                {naira(total)} + {naira(fee)} delivery
+              </Text>
+            )}
+            {discount > 0 && (
+              <Text style={styles.saved}>{profile?.tier} prices applied ({discount}% off)</Text>
+            )}
+          </View>
+          <Text style={styles.totalValue}>{naira(grand)}</Text>
         </View>
-        {discount > 0 && (
-          <Text style={styles.saved}>{profile?.tier} member prices applied ({discount}% off)</Text>
-        )}
 
-        <Pressable
-          onPress={payFromWallet}
-          disabled={!affordable}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.primary,
-            !affordable && styles.primaryOff,
-            pressed && affordable && { opacity: 0.9 },
-          ]}>
-          <WalletIcon size={18} color={affordable ? '#fff' : color.inkFaint} strokeWidth={2.4} />
-          <Text style={[styles.primaryText, !affordable && { color: color.inkFaint }]}>
-            {affordable ? `Pay ${naira(total)} from wallet` : `Wallet has ${naira(balance)}`}
-          </Text>
-        </Pressable>
-
-        {!affordable && (
-          <Text style={styles.hint}>
-            Top up your wallet to pay in the app, or send this order to WhatsApp and settle it
-            the usual way.
-          </Text>
+        {blocker.ok ? (
+          <PayBlock amount={grand} balance={balance} busy={busy} onPay={payFor} />
+        ) : (
+          <View style={[styles.primary, styles.primaryOff]}>
+            <Text style={[styles.primaryText, { color: color.inkDim }]}>{blocker.why}</Text>
+          </View>
         )}
 
         <Pressable
@@ -291,17 +435,94 @@ function CheckoutSheet({
           accessibilityRole="button"
           style={({ pressed }) => [styles.secondary, pressed && { opacity: 0.9 }]}>
           <MessageCircle size={18} color={color.brand} strokeWidth={2.4} />
-          <Text style={styles.secondaryText}>Continue on WhatsApp</Text>
+          <Text style={styles.secondaryText}>Order via WhatsApp</Text>
         </Pressable>
 
         <Text style={styles.fine}>
-          Sending to WhatsApp is a request, not an order. It is confirmed when our team logs it.
+          A WhatsApp order is confirmed when our team logs it.
         </Text>
     </Sheet>
   );
 }
 
 /** The bar's own height plus the gap above it. */
+/**
+ * One decision, as a single row.
+ *
+ * This was two big side-by-side tiles per decision, which made a basket with
+ * one line in it taller than the screen. Four tiles, two headings, a totals
+ * block and three buttons is a lot of furniture around "yes, that one".
+ *
+ * So each decision collapses to a row carrying its current answer — Pick up,
+ * Alade Market — and opens only when someone wants to change it. The common
+ * case, which is accepting both defaults, is now two lines instead of ten.
+ */
+function Choice({
+  icon: Icon,
+  label,
+  value,
+  open,
+  onToggle,
+  children,
+}: {
+  icon: typeof Store;
+  label: string;
+  value: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View>
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${label}: ${value}. Tap to change.`}
+        style={({ pressed }) => [styles.choice, pressed && { opacity: 0.85 }]}>
+        <Icon size={17} color={color.inkDim} strokeWidth={2.4} />
+        <Text style={styles.choiceLabel}>{label}</Text>
+        <Text style={styles.choiceValue} numberOfLines={1}>
+          {value}
+        </Text>
+        <ChevronDown
+          size={15}
+          color={color.inkFaint}
+          strokeWidth={2.6}
+          style={open ? { transform: [{ rotate: '180deg' }] } : undefined}
+        />
+      </Pressable>
+      {open && <View style={styles.options}>{children}</View>}
+    </View>
+  );
+}
+
+function Option({
+  label,
+  sub,
+  on,
+  onPress,
+}: {
+  label: string;
+  sub?: string;
+  on: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      style={[styles.option, on && styles.optionOn]}>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.optionLabel, on && { color: color.brand }]}>{label}</Text>
+        {!!sub && <Text style={styles.optionSub}>{sub}</Text>}
+      </View>
+      {on && <Check size={16} color={color.brand} strokeWidth={3} />}
+    </Pressable>
+  );
+}
+
 const BAR_ROOM = 60 + space.md;
 
 /**
@@ -358,6 +579,58 @@ const styles = StyleSheet.create({
     marginBottom: space.md,
   },
   sheetTitle: { ...type.h2, color: color.ink },
+
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: color.line,
+  },
+  choiceLabel: { fontFamily: font.bold, fontSize: 14, color: color.ink },
+  choiceValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: font.semibold,
+    fontSize: 13,
+    color: color.inkDim,
+    ...numeric,
+  },
+  options: { paddingVertical: space.sm, gap: 6 },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+    borderRadius: radius.tile,
+    backgroundColor: color.surface2,
+  },
+  optionOn: { backgroundColor: color.brandWash },
+  optionLabel: { fontFamily: font.bold, fontSize: 13, color: color.ink },
+  optionSub: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
+
+  deliveryBox: {
+    backgroundColor: color.surface2,
+    borderRadius: radius.tile,
+    padding: space.md,
+    gap: 4,
+    marginTop: 2,
+  },
+  fieldRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  field: { flex: 1, fontFamily: font.medium, fontSize: 13, color: color.ink, paddingVertical: 6 },
+  totalSub: { fontFamily: font.medium, fontSize: 11, color: color.inkDim, marginTop: 1 },
+
+
+
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  clearBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  clearText: { fontFamily: font.bold, fontSize: 12, color: color.inkDim },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  confirmText: { fontFamily: font.bold, fontSize: 12, color: color.ink },
+  confirmYes: { fontFamily: font.extrabold, fontSize: 13, color: color.danger },
+  confirmNo: { fontFamily: font.extrabold, fontSize: 13, color: color.brand },
 
   line: {
     flexDirection: 'row',

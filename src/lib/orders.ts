@@ -139,3 +139,33 @@ export function allOrders(customerId: string, local: LocalOrder[]): CustomerOrde
 export function orderForLedger(ledgerId: string, local: LocalOrder[]): LocalOrder | undefined {
   return local.find((o) => o.ledgerId === ledgerId);
 }
+
+/**
+ * What this customer buys, most often first.
+ *
+ * Matched on SKU, not name. The CRM records the full product name
+ * ("Hake (Frozen Cut)") while the shelf uses the shop name ("Hake"), so a
+ * name match silently returns nothing and the rail just never appears. The
+ * SKU is the same on both sides and is the actual identity of the thing.
+ *
+ * Cancelled orders do not count. Someone who ordered goat once and cancelled
+ * it did not buy goat, and a "you buy this often" rail that says otherwise
+ * is the app telling them something they know to be false.
+ *
+ * Lifted out of the Buy again rail when the shopfront needed the same list:
+ * two copies of this would drift on the cancelled-order rule within a month,
+ * and that rule is the one that keeps the rail honest.
+ */
+export function frequentSkus(orders: CustomerOrder[]): { sku: string; times: number }[] {
+  const counts = new Map<string, number>();
+  for (const order of orders) {
+    if (order.state === 'Cancelled') continue;
+    for (const line of order.lines) {
+      if (!line.sku) continue;
+      counts.set(line.sku, (counts.get(line.sku) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([sku, times]) => ({ sku, times }));
+}

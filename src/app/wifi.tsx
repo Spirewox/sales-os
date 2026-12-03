@@ -10,7 +10,8 @@ import { WifiLoginSheet } from '@/components/wifi-login-sheet';
 import { WifiPaySheet } from '@/components/wifi-pay-sheet';
 import { STORES } from '@/lib/catalog';
 import { verticalIcon } from '@/lib/product-images';
-import { balanceOf, serverWalletSnapshot, spend, subscribeWallet, walletSnapshot } from '@/lib/wallet';
+import { type PayMethod, settle } from '@/lib/pay';
+import { balanceOf, serverWalletSnapshot, subscribeWallet, walletSnapshot } from '@/lib/wallet';
 import {
   activePass,
   expiryOf,
@@ -60,13 +61,17 @@ export default function WifiScreen() {
     [passes, live]
   );
 
+  const [busy, setBusy] = useState(false);
+
   /** Called by the pay sheet, never by a plan row. */
-  const pay = (plan: Plan) => {
-    // Money first, pass second: a pass written before the debit is a
-    // countdown someone never paid for.
-    const entry = spend(plan.price, `Wi-Fi · ${plan.label}`);
-    if (!entry) {
-      toast('Your balance has changed. Check it and try again.', 'error');
+  const pay = async (plan: Plan, method: PayMethod) => {
+    setBusy(true);
+    // Money first, pass second: a pass written before the payment clears is
+    // a countdown someone never paid for.
+    const out = await settle(plan.price, `Wi-Fi · ${plan.label}`, method);
+    setBusy(false);
+    if (!out.ok) {
+      if (!('cancelled' in out)) toast(out.reason, 'error');
       return;
     }
     const pass = recordPass(plan, plan.price);
@@ -156,7 +161,8 @@ export default function WifiScreen() {
         balance={balance}
         open={buying !== null}
         onClose={() => setBuying(null)}
-        onPay={() => buying && pay(buying.plan)}
+        busy={busy}
+        onPay={(m) => buying && pay(buying.plan, m)}
       />
       <WifiLoginSheet pass={shown} open={shown !== null} onClose={() => setShowing(null)} />
     </View>
@@ -299,7 +305,7 @@ const styles = StyleSheet.create({
 
   hero: {
     backgroundColor: color.brand,
-    borderRadius: 26,
+    borderRadius: 4,
     padding: space.xl,
     overflow: 'hidden',
     ...shadow.lift,

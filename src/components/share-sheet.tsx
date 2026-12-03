@@ -1,18 +1,14 @@
-import { CalendarDays, Clock, MessageCircle, Minus, Plus, Wallet } from 'lucide-react-native';
+import { CalendarDays, Clock, MessageCircle, Minus, Plus } from 'lucide-react-native';
 import { useState, useSyncExternalStore } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PayBlock } from '@/components/pay-block';
 import { Sheet } from '@/components/sheet';
 import { toast } from '@/components/toast';
 import { type Announcement, daysLeft, requestShare } from '@/lib/announcements';
 import { whatsappLink } from '@/lib/catalog';
-import {
-  balanceOf,
-  serverWalletSnapshot,
-  spend,
-  subscribeWallet,
-  walletSnapshot,
-} from '@/lib/wallet';
+import { type PayMethod, settle } from '@/lib/pay';
+import { balanceOf, serverWalletSnapshot, subscribeWallet, walletSnapshot } from '@/lib/wallet';
 import { color, font, naira, numeric, radius, shadow, space, type } from '@/theme/tokens';
 
 /**
@@ -68,18 +64,24 @@ export function ShareSheet({
   const max = Math.max(1, left);
 
   const due = price * count;
-  const affordable = balance >= due;
-  const short = due - balance;
 
-  /** Wallet first, request second: a request written before the debit is a
-   *  share someone never paid for. */
-  const payFromWallet = () => {
-    const entry = spend(due, `${a.title} · ${count} ${count === 1 ? 'share' : 'shares'}`);
-    if (!entry) {
-      toast('Your balance has changed. Check it and try again.', 'error');
+  const [busy, setBusy] = useState(false);
+
+  /** Money first, request second: a request written before the payment
+   *  clears is a share someone never paid for. */
+  const payFor = async (method: PayMethod) => {
+    setBusy(true);
+    const out = await settle(
+      due,
+      `${a.title} · ${count} ${count === 1 ? 'share' : 'shares'}`,
+      method
+    );
+    setBusy(false);
+    if (!out.ok) {
+      if (!('cancelled' in out)) toast(out.reason, 'error');
       return;
     }
-    requestShare(a.id, count, { paid: due, ledgerId: entry.id });
+    requestShare(a.id, count, { paid: due, ledgerId: out.reference });
     onClose();
     toast(`Paid ${naira(due)}. We will confirm your share.`);
   };
@@ -191,46 +193,24 @@ export function ShareSheet({
             <Text style={styles.totalValue}>{naira(price * count)}</Text>
           </View>
 
-          {/* The wallet leads when it can cover the share. When it cannot,
-              it still appears — greyed, with the exact shortfall — because
-              "you are ₦12,500 short" is a useful thing to learn and a hidden
-              button teaches nothing. */}
-          <Pressable
-            onPress={affordable ? payFromWallet : undefined}
-            disabled={!affordable}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !affordable }}
-            accessibilityLabel={
-              affordable
-                ? `Pay ${naira(due)} from your wallet`
-                : `Wallet is ${naira(short)} short of ${naira(due)}`
-            }
-            style={({ pressed }) => [
-              styles.send,
-              !affordable && styles.sendOff,
-              pressed && { opacity: 0.9 },
-            ]}>
-            <Wallet size={17} color={affordable ? '#fff' : color.inkDim} strokeWidth={2.5} />
-            <Text style={[styles.sendText, !affordable && { color: color.inkDim }]}>
-              {affordable ? `Pay ${naira(due)} from wallet` : `${naira(short)} short`}
-            </Text>
-          </Pressable>
+          <PayBlock
+            amount={due}
+            balance={balance}
+            busy={busy}
+            verb="Hold"
+            onPay={payFor}
+            note="Paying holds the money against your share rather than buying it outright. Our team confirms the slot, and if it has already gone the money returns to your wallet."
+          />
 
           <Pressable
             onPress={send}
             accessibilityRole="button"
             style={({ pressed }) => [styles.ask, pressed && { opacity: 0.9 }]}>
             <MessageCircle size={16} color={color.brand} strokeWidth={2.5} />
-            <Text style={styles.askText}>
-              {affordable ? 'Ask on WhatsApp instead' : 'Ask for it on WhatsApp'}
-            </Text>
+            <Text style={styles.askText}>Ask on WhatsApp instead</Text>
           </Pressable>
 
-          <Text style={styles.fine}>
-            {affordable
-              ? 'Paying holds the money against your share rather than buying it outright. Our team confirms the slot, and if it has already gone the money returns to your wallet.'
-              : 'Top up your wallet to pay here, or ask on WhatsApp and settle it with our team.'}
-          </Text>
+
         </>
       )}
     </Sheet>

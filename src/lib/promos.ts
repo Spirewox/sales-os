@@ -135,6 +135,16 @@ export function promosFor(storeId: string): Promo[] {
  */
 const UPCOMING: Omit<Promo, 'tint' | 'ink'>[] = [
   {
+    id: 'svc-kitchen',
+    kind: 'service',
+    kicker: 'FROM THE KITCHEN',
+    title: 'Hot food, cooked here',
+    line: 'Eba, amala and soup — ready when you arrive',
+    icon: 'ready',
+    href: '/kitchen',
+    cta: 'See the menu',
+  },
+  {
     id: 'svc-charge',
     kind: 'service',
     kicker: 'NEW SERVICE',

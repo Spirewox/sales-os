@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
   gateEmoji: {
     height: 48,
     width: 48,
-    borderRadius: 14,
+    borderRadius: 4,
     backgroundColor: color.brandWash,
     alignItems: 'center',
     justifyContent: 'center',

@@ -174,7 +174,7 @@ export function RewardsCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 26,
+    borderRadius: 4,
     padding: space.xl,
     overflow: 'hidden',
     ...shadow.lift,

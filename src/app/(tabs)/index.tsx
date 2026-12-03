@@ -208,7 +208,7 @@ const VERTICALS: { icon: VerticalIcon; label: string; soon?: boolean; href?: str
   { icon: 'charge', label: 'Charge', href: '/charge' },
   { icon: 'wifi', label: 'Wi-Fi', href: '/wifi' },
   { icon: 'ready', label: 'Ready', href: '/kitchen' },
-  { icon: 'events', label: 'Events', href: '/whats-on' },
+  { icon: 'events', label: 'Events', href: '/events' },
   { icon: 'rewards', label: 'Rewards', href: '/rewards' },
   { icon: 'wallet', label: 'Wallet', href: '/wallet' },
   { icon: 'more', label: 'More' },
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     gap: 6,
     ...shadow.card,
   },
-  tileIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tileIcon: { width: 38, height: 38, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { fontFamily: font.bold, fontSize: 11, color: color.ink, letterSpacing: -0.1 },
   soon: {
     position: 'absolute',
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   soonText: { fontFamily: font.extrabold, fontSize: 10, color: '#fff', letterSpacing: 0.5 },
 
   card: {
-    borderRadius: 18,
+    borderRadius: 4,
     paddingVertical: 12,
     paddingHorizontal: 14,
     flexDirection: 'row',

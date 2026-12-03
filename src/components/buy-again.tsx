@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ProductImage } from '@/components/product-image';
 import { addQty } from '@/lib/cart';
 import { PRODUCTS } from '@/lib/catalog';
+import { frequentSkus } from '@/lib/orders';
 import type { CustomerOrder } from '@/lib/types';
 import { color, font, naira, shadow, space } from '@/theme/tokens';
 
@@ -16,10 +17,8 @@ import { color, font, naira, shadow, space } from '@/theme/tokens';
  * they bought before. It is also the only rail here built from the customer's
  * own history rather than merchandising.
  *
- * Matched on SKU, not name. The CRM records the full product name
- * ("Hake (Frozen Cut)") while the shelf uses the shop name ("Hake"), so a
- * name match silently returns nothing and the rail just never appears. The
- * SKU is the same on both sides and is the actual identity of the thing.
+ * The counting lives in lib/orders.ts, shared with the shopfront's own
+ * "You buy this often" section.
  *
  * A line whose SKU no longer maps to a sellable product is dropped rather
  * than rendered as a dead tile: a "buy again" button that cannot buy anything
@@ -35,17 +34,8 @@ export function BuyAgain({
   onSeeAll: () => void;
 }) {
   const items = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const order of orders) {
-      if (order.state === 'Cancelled') continue;
-      for (const line of order.lines) {
-        if (!line.sku) continue;
-        counts.set(line.sku, (counts.get(line.sku) ?? 0) + 1);
-      }
-    }
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([sku, times]) => {
+    return frequentSkus(orders)
+      .map(({ sku, times }) => {
         const product = PRODUCTS.find((p) => p.sku === sku);
         return product ? { product, times } : null;
       })

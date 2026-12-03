@@ -71,7 +71,19 @@ export const color = {
   danger: '#c62f2f',
 } as const;
 
-export const radius = { card: 22, pill: 999, tile: 16, chip: 14 } as const;
+/**
+ * Corners.
+ *
+ * Rectangles are 4. Cards were 22, tiles 16 and chips 14 — a soft, rounded
+ * shopfront — and the whole set came down together on purpose: a card at 4
+ * with a 16pt tile nested inside it has an inner corner rounder than its
+ * container, which reads as a mistake rather than a style.
+ *
+ * `pill` stays full. That is the documented exception and the only one:
+ * buttons and status chips are pills, everything rectangular is 4, and a
+ * reader can tell which from the shape alone.
+ */
+export const radius = { card: 4, pill: 999, tile: 4, chip: 4 } as const;
 
 /** 8-point grid. Every value divisible by 4; xl was 22, which was not. */
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type DimensionValue } from 'react-native';
 
 import { Image } from 'expo-image';
 
@@ -13,15 +13,31 @@ import { color, radius } from '@/theme/tokens';
  * grey box, the fallback is the category's own tint and 3D icon, which at
  * least tells you it is fish and not beef and keeps the shelf reading as a
  * palette instead of a list of holes.
+ *
+ * `frameStyle` is for the grid card, which bleeds the photo to the card's
+ * own edges and lets the card do the clipping. The fallback has to take the
+ * same shape, or a product with no shot would be the only one on the shelf
+ * with rounded corners. Its type is the handful of keys that mean the same
+ * thing to a View and an Image — the two branches below are different
+ * elements, and a full ViewStyle does not fit an Image.
  */
+type Frame = {
+  width?: DimensionValue;
+  height?: DimensionValue;
+  aspectRatio?: number;
+  borderRadius?: number;
+};
+
 export function ProductImage({
   image,
   category,
   size = 64,
+  frameStyle,
 }: {
   image?: string;
   category: Category;
   size?: number;
+  frameStyle?: Frame;
 }) {
   const src = productImage(image);
   const cat = CATEGORIES.find((c) => c.key === category);
@@ -32,6 +48,7 @@ export function ProductImage({
         style={[
           styles.frame,
           { width: size, height: size, backgroundColor: cat?.tint ?? color.surface2 },
+          frameStyle,
         ]}>
         <Image
           source={categoryIcon(cat?.icon ?? '')}
@@ -54,7 +71,7 @@ export function ProductImage({
       alt=""
       accessibilityElementsHidden
       importantForAccessibility="no"
-      style={[styles.frame, { width: size, height: size }]}
+      style={[styles.frame, { width: size, height: size }, frameStyle]}
       contentFit="cover"
       transition={120}
     />

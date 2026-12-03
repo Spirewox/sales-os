@@ -21,6 +21,12 @@ import { color, font, radius, shadow, space, type } from '@/theme/tokens';
  * A card with somewhere to go is pressable and carries a call to action. A
  * card for something that does not exist yet carries a badge and is not
  * pressable at all — see lib/promos.ts.
+ *
+ * The same card is exported as `PromoBanner` for the shopfront, which runs
+ * them full-width between rows of products rather than side by side. One
+ * implementation on purpose: two copies of this card would disagree about
+ * the badge-versus-call-to-action rule within a month, and that rule is the
+ * one that stops the app advertising something you cannot reach.
  */
 const CARD = Math.round(Dimensions.get('window').width * 0.82);
 const GAP = 12;
@@ -45,7 +51,12 @@ export function PromoRail({ promos }: { promos: Promo[] }) {
   );
 }
 
-function PromoCard({ promo: p }: { promo: Promo }) {
+/** Full-width, for slotting between rows of a product grid. */
+export function PromoBanner({ promo }: { promo: Promo }) {
+  return <PromoCard promo={promo} full />;
+}
+
+function PromoCard({ promo: p, full }: { promo: Promo; full?: boolean }) {
   const art = (
     <View style={styles.art}>
       {p.image ? (
@@ -102,8 +113,10 @@ function PromoCard({ promo: p }: { promo: Promo }) {
     </>
   );
 
+  const shape = [styles.card, full && styles.full, { backgroundColor: p.tint }];
+
   if (!p.href) {
-    return <View style={[styles.card, { backgroundColor: p.tint }]}>{body}</View>;
+    return <View style={shape}>{body}</View>;
   }
 
   return (
@@ -111,11 +124,7 @@ function PromoCard({ promo: p }: { promo: Promo }) {
       onPress={() => router.push(p.href as Href)}
       accessibilityRole="button"
       accessibilityLabel={`${p.kicker}. ${p.title}. ${p.line}. ${p.cta}.`}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: p.tint },
-        pressed && { opacity: 0.88 },
-      ]}>
+      style={({ pressed }) => [...shape, pressed && { opacity: 0.88 }]}>
       {body}
     </Pressable>
   );
@@ -134,6 +143,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
 
+  full: { width: '100%', minHeight: 124 },
   kicker: { ...type.label, opacity: 0.75 },
   title: { fontFamily: font.extrabold, fontSize: 17, letterSpacing: -0.4, marginTop: 4 },
   line: { fontFamily: font.semibold, fontSize: 13, marginTop: 3, lineHeight: 18, opacity: 0.9 },

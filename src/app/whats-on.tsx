@@ -9,6 +9,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SHARE_BLURB } from '@/components/share-card';
 import { ShareSheet } from '@/components/share-sheet';
 import {
   type Announcement,
@@ -82,7 +83,14 @@ export default function WhatsOnScreen() {
             </Text>
           </View>
         ) : (
-          live.map((a) =>
+          <>
+          {/* Moved here from the shopfront, where it sat above the products
+              and pushed them off the screen. This is the screen about
+              shares, so it is where explaining one belongs. */}
+          {live.some((a) => a.kind === 'share') && (
+            <Text style={styles.shareBlurb}>{SHARE_BLURB}</Text>
+          )}
+          {live.map((a) =>
             a.kind === 'share' ? (
               <ShareCard
                 key={a.id}
@@ -93,7 +101,8 @@ export default function WhatsOnScreen() {
             ) : (
               <SaleCard key={a.id} announcement={a} />
             )
-          )
+          )}
+          </>
         )}
 
         {requests.length > 0 && (
@@ -314,6 +323,13 @@ const styles = StyleSheet.create({
   barTitle: { ...type.h1, color: color.ink },
   barSub: { fontFamily: font.semibold, fontSize: 13, color: color.inkDim },
 
+  shareBlurb: {
+    fontFamily: font.medium,
+    fontSize: 13,
+    color: color.inkDim,
+    lineHeight: 18,
+    marginBottom: space.md,
+  },
   body: { paddingHorizontal: space.lg, paddingTop: space.sm },
 
   empty: {
@@ -414,7 +430,7 @@ const styles = StyleSheet.create({
   step: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: 4,
     backgroundColor: color.surface,
     alignItems: 'center',
     justifyContent: 'center',

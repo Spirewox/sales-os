@@ -1,7 +1,9 @@
-import { Clock, Wallet } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Clock } from 'lucide-react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { PayBlock } from '@/components/pay-block';
 import { Sheet } from '@/components/sheet';
+import type { PayMethod } from '@/lib/pay';
 import type { Plan } from '@/lib/wifi';
 import { color, font, naira, numeric, radius, space, type } from '@/theme/tokens';
 
@@ -34,14 +36,16 @@ export function WifiPaySheet({
   balance,
   open,
   onClose,
+  busy,
   onPay,
 }: {
   plan: Plan | null;
   endsAt: number | null;
   balance: number;
   open: boolean;
+  busy?: boolean;
   onClose: () => void;
-  onPay: () => void;
+  onPay: (method: PayMethod) => void;
 }) {
   if (!plan) return null;
 
@@ -87,28 +91,16 @@ export function WifiPaySheet({
         )}
       </View>
 
-      <Pressable
-        onPress={affordable ? onPay : undefined}
-        disabled={!affordable}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !affordable }}
-        accessibilityLabel={
-          affordable
-            ? `Pay ${naira(plan.price)} from your wallet`
-            : `Wallet is ${naira(short)} short`
-        }
-        style={({ pressed }) => [styles.pay, !affordable && styles.payOff, pressed && { opacity: 0.9 }]}>
-        <Wallet size={17} color={affordable ? '#fff' : color.inkDim} strokeWidth={2.5} />
-        <Text style={[styles.payText, !affordable && { color: color.inkDim }]}>
-          {affordable ? `Pay ${naira(plan.price)} from wallet` : 'Top up to buy this'}
-        </Text>
-      </Pressable>
+      {/* The same control the basket, a share and an event seat use. A ₦300
+          Wi-Fi hour used to be the one thing you could not put on a card. */}
+      <PayBlock
+        amount={plan.price}
+        balance={balance}
+        busy={busy}
+        onPay={onPay}
+        note="Your username and password come up next. You still join the FudFarmer network yourself — paying here does not connect your phone."
+      />
 
-      <Text style={styles.fine}>
-        {affordable
-          ? 'Your username and password come up next. You still join the FudFarmer network yourself — paying here does not connect your phone.'
-          : 'Top up your wallet from the Wallet tab, then come back. A shorter pass may be within reach today.'}
-      </Text>
     </Sheet>
   );
 }
@@ -189,18 +181,6 @@ const styles = StyleSheet.create({
   lineValueStrong: { fontFamily: font.extrabold, fontSize: 18, letterSpacing: -0.3 },
   rule: { height: 1, backgroundColor: color.line, marginVertical: 6 },
 
-  pay: {
-    marginTop: space.lg,
-    height: 54,
-    borderRadius: radius.pill,
-    backgroundColor: color.brand,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-  },
-  payOff: { backgroundColor: color.surface2 },
-  payText: { fontFamily: font.extrabold, fontSize: 15, color: '#fff' },
 
   fine: {
     fontFamily: font.medium,
