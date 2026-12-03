@@ -12,6 +12,7 @@ while they were reviewed. These pages describe what was **built**. Where it diff
 | Multi-location managers | A user can be given several locations, and switch between them or see "All my locations" | [multi-location-managers.md](multi-location-managers.md) |
 | Reports | Analytics → Reports: 9 ready-made reports, custom reports you build, save, edit and export, and Ask (Explore moved here) | [reports.md](reports.md) |
 | Partner suppliers (3 Dec) | Suppliers who stock our shelves and are paid monthly for what sold, less our commission: onboarding, partner stock, a credit rule, monthly statements | [partner-suppliers.md](partner-suppliers.md) |
+| Supplier profiles (3 Dec) | Suppliers complete their own profile, bank details included, on first portal sign-in and edit it later; a bank change applies straight away and is emailed to them | [supplier-profiles.md](supplier-profiles.md) |
 | Supplier portal (3 Dec) | A read-only login for every supplier at `/portal`: deliveries, products and price comparison, performance, issues, and statements for partners. Never our customers or profit | [supplier-portal.md](supplier-portal.md) |
 
 ## What changed for people using the app
@@ -33,6 +34,11 @@ while they were reviewed. These pages describe what was **built**. Where it diff
   text a supplier sees. Suppliers see their deliveries, products (stock left and how their price compares, other
   suppliers unnamed), performance and issues; partners also see their monthly statements. Pay-up-front suppliers
   never see sales values, and no supplier sees customers, profit, costs, staff or other suppliers.
+- **Suppliers complete their own profile** (3 Dec): on first portal sign-in, before anything else, with business,
+  main contact and bank details, and they can edit it later from **My profile**. A bank change applies straight away,
+  is emailed to the supplier and everyone with portal access, raises a staff notification and is kept in a history.
+  Staff see the bank details (masked until shown), a **Profile incomplete** badge, and **Pay into** on Record
+  payment.
 - **Analytics → Reports** is new, and **Analytics → Explore is gone**: its Ask is now a view of Reports, its
   Build a chart became the report builder (New report), and What if was removed.
 
@@ -47,6 +53,7 @@ real API needs these changes. Each page has the full contract.
 | Inventory archiving | `PATCH inventory/:id/archive` and `/restore`, `?status=` on `GET inventory`, 409 on stock changes to an archived product, `archive_sku` permission |
 | Customer contacts | `contacts` on every customer, business or individual, and `business_address` (list rows too), validation, search by contact |
 | Multi-location managers | `hub_ids` on users, `hubs` on `GET users`, `visible_hub_ids` scoping on every list and metric |
+| Supplier profiles | `registration_number`, `tin`, `bank`, `bank_history`, `profile_completed_at` on suppliers; `GET/PUT portal/profile`; `profileComplete` on `portal/me`; the bank change email and notification; one permission |
 | Supplier portal | Portal users and invites, a separate portal session, `portal/*` calls built from allow-lists, `supplier_note` on issues, one permission |
 | Partner suppliers | `terms` and `commission_pct` on suppliers, partner fields on products, `CONSIGNMENT_IN`/`CONSIGNMENT_RETURN` movements, payout on sale lines, the credit rule, statements and payments, two permissions |
 | Reports | `GET analytics/reports/:key` for 9 reports, saved reports (`GET`, `POST`, `PUT`, `DELETE`) with `measures`, new Explore measure keys, `insights/explore/field-values`. The `insights/simulate/*` endpoints are no longer called. |
@@ -81,6 +88,6 @@ npm test
 node scripts/check.mjs
 ```
 
-`npm test` runs `node --test` over `lib/**/*.test.ts` (353 tests at the time of writing). The rules of each feature
+`npm test` runs `node --test` over `lib/**/*.test.ts` (364 tests at the time of writing). The rules of each feature
 live in pure `lib/` modules so they can be tested; screens are checked in the browser at 390 and 1280 px in both
 themes. `node scripts/check.mjs` is the design-system check and must exit 0.

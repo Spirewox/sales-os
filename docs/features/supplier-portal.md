@@ -25,6 +25,9 @@ Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-p
 
 ## What a supplier sees
 
+New suppliers first complete their profile, bank details included, before the portal opens; see
+[supplier-profiles.md](supplier-profiles.md).
+
 - **Sign in** at `/portal/login`, with email and password. Forgot password and reset password follow the same pattern
   as Sales OS. The side panel describes the portal, not Sales OS.
 - **Accept invite** at `/portal/accept-invite?token=…`: "Set a password". An expired, used or removed link says so,
