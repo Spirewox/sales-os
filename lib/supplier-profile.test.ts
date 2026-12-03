@@ -60,3 +60,11 @@ test('bank fields are sent only by staff allowed to edit them', () => {
   });
   assert.deepEqual(supplierBankBody({}, true), {});
 });
+
+test('I3 a bank change in the last 14 days is flagged before paying', async () => {
+  const { recentBankChange } = await import('./supplier-profile');
+  const now = new Date('2026-12-03T10:00:00Z');
+  assert.equal(recentBankChange('2026-11-25T10:00:00Z', now), true);
+  assert.equal(recentBankChange('2026-11-10T10:00:00Z', now), false);
+  assert.equal(recentBankChange(undefined, now), false);
+});

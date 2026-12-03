@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useRecordStatementPayment, type PartnerStatement } from '@/hooks/use-queries';
 import type { Supplier } from '@/types';
 import { formatDate, formatMoney } from '@/lib/format';
+import { recentBankChange } from '@/lib/supplier-profile';
 import { lagosDay } from '@/lib/period';
 import { statementMonthLabel } from '@/lib/exports/statements';
 import { DateField, FormField, FormSection, FormSheet } from '@/components/app';
@@ -51,7 +52,14 @@ export function StatementPaymentForm({ supplier, statement, onClose }: Readonly<
             <dt className="text-muted-foreground">Name</dt><dd className="col-span-2">{supplier.bank.accountName}</dd>
             {supplier.bank.updatedAt && <dd className="col-span-3 text-xs text-muted-foreground">Last changed {formatDate(supplier.bank.updatedAt)}{supplier.bank.updatedBy ? ` by ${supplier.bank.updatedBy}` : ''}</dd>}
           </dl>
-        ) : (
+        ) : null}
+        {/* Changes apply straight away, so a recent one is called out here, the last point before money moves. */}
+        {supplier.bank && recentBankChange(supplier.bank.updatedAt, new Date()) && (
+          <p role="alert" className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
+            These bank details changed on {formatDate(supplier.bank.updatedAt!)}{supplier.bank.updatedBy ? ` (by ${supplier.bank.updatedBy})` : ''}. Before paying, confirm them with {supplier.name} on a phone number you already had.
+          </p>
+        )}
+        {!supplier.bank && (
           <p role="alert" className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm text-warning">{supplier.name} has no bank details yet. Ask them to complete their profile in the supplier portal before you pay.</p>
         )}
       </FormSection>

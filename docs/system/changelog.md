@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-03
 
+- Show and edit supplier bank details (`f2744bd`)
 - Ask suppliers to complete their profile (`80b9485`)
 - Add the supplier portal screens (`fe46cd9`)
 - Add portal sign-in (`8e2e37a`)

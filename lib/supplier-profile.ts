@@ -87,3 +87,28 @@ export function supplierBankBody(f: { bankName?: string; accountNumber?: string;
   if (!canEditBank || (!f.bankName && !f.accountNumber && !f.accountName)) return {};
   return { bank: { bank_name: f.bankName, account_number: normaliseAccountNumber(f.accountNumber), account_name: f.accountName?.trim() } };
 }
+
+/** Bank changes in this many days are flagged on Record payment. */
+export const RECENT_BANK_CHANGE_DAYS = 14;
+
+export function recentBankChange(updatedAt: string | undefined, now: Date, days = RECENT_BANK_CHANGE_DAYS): boolean {
+  if (!updatedAt) return false;
+  return now.getTime() - new Date(updatedAt).getTime() < days * 86_400_000;
+}
+
+/** A change to the contact email or phone: where alerts and WhatsApp checks go, so it is alerted like a bank change. */
+export function contactChanged(old: { email?: string; phone?: string }, next: { email?: string; phone?: string }): boolean {
+  const e = (s?: string) => (s ?? '').trim().toLowerCase();
+  const p = (s?: string) => (s ?? '').replace(/\D/g, '');
+  return e(old.email) !== e(next.email) || p(old.phone) !== p(next.phone);
+}
+
+/** The email sent to the old and new addresses when the contact email or phone changes. */
+export function contactChangeEmail(a: { to: string[]; old: { email?: string; phone?: string }; next: { email?: string; phone?: string }; byName: string; at: string }): { to: string[]; subject: string; lines: string[] } {
+  const when = new Date(a.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' });
+  const lines = [`Your contact details were changed on ${when} by ${a.byName}.`];
+  if ((a.old.email ?? '').toLowerCase() !== (a.next.email ?? '').toLowerCase()) lines.push(`Email: ${a.old.email || 'none'} to ${a.next.email || 'none'}`);
+  if ((a.old.phone ?? '').replace(/\D/g, '') !== (a.next.phone ?? '').replace(/\D/g, '')) lines.push(`Phone: ${a.old.phone || 'none'} to ${a.next.phone || 'none'}`);
+  lines.push("If this wasn't you, contact Fudfarmer straight away.");
+  return { to: a.to, subject: 'Your contact details at Fudfarmer were changed', lines };
+}

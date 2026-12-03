@@ -6,6 +6,7 @@ import {
   acceptInvite, invitePortalUser, portalDeliveries, portalIssues, portalLogin, portalMe, portalOverview, portalPerformance,
   portalProducts, portalStatement, portalStatements, removePortalUser, type PortalDb,
 } from './portal';
+import { portalProfile } from './supplier-profiles';
 
 const all = { inRange: () => true };
 const NOW = new Date();
@@ -24,6 +25,7 @@ const everything = (d: PortalDb, sup: string) => ({
   issues: portalIssues(d, sup),
   statements: portalStatements(d, sup, NOW),
   statement: portalStatements(d, sup, NOW)?.[1] ? portalStatement(d, sup, portalStatements(d, sup, NOW)![1].month, NOW) : null,
+  profile: portalProfile(d, sup),
 });
 
 describe('supplier portal responses', () => {

@@ -25,7 +25,8 @@ import {
   portalPerformance, portalProducts, portalStatement, portalStatements, removePortalUser, resendInvite,
 } from './portal';
 import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
-import { applySupplierBank, portalProfile, savePortalProfile } from './supplier-profiles';
+import { alertEmails, applySupplierBank, portalProfile, recordContactChange, savePortalProfile } from './supplier-profiles';
+import type { ApiSupplier as ApiSupplierType } from '@/types/api';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -761,9 +762,19 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   const supplierEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)$/) : null;
   if (supplierEdit || (method === 'post' && path === 'suppliers')) {
     // Bank details go through applySupplierBank, so a change is kept in the history, raised and emailed.
-    const { bank, ...rest } = (body ?? {}) as Record<string, unknown> & { bank?: Record<string, string> };
+    // History and audit fields are never set from a request.
+    const { bank, bank_history: _h, profile_completed_at: _p, ...rest } = (body ?? {}) as Record<string, unknown> & { bank?: Record<string, string> };
+    void _h; void _p;
+    const existing = supplierEdit ? db.suppliers.find((x) => x._id === supplierEdit[1]) : undefined;
+    // Who was on record before the save is told about changes in it, whatever the save does to the email.
+    const before = existing ? alertEmails(db, existing) : [];
+    const oldContact = existing ? { email: existing.email, phone: existing.phone } : null;
     const res = saveSupplier(db.suppliers, supplierEdit ? supplierEdit[1] : null, rest, () => db.newId('sup'));
-    if (res.status === 200 && bank) applySupplierBank(db, (res.data as { _id: string })._id, bank, { name: currentMockUser().name, kind: 'staff' }, new Date());
+    if (res.status !== 200) return res;
+    const saved = res.data as ApiSupplierType;
+    const by = { name: currentMockUser().name, kind: 'staff' as const };
+    if (oldContact) recordContactChange(db, saved, oldContact, by, new Date(), before);
+    if (bank) applySupplierBank(db, saved._id, bank, by, new Date(), before);
     return res;
   }
   const statementPay = method === 'post' ? path.match(/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})\/payments$/) : null;

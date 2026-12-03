@@ -37,6 +37,8 @@ export function ProfileForm({ profile, setup, onSaved }: Readonly<{ profile: Por
   const errors = profileErrors(form);
   const show = (k: keyof SupplierProfile) => (submitted ? errors[k] ?? null : null);
   const set = (p: Partial<SupplierProfile>) => setForm((f) => ({ ...f, ...p }));
+  // Everyone on record now, and the new email if it changes: all are told about a change.
+  const alertTo = [...new Set([...profile.alertEmails, ...(form.email?.trim() ? [form.email.trim().toLowerCase()] : [])])];
   const bankWillChange = !!profile.accountNumber && bankChanged({ bankName: profile.bankName, accountNumber: profile.accountNumber }, { bankName: form.bankName, accountNumber: form.accountNumber });
 
   const send = () => {
@@ -47,7 +49,7 @@ export function ProfileForm({ profile, setup, onSaved }: Readonly<{ profile: Por
       bank: { bank_name: form.bankName!, account_number: normaliseAccountNumber(form.accountNumber), account_name: form.accountName!.trim() },
     }, {
       onSuccess: () => {
-        toast.success(setup ? 'Profile complete. Welcome to your portal.' : bankWillChange ? `Saved. We emailed ${profile.alertEmails.join(', ')} about the bank change.` : 'Profile saved.');
+        toast.success(setup ? 'Profile complete. Welcome to your portal.' : bankWillChange ? `Saved. We emailed ${alertTo.join(', ')} about the bank change.` : 'Profile saved.');
         setConfirmBank(false);
         onSaved?.();
       },
@@ -124,7 +126,7 @@ export function ProfileForm({ profile, setup, onSaved }: Readonly<{ profile: Por
         <ConfirmDialog
           tone="default"
           title="Change your bank details?"
-          message={<>Fudfarmer will pay into {form.bankName} {maskAccount(form.accountNumber)} from now on, instead of {profile.bankName} {maskAccount(profile.accountNumber)}. We&apos;ll email {profile.alertEmails.join(', ')} to confirm the change.</>}
+          message={<>Fudfarmer will pay into {form.bankName} {maskAccount(form.accountNumber)} from now on, instead of {profile.bankName} {maskAccount(profile.accountNumber)}. We&apos;ll email {alertTo.join(', ')} to confirm the change.</>}
           confirmLabel="Change bank details"
           busy={save.isPending}
           onCancel={() => setConfirmBank(false)}
