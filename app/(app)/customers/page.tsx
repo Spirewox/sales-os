@@ -43,10 +43,10 @@ export default function CustomersPage() {
 
 function Customers() {
   const router = useRouter();
-  const { can, isAdmin, user } = usePermissions();
+  const { can } = usePermissions();
   const hubScope = useHubScopeFilter();
-  // Match review is temporary, for admins and hub managers, until duplicate customers are sorted.
-  const canReviewMatches = can('customers.edit') && (isAdmin || user?.roleName === 'hub_manager');
+  // Match review is temporary, until duplicate customers are sorted. Settings > Roles: Review customer matches.
+  const canReviewMatches = can('customers.review_matches');
   const tabDefs: SectionTab<'list' | 'matches'>[] = [
     { id: 'list', label: 'All customers' },
     { id: 'matches', label: 'Match review', hidden: !canReviewMatches },
