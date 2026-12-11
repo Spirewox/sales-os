@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { Check, CircleHelp, Flame, GitMerge, Trophy, Undo2, X } from 'lucide-react';
+import { Check, CircleHelp, Flame, GitMerge, Link2, MapPin, Trophy, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, KpiStrip, SectionErrorBoundary } from '@/components/app';
-import { formatCount, formatDate, formatMoney, plural } from '@/lib/format';
+import { formatCount, formatDate, formatMoneyShort, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   useAnswerMatch, useMatchQueue, useMatchStats, useUndoMatch,
@@ -54,54 +54,80 @@ function likelihood(score: number): string {
   return 'Unlikely, but worth a look';
 }
 
-function Field({ label, value }: Readonly<{ label: string; value: React.ReactNode }>) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 border-b py-1.5 text-sm last:border-b-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-medium tabular-nums">{value}</dd>
-    </div>
-  );
-}
+/** How the pair leaves when answered: Match pulls the two cards together, Not a match pushes them apart. */
+type Leaving = MatchVerdict | 'skip' | null;
+const EXIT_MS = 200;
 
-function CustomerSide({ c, label }: Readonly<{ c: MatchCustomer; label: string }>) {
-  const active = c.firstSale ? `${formatDate(c.firstSale)} to ${formatDate(c.lastSale)}` : 'No sales yet';
+const initials = (name: string) =>
+  name.replace(/^(mr|mrs|miss|ms|mama|mum|iya|baba|alhaji|alhaja|dr|chief)\.?\s+/i, '')
+    .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
+
+function CustomerChip({ c, side, leaving }: Readonly<{ c: MatchCustomer; side: 'a' | 'b'; leaving: Leaving }>) {
+  const toward = side === 'a' ? 'translate-x-6' : '-translate-x-6';
+  const away = side === 'a' ? '-translate-x-6' : 'translate-x-6';
   return (
-    <section aria-label={label} className="min-w-0 rounded-xl border bg-card p-4">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <h3 className="mt-0.5 truncate text-base font-semibold" title={c.name}>{c.name}</h3>
-      <dl className="mt-3">
-        <Field label="Location" value={c.hubName || 'Not set'} />
-        <Field label="Phone" value={c.phone?.trim() || 'None'} />
-        <Field label="Sales" value={`${formatCount(c.sales)} for ${formatMoney(c.amount)}`} />
-        <Field label="Buying" value={active} />
-        <Field label="Open credit" value={c.openCredits ? `${formatMoney(c.owed)} on ${plural(c.openCredits, 'credit')}` : 'None'} />
-        <Field label="Added" value={formatDate(c.createdAt)} />
-      </dl>
-      <p className="mt-3 text-xs text-muted-foreground">Buys most</p>
-      <p className="mt-0.5 text-sm">{c.topProducts.length ? c.topProducts.slice(0, 3).join(', ') : 'Nothing yet'}</p>
+    <section
+      aria-label={c.name}
+      className={cn(
+        'min-w-0 flex-1 rounded-xl border bg-background p-3 transition-[transform,opacity] duration-200 ease-in motion-reduce:transition-none sm:p-4',
+        'animate-in fade-in motion-reduce:animate-none',
+        side === 'a' ? 'slide-in-from-left-4' : 'slide-in-from-right-4',
+        leaving === 'match' && `${toward} scale-95 opacity-0`,
+        leaving === 'not_match' && `${away} opacity-0`,
+        leaving === 'skip' && 'translate-y-2 opacity-0',
+      )}
+    >
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
+          {initials(c.name)}
+        </span>
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold" title={c.name}>{c.name}</h3>
+          <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+            <MapPin className="size-3 shrink-0" aria-hidden /> {c.hubName || 'No location'}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm font-medium tabular-nums">
+        {plural(c.sales, 'sale')} <span className="text-muted-foreground">· {formatMoneyShort(c.amount)}</span>
+      </p>
+      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+        {c.lastSale ? `Last bought ${formatDate(c.lastSale, { day: 'numeric', month: 'short' })}` : 'No purchases yet'}
+        {c.phone ? ` · ${c.phone}` : ''}
+      </p>
+      {c.openCredits > 0 && <p className="mt-0.5 text-xs text-muted-foreground">Owes {formatMoneyShort(c.owed)}</p>}
     </section>
   );
 }
 
-function PairCard({ pair, busy, onAnswer, onSkip }: Readonly<{ pair: MatchPair; busy: boolean; onAnswer: (v: MatchVerdict) => void; onSkip: () => void }>) {
+function PairCard({ pair, busy, leaving, onAnswer, onSkip }: Readonly<{
+  pair: MatchPair; busy: boolean; leaving: Leaving; onAnswer: (v: MatchVerdict) => void; onSkip: () => void;
+}>) {
   return (
     <div className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-base font-semibold">Are these the same customer?</p>
-          <p className="text-sm text-muted-foreground">{likelihood(pair.score)} ({pair.score}%)</p>
-        </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Why they were suggested">
-          {pair.reasons.map((r) => (
-            <li key={r} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{r}</li>
-          ))}
-        </ul>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-base font-semibold">Same customer?</p>
+        <p className="text-sm text-muted-foreground tabular-nums">{likelihood(pair.score)} · {pair.score}%</p>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <CustomerSide c={pair.a} label="Customer 1" />
-        <CustomerSide c={pair.b} label="Customer 2" />
+      <div className="flex items-stretch gap-2 sm:gap-3">
+        <CustomerChip c={pair.a} side="a" leaving={leaving} />
+        <span
+          aria-hidden
+          className={cn(
+            'grid size-8 shrink-0 self-center place-items-center rounded-full border bg-card text-muted-foreground transition-[transform,opacity] duration-200 ease-in motion-reduce:transition-none',
+            leaving && 'scale-75 opacity-0',
+          )}
+        >
+          <Link2 className="size-4" />
+        </span>
+        <CustomerChip c={pair.b} side="b" leaving={leaving} />
       </div>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <ul className="flex flex-wrap gap-1.5" aria-label="Why they were suggested">
+        {pair.reasons.map((r) => (
+          <li key={r} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{r}</li>
+        ))}
+      </ul>
+      <div className="grid grid-cols-3 gap-2 sm:flex sm:justify-end">
         <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={onSkip}>
           <CircleHelp aria-hidden /> Not sure
         </Button>
@@ -134,26 +160,38 @@ export function MatchReview() {
   /** A pair just taken back shows again straight away. */
   const [returned, setReturned] = useState<MatchPair | null>(null);
 
+  /** The answered pair plays its exit before the next one comes in. */
+  const [leaving, setLeaving] = useState<Leaving>(null);
+
   const pair = returned ?? queue.data?.pairs.find((p) => !hidden.includes(p.key) && !skip.includes(p.key));
   const progress = stats.data?.progress ?? queue.data?.progress;
-  const busy = answer.isPending || undo.isPending;
+  const busy = answer.isPending || undo.isPending || leaving !== null;
+
+  const playExit = useCallback((kind: Exclude<Leaving, null>, then: () => void) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { then(); return; }
+    setLeaving(kind);
+    window.setTimeout(() => { setLeaving(null); then(); }, EXIT_MS);
+  }, []);
 
   const respond = useCallback((verdict: MatchVerdict) => {
     if (!pair || busy) return;
-    setHidden((h) => [...h, pair.key]);
-    setReturned(null);
-    answer.mutate({ a: pair.a.id, b: pair.b.id, verdict }, {
-      onSuccess: () => {
-        setStreak((s) => s + 1);
-        setLast(pair);
-        toast.success(verdict === 'match' ? 'Saved as a match' : 'Saved as not a match');
-      },
-      onError: (err) => {
-        setHidden((h) => h.filter((k) => k !== pair.key));
-        toast.error(err instanceof Error ? err.message : 'Could not save the answer');
-      },
+    const current = pair;
+    playExit(verdict, () => {
+      setHidden((h) => [...h, current.key]);
+      setReturned(null);
+      answer.mutate({ a: current.a.id, b: current.b.id, verdict }, {
+        onSuccess: () => {
+          setStreak((s) => s + 1);
+          setLast(current);
+          toast.success(verdict === 'match' ? 'Saved as a match' : 'Saved as not a match');
+        },
+        onError: (err) => {
+          setHidden((h) => h.filter((k) => k !== current.key));
+          toast.error(err instanceof Error ? err.message : 'Could not save the answer');
+        },
+      });
     });
-  }, [pair, busy, answer]);
+  }, [pair, busy, answer, playExit]);
 
   const takeBack = useCallback(() => {
     if (!last || busy) return;
@@ -172,13 +210,16 @@ export function MatchReview() {
 
   const notSure = useCallback(() => {
     if (!pair || busy) return;
-    setReturned(null);
-    addSkip(pair.key);
-  }, [pair, busy, addSkip]);
+    const key = pair.key;
+    playExit('skip', () => {
+      setReturned(null);
+      addSkip(key);
+    });
+  }, [pair, busy, addSkip, playExit]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
+      const t = e.target instanceof Element ? e.target : null;
       if (e.metaKey || e.ctrlKey || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const k = e.key.toLowerCase();
       if (k === 'm') respond('match');
@@ -232,7 +273,7 @@ export function MatchReview() {
             ) : queue.isError ? (
               <EmptyState icon={<GitMerge />} title="Pairs could not load" description="Check your connection, then open this tab again." />
             ) : pair ? (
-              <PairCard pair={pair} busy={busy} onAnswer={respond} onSkip={notSure} />
+              <PairCard key={pair.key} pair={pair} busy={busy} leaving={leaving} onAnswer={respond} onSkip={notSure} />
             ) : skip.length ? (
               <EmptyState
                 icon={<CircleHelp />}
