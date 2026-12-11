@@ -35,7 +35,7 @@ export const BACKEND_MODULE_SUBMODULES: Record<string, string[]> = {
     'resolve_supplier_issue',
     'view_supplier_costs',
   ],
-  customers: ['view_customers', 'add_customer', 'edit_customer', 'delete_customer'],
+  customers: ['view_customers', 'add_customer', 'edit_customer', 'delete_customer', 'review_customer_matches'],
   sales: [
     'view_sales',
     'create_sales',
