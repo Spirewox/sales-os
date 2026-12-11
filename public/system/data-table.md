@@ -22,7 +22,7 @@ Default: `docs/system/examples/data-table/default.tsx`.
 Real uses, 40 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 43 call sites in total. The newest is the Sales page's flagged sales waiting for review, `app/(app)/sales/page.tsx:205`, next to the Credits page's flagged credits.
 
 - Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:183`
-- Customers, server pages and server sort: `app/(app)/customers/page.tsx:219`
+- Customers, server pages and server sort: `app/(app)/customers/page.tsx:242`
 - Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:170`
 - Inventory stock, the one table with bulk selection: `app/(app)/inventory/stock-tab.tsx:231`
 - Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:150`, `app/(app)/inventory/requests-tab.tsx:168`

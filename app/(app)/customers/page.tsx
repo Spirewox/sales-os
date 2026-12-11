@@ -18,8 +18,9 @@ import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format
 import { FilterSelect } from '@/components/filter-select';
 import {
   DataTable, EmptyState, FilterBar, KpiStrip, LocationSelect, PageHeader, PeriodSelect, SectionErrorBoundary,
-  OverflowMenu, type KpiCell,
+  OverflowMenu, SectionTabs, useSectionTab, type KpiCell, type SectionTab,
 } from '@/components/app';
+import { MatchReview } from './match-review';
 import { CustomerImportModal } from './customer-import-modal';
 import { CustomerImportSummaryDialog } from './customer-import-summary';
 import { CustomerDetailPanel } from './customer-detail-panel';
@@ -42,8 +43,16 @@ export default function CustomersPage() {
 
 function Customers() {
   const router = useRouter();
-  const { can } = usePermissions();
+  const { can, isAdmin, user } = usePermissions();
   const hubScope = useHubScopeFilter();
+  // Match review is temporary, for admins and hub managers, until duplicate customers are sorted.
+  const canReviewMatches = can('customers.edit') && (isAdmin || user?.roleName === 'hub_manager');
+  const tabDefs: SectionTab<'list' | 'matches'>[] = [
+    { id: 'list', label: 'All customers' },
+    { id: 'matches', label: 'Match review', hidden: !canReviewMatches },
+  ];
+  const tab = useSectionTab(tabDefs, 'list');
+  const sectionTabs = canReviewMatches ? <SectionTabs tabs={tabDefs} defaultTab="list" label="Customer sections" /> : undefined;
   const { get, set } = useUrlState();
 
   const [showAdd, setShowAdd] = useState(false);
@@ -146,11 +155,25 @@ function Customers() {
     disabled: !list || meta.total === 0,
   });
 
+  if (tab === 'matches') {
+    return (
+      <div className="space-y-5">
+        <PageHeader
+          title="Customers"
+          description="Answer whether two customer records are the same person, so duplicates can be merged later."
+          tabs={sectionTabs}
+        />
+        <MatchReview />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Customers"
         description="Find a customer, then message, sell or follow up."
+        tabs={sectionTabs}
         actions={
           can('customers.create') ? (
             <button type="button" onClick={openAdd} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
