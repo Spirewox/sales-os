@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
 import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
 import type { Sale } from '@/types';
@@ -16,6 +16,33 @@ import { SaleDetailPanel } from './sale-detail-panel';
 import { RecordSaleSheet } from './add-sale-modal';
 import { SalesImportModal, SalesImportReceipt } from './sales-import-modal';
 import { SalesImportHistory } from './sales-import-history';
+import { useCreditReviews } from '@/hooks/use-credit-reviews';
+import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
+import type { CreditReview } from '@/lib/credit-reviews';
+
+/** Flagged sales (no credit) waiting for a reviewer. Flagged credit sales are listed on Credits. */
+const saleReviewColumns: Column<CreditReview>[] = [
+  {
+    id: 'customer', header: 'Customer', mobile: 'title',
+    cell: (r) => (
+      <span className="block min-w-0">
+        <span>{r.customerName}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{r.reasonLabel}</span>
+      </span>
+    ),
+  },
+  { id: 'amount', header: 'Sale amount', align: 'right', mobile: 'value', sortValue: (r) => r.saleAmount ?? 0, cell: (r) => <span className="font-semibold tabular-nums">{formatMoney(r.saleAmount ?? 0)}</span> },
+  { id: 'advised', header: 'Advised action', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => <span>{r.advised.label}{r.advised.customerName ? `: ${r.advised.customerName}` : ''}</span> },
+  {
+    id: 'raised', header: 'Raised', mobile: 'meta', sortValue: (r) => r.raisedAt,
+    cell: (r) => (
+      <span className="block whitespace-nowrap">
+        <span>{formatDate(r.raisedAt)}</span>
+        <span className="block text-xs text-muted-foreground">{r.raisedByName}</span>
+      </span>
+    ),
+  },
+];
 
 export default function SalesPage() {
   return (
@@ -75,6 +102,9 @@ function Sales() {
   const { can, filters, kpis, salesMeta, recordSale } = p;
   const canCreate = can('sales.create');
   const canImport = can('sales.import');
+  const saleReviews = useCreditReviews({ status: 'open', kind: 'sale' }, { enabled: can('sales.view') });
+  const openSaleReviews = saleReviews.data?.reviews ?? [];
+  const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
   const tableLoading = p.salesLoading || p.salesFetching;
   const columns = salesColumns(lagosDay());
   const period = periodLabel(filters.period).toLowerCase();
@@ -165,6 +195,26 @@ function Sales() {
         trailing={p.exportMenu}
         resultLabel={tableLoading ? 'Loading sales…' : salesMeta.totalPages > 1 ? `${(salesMeta.page - 1) * salesMeta.limit + 1} to ${Math.min(salesMeta.page * salesMeta.limit, salesMeta.total)} of ${plural(salesMeta.total, 'sale')}` : plural(salesMeta.total, 'sale')}
       />
+
+      {openSaleReviews.length > 0 && (
+        <section aria-labelledby="sales-review-heading" className="space-y-3">
+          <h2 id="sales-review-heading" className="text-base font-semibold">
+            Flagged for review <span className="font-normal text-muted-foreground">({openSaleReviews.length})</span>
+          </h2>
+          <SectionErrorBoundary label="Flagged sales">
+            <DataTable
+              label="Flagged sales waiting for review"
+              columns={saleReviewColumns}
+              rows={openSaleReviews}
+              getRowId={(r) => r.id}
+              onRowClick={(r) => setReviewSaleId(r.saleId)}
+              defaultSort={{ id: 'raised', dir: 'asc' }}
+              pageSize={10}
+            />
+          </SectionErrorBoundary>
+        </section>
+      )}
+      <CreditReviewDrawer saleId={reviewSaleId} onClose={() => setReviewSaleId(null)} />
 
       <SectionErrorBoundary label="Sales">
         <DataTable

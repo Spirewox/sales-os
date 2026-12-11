@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useUrlState } from '@/hooks/use-url-state';
 import { useDataScope } from '@/hooks/use-data-scope';
 import { useHubs } from '@/hooks/use-queries';
 import { useHubContext } from '@/contexts/hub-context';
@@ -8,7 +9,31 @@ import { useHubContext } from '@/contexts/hub-context';
 import { HAS_API } from '@/lib/require-api';
 import { allLocationsLabel, resolveFilterHub, visibleHubs } from '@/lib/hub-visibility';
 
+/** The URL key a page's own location filter is kept in. */
+export const PAGE_LOCATION_PARAM = 'loc';
+
+/**
+ * A page's location filter. It starts from the app-wide location (the sidebar switcher), and a
+ * choice made on the page only narrows that page: it is kept in the URL (?loc=), so it survives a
+ * refresh or a shared link, and never changes the app-wide location or other pages.
+ */
 export function useHubScopeFilter() {
+  const shared = useHubContext();
+  const { get, set } = useUrlState();
+  const fromUrl = get(PAGE_LOCATION_PARAM);
+  const selected = fromUrl ?? shared?.selectedHub ?? 'All';
+  const setSelected = useCallback((name: string) => set({ [PAGE_LOCATION_PARAM]: name }), [set]);
+  return useHubScope(selected, setSelected);
+}
+
+/** The app-wide location, for the sidebar switcher: choosing here scopes every page. */
+export function useAppHubScopeFilter() {
+  const shared = useHubContext();
+  const [localHub, setLocalHub] = useState<string>('All');
+  return useHubScope(shared?.selectedHub ?? localHub, shared?.setSelectedHub ?? setLocalHub);
+}
+
+function useHubScope(selectedHub: string, setFilterHub: (name: string) => void) {
   const { canSwitchHubs: isGlobal, hubId, hubName, visibleHubIds } = useDataScope();
   const { data: hubs = [] } = useHubs();
   // The API returns permitted locations. Also constrain cached results while a session changes:
@@ -29,11 +54,6 @@ export function useHubScopeFilter() {
     return activeHubs[0]?.name ?? '';
   }, [hubName, hubId, activeHubs]);
 
-  // Follows the app-wide location when the provider is mounted; local state otherwise.
-  const shared = useHubContext();
-  const [localHub, setLocalHub] = useState<string>('All');
-  const selectedHub = shared?.selectedHub ?? localHub;
-  const setFilterHub = shared?.setSelectedHub ?? setLocalHub;
   // A location this user cannot see (a link from an admin, say) falls back to all of theirs.
   const filterHub = resolveFilterHub(selectedHub, activeHubs);
 

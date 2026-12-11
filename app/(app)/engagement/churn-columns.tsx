@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StatusBadge, type Column } from '@/components/app';
 import type { EngagementCustomer } from '@/hooks/use-queries';
 import { formatDate, formatMoney, plural } from '@/lib/format';
+import { contactKindLabel } from '@/lib/churn-contact';
 import { hasPhone } from '../customers/customer-links';
 
 export type ChurnActivity = 'All' | 'At Risk' | 'Dormant';
@@ -44,6 +45,18 @@ export const churnColumns: Column<EngagementCustomer>[] = [
     mobile: 'meta',
     sortValue: (r) => r.lastOrderDate,
     cell: (r) => <span className="whitespace-nowrap">{r.lastOrderDate ? formatDate(r.lastOrderDate) : '-'}</span>,
+  },
+  {
+    id: 'lastContact',
+    header: 'Last contacted',
+    mobile: 'meta',
+    sortValue: (r) => r.lastContactAt ?? '',
+    cell: (r) => (r.lastContactAt ? (
+      <span className="block whitespace-nowrap">
+        <span className="md:hidden">Contacted </span>{formatDate(r.lastContactAt)}
+        {muted(contactKindLabel(r.lastContactKind))}
+      </span>
+    ) : <span className="text-xs text-muted-foreground">Not since last purchase</span>),
   },
   {
     id: 'daysSince',

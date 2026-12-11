@@ -18,7 +18,7 @@ Foundation: hand-rolled on the native `table` element, with `Skeleton` from `com
 ## Examples
 Default: `docs/system/examples/data-table/default.tsx`.
 
-Real uses, 39 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 42 call sites in total. The newest is the Credits page's flagged credits waiting for review, `app/(app)/credits/page.tsx:183`.
+Real uses, 40 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 43 call sites in total. The newest is the Sales page's flagged sales waiting for review, `app/(app)/sales/page.tsx:205`, next to the Credits page's flagged credits.
 
 - Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:183`
 - Customers, server pages and server sort: `app/(app)/customers/page.tsx:219`
@@ -26,7 +26,7 @@ Real uses, 39 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!comp
 - Inventory stock, the one table with bulk selection: `app/(app)/inventory/stock-tab.tsx:231`
 - Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:150`, `app/(app)/inventory/requests-tab.tsx:168`
 - Suppliers list and a supplier's product performance (fixed 10 rows): `app/(app)/suppliers/page.tsx:234`, `app/(app)/suppliers/supplier-performance-tab.tsx:180`
-- Engagement tables with row actions: `app/(app)/engagement/feedback-table.tsx:90`, `app/(app)/engagement/enquiry-table.tsx:84`, `app/(app)/engagement/compensation-table.tsx:55`, `app/(app)/engagement/churn.tsx:143`
+- Engagement tables with row actions: `app/(app)/engagement/feedback-table.tsx:90`, `app/(app)/engagement/enquiry-table.tsx:84`, `app/(app)/engagement/compensation-table.tsx:55`, `app/(app)/engagement/churn.tsx:161`
 - Kitchen: `app/(app)/kitchen/jobs.tsx:178` (server pages), `app/(app)/kitchen/ingredients.tsx:123`, `app/(app)/kitchen/recipes.tsx:74`, `components/kitchen-analytics-tab.tsx:124`
 - POS: `app/(app)/pos/overview.tsx:77`, `app/(app)/pos/tills.tsx:70`, `app/(app)/pos/transactions.tsx:98`, `app/(app)/pos/shifts-reviews.tsx:60`, `app/(app)/pos/shifts-reviews.tsx:100`, `components/live-pos-panel.tsx:55` (fixed page size)
 - Analytics tabs, rows from the Analytics page query: `app/(app)/analytics/customers-tab.tsx:152`, `app/(app)/analytics/sales-tab.tsx:217`, `app/(app)/analytics/credit-tab.tsx:127`, `app/(app)/analytics/inventory-tab.tsx:189`, `app/(app)/analytics/suppliers-tab.tsx:239`, `app/(app)/analytics/products-tab.tsx:132`, `app/(app)/analytics/products-tab.tsx:150`
@@ -62,7 +62,7 @@ RowAction's only axis. DataTable itself has no variant prop: its modes come from
 | Loading | `loading` is true and `rows` is empty or `undefined` | Read the column headers; nothing else in the body | 6 skeleton rows on desktop and 4 on phones at the rows' height, `aria-hidden`; footer hidden | screenshot |
 | Refreshing | `loading` is true and `rows` still holds the last result | Everything Populated allows | Nothing: the old rows stay with no busy cue (finding in the run report) | by hand |
 | Empty | `loading` is false and no rows remain after filtering | Read why it is empty, take the EmptyState's action | The `empty` node, or the fallback text "Nothing to show."; footer hidden | screenshot |
-| Load failed | The caller's query failed; DataTable has no error prop | Read the message the caller passes through `empty` | The caller's EmptyState text, such as "Couldn’t load churn" at `app/(app)/engagement/churn.tsx:174` | by hand |
+| Load failed | The caller's query failed; DataTable has no error prop | Read the message the caller passes through `empty` | The caller's EmptyState text, such as "Couldn’t load churn" at `app/(app)/engagement/churn.tsx:192` | by hand |
 | Sorted | A header button pressed, or `defaultSort` or `sort` set | Press again to flip to ascending, a third time to turn sorting off | Arrow up or down icon beside the header text, `aria-sort` on the `th`; idle sortable headers show a faint double arrow | snapshot |
 | Row hover | Pointer over a row when `onRowClick` is set | Click anywhere on the row to open it | Pointer only, background change and `cursor-pointer`; the title text underlines on its own hover | by hand |
 | Title focus | Tab reaches the title button of a clickable row | Enter or Space opens the record | Underline on the title text (`focus-visible:underline`) | by hand |

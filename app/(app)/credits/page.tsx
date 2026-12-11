@@ -53,7 +53,8 @@ function Credits() {
   const customerId = get('customer');
   // ?review=<id>: a flagged credit's review, opened from a notification or the list below.
   const reviewId = get('review');
-  const reviews = useCreditReviews({ status: 'open' }, { enabled: can('credits.view') });
+  // Credit reviews only: flagged sales with no credit are listed on the Sales page.
+  const reviews = useCreditReviews({ status: 'open', kind: 'credit' }, { enabled: can('credits.view') });
   const openReviews = reviews.data?.reviews ?? [];
   const [repayFor, setRepayFor] = useState<CreditCustomerSummary | null>(null);
 

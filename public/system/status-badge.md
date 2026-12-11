@@ -14,9 +14,9 @@ Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TON
 Default: `docs/system/examples/status-badge/default.tsx`.
 
 Real uses, 117 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
-- Credits, flagged credit reviews, warning for a pause and good for an approval: Under review on an item `components/credits/credit-item-card.tsx:52`, the review's status `components/credits/credit-review-drawer.tsx:66`, Needs your review in the list `app/(app)/credits/credit-columns.tsx:152`
+- Credits, flagged credit reviews, warning for a pause and good for an approval: Under review on an item `components/credits/credit-item-card.tsx:52`, the review's status `components/credits/credit-review-drawer.tsx:83`, Needs your review in the list `app/(app)/credits/credit-columns.tsx:152`
 
-- Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:64`, `app/(app)/sales/sale-detail-panel.tsx:91`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
+- Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:91`, `app/(app)/sales/sale-detail-panel.tsx:106`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`
 - Stock table and product drawer, stock domain: `app/(app)/inventory/stock-tab.tsx:100`, `app/(app)/inventory/product-drawer.tsx:90`, `app/(app)/analytics/inventory-tab.tsx:121`
 - Engagement, requests and supplier issues, work domain: `app/(app)/engagement/feedback-table.tsx:46`, `app/(app)/engagement/feedback-drawer.tsx:70`, `app/(app)/engagement/enquiry-table.tsx:50`, `app/(app)/engagement/enquiry-drawer.tsx:43`, `app/(app)/engagement/interaction-utils.tsx:41`, `app/(app)/inventory/requests-tab.tsx:104`, `app/(app)/inventory/request-drawer.tsx:31`, `app/(app)/suppliers/supplier-issues-tab.tsx:67`
 - Batch expiry with a computed label and `expiryTone`: `app/(app)/inventory/stock-tab.tsx:118`, `app/(app)/inventory/movements-tab.tsx:105`
