@@ -16,14 +16,14 @@ Not applicable: hand-rolled. PageHeader is app code in `components/app/page-head
 ## Examples
 Default: `docs/system/examples/page-header/default.tsx`.
 
-Real uses, 13 call sites (`rg -n "<PageHeader\b" app components lib --glob '!components/app/**'`):
+Real uses, 14 call sites (`rg -n "<PageHeader\b" app components lib --glob '!components/app/**'`):
 - Analytics, title, description and tabs: `app/(app)/analytics/page.tsx:93`.
 - Credits, title and description only: `app/(app)/credits/page.tsx:161`.
 - Kitchen, one secondary and one primary button, tabs: `app/(app)/kitchen/page.tsx:109`.
 - Dashboard, two secondary links and one primary link, two overflow menus split by width: `app/(app)/_dashboard/dashboard-content.tsx:75`.
 - Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:129`.
 - Inventory, one primary that changes with the tab, overflow with four items gated by permissions, tabs: `app/(app)/inventory/page.tsx:222`.
-- Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:151`.
+- Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:173`.
 - Suppliers, one primary: `app/(app)/suppliers/page.tsx:167`.
 - Settings, title and description only: `app/(app)/settings/page.tsx:52`.
 - POS, one primary on the Tills tab, overflow with Refresh, tabs: `app/(app)/pos/page.tsx:74`.

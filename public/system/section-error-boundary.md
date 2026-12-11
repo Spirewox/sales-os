@@ -17,7 +17,7 @@ Not applicable: hand-rolled. A React class component in `components/app/error-bo
 ## Examples
 Default: `docs/system/examples/section-error-boundary/default.tsx`.
 
-Real uses, 24 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
+Real uses, 25 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
 - Credits, flagged credits waiting for review: `app/(app)/credits/page.tsx:183`
 - Analytics, around the active tab's body, reset by tab: `app/(app)/analytics/page.tsx:138`.
 - Credits, around the credits list: `app/(app)/credits/page.tsx:197`.
@@ -26,7 +26,7 @@ Real uses, 24 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --
 - Sales, around the sales list: `app/(app)/sales/page.tsx:219`.
 - Inventory, around the active tab, reset by tab: `app/(app)/inventory/page.tsx:240`.
 - Suppliers, around the list, reset by the filter key: `app/(app)/suppliers/page.tsx:233`.
-- Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:218`.
+- Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:241`.
 - Supplier drawer and customer panel, reset by record and tab: `app/(app)/suppliers/supplier-drawer.tsx:91`, `app/(app)/customers/customer-detail-panel.tsx:135`.
 - Audit trail (the pilot screen), POS, Settings and Engagement, around the active tab, reset by tab: `app/(app)/audit/page.tsx:217`, `app/(app)/pos/page.tsx:87`, `app/(app)/settings/page.tsx:59`, `app/(app)/engagement/page.tsx:65`.
 - POS overview, three sections: `app/(app)/pos/overview.tsx:50`, `app/(app)/pos/overview.tsx:53`, `app/(app)/pos/overview.tsx:56`.
