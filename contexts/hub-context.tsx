@@ -17,8 +17,9 @@ function readStored(): string {
 }
 
 /**
- * The app-wide location. The sidebar switcher and every page's location filter read and write
- * this one value, so choosing Lekki once scopes Sales, Inventory, Analytics and the rest.
+ * The app-wide location, set from the sidebar switcher: choosing Lekki there scopes Sales,
+ * Inventory, Analytics and the rest. A page's own location filter starts from it but only narrows
+ * that page (see useHubScopeFilter), so it never writes here.
  * Stored per browser; unknown or no-longer-permitted names fall back to "All".
  */
 export function HubContextProvider({ children }: Readonly<{ children: ReactNode }>) {

@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useInventory, useFeedback, useEnquiries, useCreditSummary } from '@/hooks/use-queries';
 import { useKitchenJobs } from '@/hooks/use-kitchen';
-import { useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { useAppHubScopeFilter } from '@/hooks/use-hub-scope';
 import { BrandLogo, BrandMark } from '@/components/brand';
 import { NotificationBell } from '@/contexts/crm-notifications-context';
 import { LocationSelect } from '@/components/app/location-select';
@@ -86,7 +86,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
   const { data: creditSummary = [] } = useCreditSummary(undefined, { enabled: can('credits.view') });
   // New jobs waiting to be accepted (limit 1: only the stage counts are needed).
   const { data: kitchenJobs } = useKitchenJobs({ stage: 'new', limit: 1 }, { enabled: can('kitchen.view'), live: true });
-  const hubScope = useHubScopeFilter();
+  const hubScope = useAppHubScopeFilter();
   const close = () => onMobileOpenChange(false);
   const { collapsed, toggle } = useNavCollapsed();
   // Rail styles apply from md up only; the phone drawer is always full width.

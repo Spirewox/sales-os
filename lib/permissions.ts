@@ -156,7 +156,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'credits.view', label: 'View credit records' },
       { key: 'credits.record_payment', label: 'Record payment' },
       { key: 'credits.set_due_date', label: 'Set due dates' },
-      { key: 'credits.review_flags', label: 'Review flagged credits' },
+      { key: 'credits.review_flags', label: 'Review flagged sales and credits' },
     ],
   },
   {

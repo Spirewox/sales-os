@@ -25,7 +25,7 @@ Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - Kitchen recipes: `app/(app)/kitchen/recipes.tsx:60`, search, count, trailing.
 - Suppliers: `app/(app)/suppliers/page.tsx:183`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:119`, search, filters, chips, Clear all.
-- Engagement, churn: `app/(app)/engagement/churn.tsx:113`, search, filters, one field in `more`.
+- Engagement, churn: `app/(app)/engagement/churn.tsx:124`, search, filters, one field in `more`.
 - Settings, users: `app/(app)/settings/users-section.tsx:129`, search, one field in `more`, chips.
 - Engagement, compensation: `app/(app)/engagement/compensation-table.tsx:48`, search, chips, count, trailing.
 - Inventory, movements: `app/(app)/inventory/movements-tab.tsx:130`, search, period, type filter.

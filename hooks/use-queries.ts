@@ -927,6 +927,9 @@ export type EngagementCustomer = {
   recommendedAction: string;
   ltv: number;
   totalOrders: number;
+  /** Latest feedback, enquiry or compensation logged after the last purchase, if any. */
+  lastContactAt?: string | null;
+  lastContactKind?: 'feedback' | 'enquiry' | 'compensation' | null;
 };
 
 export function useCustomerEngagement(filters?: {

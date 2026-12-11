@@ -7,8 +7,8 @@ import { Check, ExternalLink, Undo2, X } from 'lucide-react';
 import { ConfirmDialog, EntityDrawer, FormField, FormSheet, OverflowMenu, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { useCancelCreditReview, useCreditReview, useDecideCreditReview } from '@/hooks/use-credit-reviews';
-import { actionProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
+import { useCancelCreditReview, useCancelSaleReview, useCreditReview, useDecideCreditReview, useSaleReview } from '@/hooks/use-credit-reviews';
+import { actionKindsFor, actionProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
 import { fmtExact, formatDate } from './credit-utils';
 import { ReviewActionFields } from './review-action-fields';
 
@@ -23,16 +23,31 @@ function describe(a: ReviewAction | undefined) {
   return a.label;
 }
 
-/** A flagged credit's review: what is wrong, what was advised, and the decision. */
-export function CreditReviewDrawer({ reviewId, onClose }: Readonly<{ reviewId: string | null; onClose: () => void }>) {
+/**
+ * A flagged credit's or sale's review: what is wrong, what was advised, and the decision.
+ * Give saleId instead of reviewId to show a sale's latest review read with sales access (the Sales page).
+ */
+export function CreditReviewDrawer({ reviewId, saleId, onClose }: Readonly<{ reviewId?: string | null; saleId?: string | null; onClose: () => void }>) {
+  if (saleId) return <SaleReviewBody key={`sale-${saleId}`} saleId={saleId} onClose={onClose} />;
   if (!reviewId) return null;
-  return <ReviewBody key={reviewId} reviewId={reviewId} onClose={onClose} />;
+  return <ReviewById key={reviewId} reviewId={reviewId} onClose={onClose} />;
 }
 
-function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose: () => void }>) {
+function ReviewById({ reviewId, onClose }: Readonly<{ reviewId: string; onClose: () => void }>) {
   const { data: review, isLoading, isError } = useCreditReview(reviewId);
+  return <ReviewBody review={review ?? null} isLoading={isLoading} isError={isError} onClose={onClose} />;
+}
+
+function SaleReviewBody({ saleId, onClose }: Readonly<{ saleId: string; onClose: () => void }>) {
+  const { data, isLoading, isError } = useSaleReview(saleId);
+  return <ReviewBody review={data?.review ?? null} isLoading={isLoading} isError={isError || (!!data && !data.review)} onClose={onClose} viaSale />;
+}
+
+function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Readonly<{ review: CreditReview | null; isLoading: boolean; isError: boolean; onClose: () => void; viaSale?: boolean }>) {
   const decide = useDecideCreditReview();
-  const cancel = useCancelCreditReview();
+  const cancelById = useCancelCreditReview();
+  const cancelBySale = useCancelSaleReview();
+  const cancel = viaSale ? cancelBySale : cancelById;
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [other, setOther] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -47,6 +62,8 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
   }
 
   const open = review.status === 'open';
+  const isSale = review.kind === 'sale';
+  const paused = isSale ? 'The sale cannot be edited or voided until then.' : 'Payments on this item are paused until then.';
   const run = async (input: { decision: 'approve' | 'reject'; action?: ReviewActionInput; note?: string }, done: () => void) => {
     try {
       const { message } = await decide.mutateAsync({ id: review.id, ...input });
@@ -62,7 +79,7 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
       <EntityDrawer
         onClose={onClose}
         width="md"
-        title={`Flagged credit: ${review.customerName}`}
+        title={`Flagged ${isSale ? 'sale' : 'credit'}: ${review.customerName}`}
         subtitle={`${review.reasonLabel}, raised by ${review.raisedByName} on ${formatDate(review.raisedAt)}`}
         status={<StatusBadge tone={statusTone(review.status)}>{REVIEW_STATUS_LABEL[review.status]}</StatusBadge>}
         actions={open && review.canDecide ? (
@@ -79,7 +96,9 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
           />
         ) : undefined}
         stats={[
-          { label: 'Owed when flagged', value: fmtExact(review.amountOwed) },
+          isSale
+            ? { label: 'Sale amount', value: fmtExact(review.saleAmount ?? 0) }
+            : { label: 'Owed when flagged', value: fmtExact(review.amountOwed) },
           { label: 'Raised', value: formatDate(review.raisedAt) },
         ]}
       >
@@ -95,8 +114,8 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
           {open && !review.canDecide && (
             <p className="rounded-md border bg-muted/40 p-3 text-muted-foreground">
               {review.raisedByMe
-                ? 'You raised this flag, so someone else who can review flagged credits decides it. Payments on this item are paused until then.'
-                : 'Waiting for someone who can review flagged credits. Payments on this item are paused until then.'}
+                ? `You raised this flag, so someone else who can review flags decides it. ${paused}`
+                : `Waiting for someone who can review flags. ${paused}`}
             </p>
           )}
           {!open && review.decidedByName && (
@@ -108,9 +127,17 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
               {review.decisionNote && <p className="text-muted-foreground italic">{review.decisionNote}</p>}
             </section>
           )}
-          <Link href={`/credits?customer=${encodeURIComponent(review.customerId)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-            Open {review.customerName}&apos;s credits <ExternalLink size={14} aria-hidden />
-          </Link>
+          {isSale ? (
+            !viaSale && (
+              <Link href={`/sales?sale=${encodeURIComponent(review.saleId)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                Open the sale <ExternalLink size={14} aria-hidden />
+              </Link>
+            )
+          ) : (
+            <Link href={`/credits?customer=${encodeURIComponent(review.customerId)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+              Open {review.customerName}&apos;s credits <ExternalLink size={14} aria-hidden />
+            </Link>
+          )}
         </div>
       </EntityDrawer>
 
@@ -130,13 +157,13 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
       {withdrawing && (
         <ConfirmDialog
           title="Withdraw this review?"
-          message="The flag is removed and payments on this item can go ahead again. Nothing else changes."
+          message={isSale ? 'The flag is removed and the sale can be changed again. Nothing else changes.' : 'The flag is removed and payments on this item can go ahead again. Nothing else changes.'}
           confirmLabel="Withdraw review"
           busy={cancel.isPending}
           onCancel={() => setWithdrawing(false)}
           onConfirm={async () => {
             try {
-              await cancel.mutateAsync(review.id);
+              await cancel.mutateAsync(viaSale ? review.saleId : review.id);
               toast.success('Review withdrawn.');
               setWithdrawing(false);
             } catch (e) {
@@ -150,7 +177,8 @@ function ReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
 }
 
 function OtherActionForm({ review, busy, onClose, onSubmit }: Readonly<{ review: CreditReview; busy: boolean; onClose: () => void; onSubmit: (action: ReviewActionInput, note: string) => void }>) {
-  const [action, setAction] = useState<ReviewActionInput>({ kind: review.advised.kind === 'other' ? 'write_off' : 'other' });
+  const kinds = actionKindsFor(review.kind);
+  const [action, setAction] = useState<ReviewActionInput>({ kind: review.advised.kind === 'other' ? kinds[0] : 'other' });
   const [note, setNote] = useState('');
   return (
     <FormSheet
@@ -162,7 +190,7 @@ function OtherActionForm({ review, busy, onClose, onSubmit }: Readonly<{ review:
       submitting={busy}
       disabledReason={actionProblem(action, review.customerId)}
     >
-      <ReviewActionFields idPrefix="review-other" label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} />
+      <ReviewActionFields idPrefix="review-other" label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} kinds={kinds} />
       <FormField label="Note (optional)" htmlFor="review-other-note" hint="Why this action instead. The person who flagged it sees this.">
         <Textarea id="review-other-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
       </FormField>
@@ -182,7 +210,7 @@ function RejectForm({ review, busy, onClose, onSubmit }: Readonly<{ review: Cred
       submitting={busy}
       disabledReason={note.trim() ? null : 'Say why it is rejected'}
     >
-      <FormField label="Why it is rejected" htmlFor="review-reject-note" required hint={`${review.raisedByName} is told. The credit is unchanged and payments can go ahead again.`}>
+      <FormField label="Why it is rejected" htmlFor="review-reject-note" required hint={`${review.raisedByName} is told. ${review.kind === 'sale' ? 'The sale is unchanged and can be changed again.' : 'The credit is unchanged and payments can go ahead again.'}`}>
         <Textarea id="review-reject-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
       </FormField>
     </FormSheet>

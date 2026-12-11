@@ -9,13 +9,16 @@ export const CREDIT_REVIEWS_KEY = ['creditReviews'] as const;
 
 /** A decision can move or void a sale, so refresh everything that shows credits, sales or customers. */
 function invalidateAfterReview(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['creditReviews', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'customers', 'customer']) {
+  for (const key of ['creditReviews', 'saleReview', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'customers', 'customer']) {
     void qc.invalidateQueries({ queryKey: [key] });
   }
 }
 
-/** Reviews at the person's locations: open ones by default, or one credit's history. */
-export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'rejected' | 'cancelled' | 'all'; creditId?: string } = {}, options: { enabled?: boolean } = {}) {
+/**
+ * Reviews at the person's locations: open ones by default, or one credit's history.
+ * kind 'credit' (the Credits page) or 'sale' (the Sales page, read with sales access).
+ */
+export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'rejected' | 'cancelled' | 'all'; creditId?: string; kind?: 'credit' | 'sale' } = {}, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [...CREDIT_REVIEWS_KEY, filters],
     enabled: HAS_API && (options.enabled ?? true),
@@ -23,8 +26,10 @@ export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'reje
       const params = new URLSearchParams();
       if (filters.status) params.set('status', filters.status);
       if (filters.creditId) params.set('credit_id', filters.creditId);
+      if (filters.kind === 'credit') params.set('kind', 'credit');
       const qs = params.toString();
-      const res = await axiosGet(`credit-reviews${qs ? `?${qs}` : ''}`, true) as { data?: ApiCreditReview[]; can_review?: boolean };
+      const path = filters.kind === 'sale' ? 'credit-reviews/sales' : 'credit-reviews';
+      const res = await axiosGet(`${path}${qs ? `?${qs}` : ''}`, true) as { data?: ApiCreditReview[]; can_review?: boolean };
       return { reviews: (res.data ?? []).map(mapCreditReview), canReview: !!res.can_review };
     },
   });
@@ -38,6 +43,43 @@ export function useCreditReview(id: string | null) {
       const res = await axiosGet(`credit-reviews/${encodeURIComponent(id!)}`, true) as { data: ApiCreditReview };
       return mapCreditReview(res.data);
     },
+  });
+}
+
+/** A sale's latest review (open or decided), read with sales access. Null when never flagged. */
+export function useSaleReview(saleId: string | null) {
+  return useQuery({
+    queryKey: ['saleReview', saleId],
+    enabled: HAS_API && !!saleId,
+    queryFn: async () => {
+      const res = await axiosGet(`credit-reviews/sale/${encodeURIComponent(saleId!)}`, true) as { data: ApiCreditReview | null; can_review?: boolean };
+      return { review: res.data ? mapCreditReview(res.data) : null, canReview: !!res.can_review };
+    },
+  });
+}
+
+/** Flag a sale. A sale with a credit is flagged as that credit, so it has one review. */
+export function useRaiseSaleReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { saleId: string; reason: ReviewReason; note: string; advised: ReviewActionInput }) => {
+      requireApi();
+      const res = await axiosPost('credit-reviews/sale', { sale_id: input.saleId, reason: input.reason, note: input.note, advised: input.advised }, true) as { message?: string; data: ApiCreditReview };
+      return { review: mapCreditReview(res.data), message: res.message };
+    },
+    onSuccess: () => invalidateAfterReview(qc),
+  });
+}
+
+/** Withdraw a sale's open review, with sales access. */
+export function useCancelSaleReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (saleId: string) => {
+      requireApi();
+      await axiosPost(`credit-reviews/sale/${encodeURIComponent(saleId)}/cancel`, {}, true);
+    },
+    onSuccess: () => invalidateAfterReview(qc),
   });
 }
 

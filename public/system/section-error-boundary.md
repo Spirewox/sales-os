@@ -17,13 +17,13 @@ Not applicable: hand-rolled. A React class component in `components/app/error-bo
 ## Examples
 Default: `docs/system/examples/section-error-boundary/default.tsx`.
 
-Real uses, 23 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
-- Credits, flagged credits waiting for review: `app/(app)/credits/page.tsx:182`
+Real uses, 24 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --glob '!components/app/**'`):
+- Credits, flagged credits waiting for review: `app/(app)/credits/page.tsx:183`
 - Analytics, around the active tab's body, reset by tab: `app/(app)/analytics/page.tsx:138`.
-- Credits, around the credits list: `app/(app)/credits/page.tsx:196`.
+- Credits, around the credits list: `app/(app)/credits/page.tsx:197`.
 - Kitchen, around the active section, reset by section: `app/(app)/kitchen/page.tsx:127`.
 - Dashboard, six sections each in their own boundary: `app/(app)/_dashboard/dashboard-content.tsx:127`, `app/(app)/_dashboard/dashboard-content.tsx:137`, `app/(app)/_dashboard/dashboard-content.tsx:149`, `app/(app)/_dashboard/dashboard-content.tsx:154`, `app/(app)/_dashboard/dashboard-content.tsx:166`, `app/(app)/_dashboard/dashboard-content.tsx:175`.
-- Sales, around the sales list: `app/(app)/sales/page.tsx:169`.
+- Sales, around the sales list: `app/(app)/sales/page.tsx:219`.
 - Inventory, around the active tab, reset by tab: `app/(app)/inventory/page.tsx:240`.
 - Suppliers, around the list, reset by the filter key: `app/(app)/suppliers/page.tsx:233`.
 - Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:218`.
@@ -200,7 +200,7 @@ gen-docs writes the table from `Props` in `components/app/error-boundary.tsx`.
   - Do: `<><SectionErrorBoundary label="Key figures"><DashboardKpis /></SectionErrorBoundary><SectionErrorBoundary label="Sales"><SalesChart /></SectionErrorBoundary></>`
 
 ### Content
-- `rule/section-error-boundary-label`: When setting `label`, pass the section's name as a sentence-case noun phrase that reads before "couldn't load", such as "Customer list" or "Key figures", instead of leaving it out, because without it the title reads "This section couldn't load" and does not say which part failed. Evidence: app 23/23 call sites pass `label`, 20 as a fixed noun phrase and 3 from the active tab's name. Check: review.
+- `rule/section-error-boundary-label`: When setting `label`, pass the section's name as a sentence-case noun phrase that reads before "couldn't load", such as "Customer list" or "Key figures", instead of leaving it out, because without it the title reads "This section couldn't load" and does not say which part failed. Evidence: app 24/24 call sites pass `label`, 21 as a fixed noun phrase and 3 from the active tab's name. Check: review.
   - Don't: `<SectionErrorBoundary><CustomerTable /></SectionErrorBoundary>`
   - Do: `<SectionErrorBoundary label="Customer list"><CustomerTable /></SectionErrorBoundary>`
 

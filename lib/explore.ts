@@ -99,7 +99,7 @@ export const DATASETS: Dataset[] = [
           date: dateStr,
           record: {
             id: saleId, title: cust?.name || sale?.customerName || 'Unknown', subtitle: item?.name || '-',
-            date: dateStr, amount: qty * price, amountKind: 'money', link: `/sales?open=${saleId}`,
+            date: dateStr, amount: qty * price, amountKind: 'money', link: `/sales?sale=${saleId}`,
             tags: [chan, pm, st].filter(Boolean) as string[], rollup: true,
           },
           sums: {

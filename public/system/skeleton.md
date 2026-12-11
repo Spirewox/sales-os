@@ -21,7 +21,7 @@ Real uses, 37 call sites (`rg -n "<Skeleton(\s|/|>|$)" app components lib --glob
 - Analytics, Inventory tab, chart and ranked-bar placeholders: `app/(app)/analytics/inventory-tab.tsx:132`, `app/(app)/analytics/inventory-tab.tsx:148`, `app/(app)/analytics/inventory-tab.tsx:154`, `app/(app)/analytics/inventory-tab.tsx:157`, `app/(app)/analytics/inventory-tab.tsx:163`
 - Analytics, Suppliers tab, chart and ranked-bar placeholders: `app/(app)/analytics/suppliers-tab.tsx:184`, `app/(app)/analytics/suppliers-tab.tsx:202`, `app/(app)/analytics/suppliers-tab.tsx:205`, `app/(app)/analytics/suppliers-tab.tsx:212`
 - KpiStrip, value and detail line per cell: `components/app/kpi-strip.tsx:59`, `components/app/kpi-strip.tsx:60`
-- Engagement, churn customer detail, avatar, name, meta, four stat cards and a panel: `app/(app)/engagement/churn.tsx:198`, `app/(app)/engagement/churn.tsx:200`, `app/(app)/engagement/churn.tsx:201`, `app/(app)/engagement/churn.tsx:205`, `app/(app)/engagement/churn.tsx:207`
+- Engagement, churn customer detail, avatar, name, meta, four stat cards and a panel: `app/(app)/engagement/churn.tsx:218`, `app/(app)/engagement/churn.tsx:220`, `app/(app)/engagement/churn.tsx:221`, `app/(app)/engagement/churn.tsx:225`, `app/(app)/engagement/churn.tsx:227`
 - DataTable, one bar per cell on desktop and two lines per card on phones: `components/app/data-table.tsx:186`, `components/app/data-table.tsx:223`, `components/app/data-table.tsx:224`
 - EntityDrawer, the `loading` body: `components/app/entity-drawer.tsx:83`, `components/app/entity-drawer.tsx:84`, `components/app/entity-drawer.tsx:85`
 - Dashboard, top customers and its detail rows: `app/(app)/_dashboard/top-customers.tsx:63`, `app/(app)/_dashboard/top-customers.tsx:114`
@@ -159,7 +159,7 @@ gen-docs writes the table from `React.ComponentProps<'div'>`. Skeleton adds no p
 - `rule/skeleton-set-height`: When a Skeleton stands in for content, pass a height class in `className`, such as `h-40 w-full` for a 160px chart or `h-4 w-24` for a line of text, instead of a bare `<Skeleton />`, because Skeleton is an empty `div` and draws 0px tall without one, so nothing shows and the content pushes the layout when it lands. Evidence: app 27/27 call sites pass a height or size class (`h-*` or `size-*`), found by `rg -n "<Skeleton" app components lib --glob '!components/ui/**'`; principle platform: an empty block `div` has a content height of 0. Check: review.
   - Don't: `{loading ? <Skeleton /> : <RankedBars rows={bestSellers} format={formatMoneyShort} />}`
   - Do: `{loading ? <Skeleton className="h-40 w-full" /> : <RankedBars rows={bestSellers} format={formatMoneyShort} />}`
-- `rule/skeleton-shape-radius`: When a Skeleton stands for an avatar or a card, give it that element's radius, `rounded-full` for an avatar and `rounded-xl` for a card, instead of the default `rounded-md`, because the bar should outline what replaces it and the app's radius rule gives cards `rounded-xl` and avatars `rounded-full`. Evidence: app 3/3 avatar or card skeletons carry the target radius, `app/(app)/engagement/churn.tsx:198`, `app/(app)/engagement/churn.tsx:205`, `app/(app)/engagement/churn.tsx:207`. Check: review.
+- `rule/skeleton-shape-radius`: When a Skeleton stands for an avatar or a card, give it that element's radius, `rounded-full` for an avatar and `rounded-xl` for a card, instead of the default `rounded-md`, because the bar should outline what replaces it and the app's radius rule gives cards `rounded-xl` and avatars `rounded-full`. Evidence: app 3/3 avatar or card skeletons carry the target radius, `app/(app)/engagement/churn.tsx:218`, `app/(app)/engagement/churn.tsx:225`, `app/(app)/engagement/churn.tsx:227`. Check: review.
   - Don't: `<Skeleton className="size-12" />`
   - Do: `<Skeleton className="size-12 rounded-full" />`
 
@@ -175,7 +175,7 @@ Not applicable: Skeleton renders no text. The loading name, such as "Loading cus
 Not applicable: no bar count or size limit was measured this session. Real call sites draw 1 to 5 bars per region.
 
 ## Accessibility
-Rests on a plain `div` with no role. Skeleton is silent by itself, so the caller's wrapper announces loading. Today 2 of the 19 loading regions outside the ui folder wrap their Skeletons in `role="status"` with a name (`components/app/entity-drawer.tsx:83`, `app/(app)/engagement/churn.tsx:198`), and 1 sets `aria-busy` only (`app/(app)/_dashboard/sales-panel.tsx:61`); the rest are silent (finding).
+Rests on a plain `div` with no role. Skeleton is silent by itself, so the caller's wrapper announces loading. Today 2 of the 19 loading regions outside the ui folder wrap their Skeletons in `role="status"` with a name (`components/app/entity-drawer.tsx:83`, `app/(app)/engagement/churn.tsx:218`), and 1 sets `aria-busy` only (`app/(app)/_dashboard/sales-panel.tsx:61`); the rest are silent (finding).
 
 ### Keyboard
 | Key | Where focus is | Effect | Focus after | Checked by |

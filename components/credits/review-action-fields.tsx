@@ -15,7 +15,7 @@ import { NAIRA } from './credit-utils';
  * Used when flagging (the advised action) and when a reviewer applies a different one.
  */
 export function ReviewActionFields({
-  idPrefix, label, value, onChange, currentCustomerId, minDueDate,
+  idPrefix, label, value, onChange, currentCustomerId, minDueDate, kinds,
 }: Readonly<{
   idPrefix: string;
   label: string;
@@ -25,6 +25,8 @@ export function ReviewActionFields({
   currentCustomerId?: string;
   /** The current due date: a new one must be after it. */
   minDueDate?: string;
+  /** Only these actions (a sale with no credit has no write-off or due date). Defaults to all. */
+  kinds?: ReviewActionKind[];
 }>) {
   const hint = REVIEW_ACTIONS.find((a) => a.value === value.kind)?.hint;
   return (
@@ -34,7 +36,7 @@ export function ReviewActionFields({
           id={`${idPrefix}-action`}
           value={value.kind}
           onChange={(kind) => onChange({ kind: kind as ReviewActionKind })}
-          options={REVIEW_ACTIONS.map((a) => ({ value: a.value, label: a.label }))}
+          options={REVIEW_ACTIONS.filter((a) => !kinds || kinds.includes(a.value)).map((a) => ({ value: a.value, label: a.label }))}
         />
       </FormField>
       {value.kind === 'move_to_customer' && (

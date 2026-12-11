@@ -1,8 +1,12 @@
-/** Flagged-credit reviews: types, labels and the API mapping (backend: src/credit-reviews). */
+/**
+ * Flagged credit and sale reviews: types, labels and the API mapping (backend: src/credit-reviews).
+ * A sale with a credit is reviewed as its credit; a sale with no credit gets a sale review.
+ */
 
 export type ReviewReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'disputed' | 'other';
 export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'write_off' | 'extend_due_date' | 'other';
 export type ReviewStatus = 'open' | 'applying' | 'approved' | 'rejected' | 'cancelled';
+export type ReviewKind = 'credit' | 'sale';
 
 export const REVIEW_REASONS: { value: ReviewReason; label: string }[] = [
   { value: 'wrong_customer', label: 'Wrong customer' },
@@ -14,12 +18,19 @@ export const REVIEW_REASONS: { value: ReviewReason; label: string }[] = [
 
 export const REVIEW_ACTIONS: { value: ReviewActionKind; label: string; hint: string }[] = [
   { value: 'move_to_customer', label: 'Move the sale to another customer', hint: 'The sale, its credit and any payments move to the right customer.' },
-  { value: 'void_sale', label: 'Void the sale and its credit', hint: 'For a sale that should not exist. Stock goes back. A till sale needs its refund recorded on the till first.' },
+  { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A till sale needs its refund recorded on the till first.' },
   { value: 'correct_amount', label: 'Correct the amount', hint: 'Sets the sale to the right amount; the credit follows.' },
   { value: 'write_off', label: 'Write off the balance', hint: 'Clears what is still owed without a payment.' },
   { value: 'extend_due_date', label: 'Extend the due date', hint: 'Gives the customer more time.' },
   { value: 'other', label: 'Other', hint: 'Handled outside SalesOS; describe it in the note.' },
 ];
+
+/** What can be done about a sale with no credit: nothing is owed, so no write-off or due date. */
+export const SALE_REVIEW_ACTION_KINDS: ReviewActionKind[] = ['move_to_customer', 'void_sale', 'correct_amount', 'other'];
+
+/** The actions that apply to a review of this kind. */
+export const actionKindsFor = (kind: ReviewKind): ReviewActionKind[] =>
+  kind === 'sale' ? SALE_REVIEW_ACTION_KINDS : REVIEW_ACTIONS.map((a) => a.value);
 
 /** The reason the advised action usually follows from, so the form can suggest it. */
 export const SUGGESTED_ACTION: Record<ReviewReason, ReviewActionKind> = {
@@ -41,11 +52,15 @@ export type ReviewAction = {
 
 export type CreditReview = {
   id: string;
-  creditId: string;
+  kind: ReviewKind;
+  /** None for a sale review. */
+  creditId: string | null;
   saleId: string;
   customerId: string;
   customerName: string;
   amountOwed: number;
+  /** Sale reviews: the sale's amount when it was flagged. */
+  saleAmount?: number;
   reason: ReviewReason;
   reasonLabel: string;
   note: string;
@@ -67,7 +82,7 @@ export type ReviewActionInput = { kind: ReviewActionKind; customer_id?: string; 
 
 type ApiAction = { kind: ReviewActionKind; label?: string; customer_id?: string; customer_name?: string; amount?: number; due_date?: string };
 export type ApiCreditReview = {
-  id: string; credit_id: string; sale_id: string; customer_id: string; customer_name: string; amount_owed: number;
+  id: string; kind?: ReviewKind; credit_id: string | null; sale_id: string; customer_id: string; customer_name: string; amount_owed: number; sale_amount?: number;
   reason: ReviewReason; reason_label?: string; note: string; advised: ApiAction; status: ReviewStatus;
   raised_by_name: string; raised_at: string; decided_by_name?: string; decided_at?: string; decision_note?: string;
   applied?: ApiAction; outcome?: string; can_decide?: boolean; raised_by_me?: boolean;
@@ -90,11 +105,13 @@ function mapAction(a: ApiAction | undefined): ReviewAction | undefined {
 export function mapCreditReview(r: ApiCreditReview): CreditReview {
   return {
     id: r.id,
-    creditId: r.credit_id,
+    kind: r.kind ?? 'credit',
+    creditId: r.credit_id ?? null,
     saleId: r.sale_id,
     customerId: r.customer_id,
     customerName: r.customer_name,
     amountOwed: r.amount_owed ?? 0,
+    saleAmount: r.sale_amount,
     reason: r.reason,
     reasonLabel: r.reason_label ?? REVIEW_REASONS.find((x) => x.value === r.reason)?.label ?? r.reason,
     note: r.note,

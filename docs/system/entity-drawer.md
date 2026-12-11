@@ -20,7 +20,7 @@ Default: `docs/system/examples/entity-drawer/default.tsx`.
 Real uses, 19 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
 - Customers, customer drawer, opened from a list row, md, with stats and tabs: `app/(app)/customers/customer-detail-panel.tsx:107`
 - Credits, customer credit sheet, lg: `components/credits/customer-credit-sheet.tsx:107`
-- Credits, flagged credit review, md, with a loading shell titled "Loading review…" or "Review unavailable": `components/credits/credit-review-drawer.tsx:61`, `components/credits/credit-review-drawer.tsx:42`
+- Credits, flagged credit review, md, with a loading shell titled "Loading review…" or "Review unavailable": `components/credits/credit-review-drawer.tsx:78`, `components/credits/credit-review-drawer.tsx:57`
 - Inventory, request drawer, md: `app/(app)/inventory/request-drawer.tsx:27`
 - Inventory, product drawer, lg, with tabs: `app/(app)/inventory/product-drawer.tsx:85`
 - Kitchen, job form loading or failed shell, md: `app/(app)/kitchen/job-form.tsx:99`
@@ -29,7 +29,7 @@ Real uses, 19 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --
 - Kitchen, job loading or failed shell, lg: `app/(app)/kitchen/job-panel.tsx:41`
 - Kitchen, job drawer, lg, locked while a confirm is open: `app/(app)/kitchen/job-panel.tsx:134`
 - Audit, audit entry drawer, md or lg for bulk uploads: `app/(app)/audit/audit-drawer.tsx:53`
-- Sales, sale drawer, lg, with tabs: `app/(app)/sales/sale-detail-panel.tsx:87`
+- Sales, sale drawer, lg, with tabs: `app/(app)/sales/sale-detail-panel.tsx:102`
 - POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:11`
 - Engagement, compensation drawer, md: `app/(app)/engagement/compensation-drawer.tsx:39`
 - Suppliers, supplier drawer, md, locked while an issue is being resolved: `app/(app)/suppliers/supplier-drawer.tsx:64`
@@ -94,7 +94,7 @@ gen-docs writes the table from `EntityDrawerProps` in `components/app/entity-dra
 - `rule/entity-drawer-dismissible-dirty`: When the drawer holds typed text that is not saved yet, pass `dismissible` computed from that state, such as `dismissible={!dirty}`, instead of the default `true`, because an Escape or a backdrop click would close the drawer and drop the text. Evidence: app 4/5 drawers with in-drawer text entry pass it, `app/(app)/engagement/enquiry-drawer.tsx:40`, `app/(app)/engagement/feedback-drawer.tsx:67`, `app/(app)/suppliers/supplier-drawer.tsx:66`, `app/(app)/kitchen/job-panel.tsx:137`, stray `app/(app)/sales/sale-detail-panel.tsx:87` (edit mode with no `dismissible`). Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title={enquiry.subject}><textarea value={note} onChange={(e) => setNote(e.target.value)} /></EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} dismissible={note === saved} title={enquiry.subject}><textarea value={note} onChange={(e) => setNote(e.target.value)} /></EntityDrawer>`
-- `rule/entity-drawer-destructive-overflow`: When a drawer action deletes, voids, cancels or deactivates the record, put it in `overflow` as an `OverflowMenu` item with `destructive: true` instead of in `actions`, because the actions row holds the frequent task and one slip there would destroy the record. Evidence: app 4/4 drawers with a destructive action put it in the overflow menu, `app/(app)/kitchen/job-panel.tsx:110`, `app/(app)/suppliers/supplier-drawer.tsx:83`, `app/(app)/sales/sale-detail-panel.tsx:108`, found by `rg -n "destructive: true"` over the 17 call-site files. Check: review.
+- `rule/entity-drawer-destructive-overflow`: When a drawer action deletes, voids, cancels or deactivates the record, put it in `overflow` as an `OverflowMenu` item with `destructive: true` instead of in `actions`, because the actions row holds the frequent task and one slip there would destroy the record. Evidence: app 4/4 drawers with a destructive action put it in the overflow menu, `app/(app)/kitchen/job-panel.tsx:110`, `app/(app)/suppliers/supplier-drawer.tsx:83`, `app/(app)/sales/sale-detail-panel.tsx:124`, found by `rg -n "destructive: true"` over the 17 call-site files. Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title="Sale S-10482" actions={<RowAction onClick={voidSale}>Void sale</RowAction>}>{body}</EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} title="Sale S-10482" overflow={<OverflowMenu items={[{ label: 'Void sale', destructive: true, onSelect: askToVoid }]} />}>{body}</EntityDrawer>`
 
