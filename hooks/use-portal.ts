@@ -5,6 +5,7 @@ import { axiosGet, axiosPost, axiosPut } from '@/lib/api';
 import { periodRange, type Period } from '@/lib/period';
 import type { PortalDelivery, PortalIssue, PortalMe, PortalOverview, PortalPerformance, PortalProduct, PortalProfile } from '@/lib/portal';
 import type { Statement } from '@/lib/partner-suppliers';
+import type { PortalProposal, ProposalDetails, ProposalStatus } from '@/lib/product-proposals';
 import { portalSessionEnded } from '@/lib/portal-session';
 
 /** A portal statement: payments say `paid`, and lines carry a short sale reference. */
@@ -118,3 +119,29 @@ export function useSavePortalProfile() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
   });
 }
+
+/** Products this supplier has offered: open, rejected, and accepted ones still waiting for a first delivery. */
+export const usePortalOffers = () => useQuery(portalQuery<PortalProposal[]>(['offers'], 'portal/product-proposals'));
+
+/** `imageUploadToken` replaces `imageUrl` when a photo file was uploaded. */
+export type OfferDetailsBody = ProposalDetails & { imageUploadToken?: string };
+
+/** After any answer, refresh: an error usually means the offer changed while it was open. */
+function useOfferMutation<V, R = PortalProposal>(send: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => unwrap<R>(await send(v)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['portal'] }),
+  });
+}
+
+/** Offer a product, or save a new version of one (which answers a change request). */
+export const useSaveOffer = () => useOfferMutation((v: { details: OfferDetailsBody; existing?: { id: string; version: number; status: ProposalStatus } }) =>
+  (v.existing
+    ? axiosPut(`portal/product-proposals/${v.existing.id}`, { version: v.existing.version, status: v.existing.status, details: v.details }, true)
+    : axiosPost('portal/product-proposals', v.details, true)));
+
+/** Agree to the commission rate Fudfarmer suggested and send the product back, changing nothing else. */
+export const useAcceptSuggestedRate = () => useOfferMutation((v: { id: string; version: number }) => axiosPost(`portal/product-proposals/${v.id}/accept-rate`, { version: v.version }, true));
+
+export const useWithdrawOffer = () => useOfferMutation<{ id: string; version: number }, { id: string }>((v) => axiosPost(`portal/product-proposals/${v.id}/withdraw`, { version: v.version }, true));

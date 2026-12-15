@@ -7,7 +7,9 @@ import { formatDate, formatMoney } from '@/lib/format';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
 import type { PortalProduct } from '@/lib/portal';
 import { PORTAL_PRODUCT_COLUMNS } from '@/lib/exports/portal';
+import type { PortalTerms } from '@/lib/portal-types';
 import { DataTable, EmptyState, StatusBadge, type Column, type Tone } from '@/components/app';
+import { OffersSection } from './offers-section';
 
 const POSITION: Record<PortalProduct['comparison']['position'], { label: string; tone: Tone }> = {
   lower: { label: 'Lower', tone: 'good' },
@@ -17,7 +19,7 @@ const POSITION: Record<PortalProduct['comparison']['position'], { label: string;
 };
 
 /** Stock left on our shelves, how each product sells, and how the supplier's price compares (other suppliers unnamed). */
-export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
+export function ProductsSection({ supplier, terms }: Readonly<{ supplier: string; terms: PortalTerms }>) {
   const { data = [], isPending } = usePortalProducts();
   const exporter = useExport<PortalProduct>({
     module: 'portal-products', title: `${supplier} products`, noun: { one: 'product', many: 'products' },
@@ -66,15 +68,21 @@ export function ProductsSection({ supplier }: Readonly<{ supplier: string }>) {
     },
   ];
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Your price is what we pay you per unit, compared with the lowest price another supplier gives us for the same product.</p>
-        {exporter.menu}
-      </div>
-      <DataTable
-        label="Products" columns={columns} rows={data} getRowId={(p) => p.id} loading={isPending} defaultSort={{ id: 'product', dir: 'asc' }} pageSize={25}
-        empty={<EmptyState size="compact" icon={<Package />} title="No products yet" description="Products appear once Fudfarmer has received them from you." />}
-      />
+    <div className="space-y-6">
+      <OffersSection terms={terms} />
+      <section aria-labelledby="stocked" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 id="stocked" className="text-sm font-semibold">Products at Fudfarmer</h2>
+            <p className="text-xs text-muted-foreground">Your price is what we pay you per unit, compared with the lowest price another supplier gives us for the same product.</p>
+          </div>
+          {exporter.menu}
+        </div>
+        <DataTable
+          label="Products" columns={columns} rows={data} getRowId={(p) => p.id} loading={isPending} defaultSort={{ id: 'product', dir: 'asc' }} pageSize={25}
+          empty={<EmptyState size="compact" icon={<Package />} title="No products yet" description="Products appear once Fudfarmer has received them from you." />}
+        />
+      </section>
     </div>
   );
 }

@@ -3,22 +3,36 @@
 import { useEffect, useId, useState } from 'react';
 import { ImageIcon } from 'lucide-react';
 import { axiosPost } from '@/lib/api';
+import { MOCK_API } from '@/lib/require-api';
 
 export type ImageDraft = { file: File } | { url: string | null };
 const maxBytes = 10_000_000;
 const types = ['image/jpeg', 'image/png', 'image/webp'];
 
+/** Mock only: there is no file store, so a small copy of the photo stands in for the uploaded one. */
+async function mockImageUrl(file: File): Promise<string> {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 320 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
+/** Upload a chosen photo and return the fields a save sends. `path` is the upload endpoint when it isn't Inventory's. */
 export async function productImagePayload(
   draft: ImageDraft | undefined,
-  target: { hubId?: string; productId?: string },
+  target: { hubId?: string; productId?: string; path?: string },
   onProgress: (value: number) => void,
 ) {
   if (!draft) return {};
   if ('url' in draft) return { image_url: draft.url };
   const file = draft.file;
-  const path = target.productId
+  if (MOCK_API) return { image_url: await mockImageUrl(file) };
+  const path = target.path ?? (target.productId
     ? 'inventory/' + encodeURIComponent(target.productId) + '/product-image-uploads'
-    : 'inventory/product-image-uploads';
+    : 'inventory/product-image-uploads');
   const form = await axiosPost(path, { hubId: target.hubId, type: file.type, size: file.size }, true) as {
     url: string;
     fields: Record<string, string>;

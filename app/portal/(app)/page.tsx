@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react';
 import { usePortalAuth } from '@/contexts/portal-auth-context';
+import { usePortalOffers } from '@/hooks/use-portal';
 import { useUrlState } from '@/hooks/use-url-state';
 import { parsePeriod, periodToParams, type Period } from '@/lib/period';
 import { PageHeader, PeriodSelect, SectionErrorBoundary, SectionTabs, useSectionTab, type SectionTab } from '@/components/app';
@@ -20,10 +21,12 @@ function PortalHome() {
   const { me } = usePortalAuth();
   const { params, set } = useUrlState();
   const partner = me?.supplier.terms === 'partner';
+  const { data: offers = [] } = usePortalOffers();
   const tabs: SectionTab<PortalTab>[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'deliveries', label: 'Deliveries' },
-    { id: 'products', label: 'Products' },
+    // Counts the products Fudfarmer sent back for changes: they wait on the supplier.
+    { id: 'products', label: 'Products', count: offers.filter((o) => o.status === 'changes').length, countTone: 'warning' },
     { id: 'performance', label: 'Performance' },
     { id: 'issues', label: 'Issues' },
     { id: 'statements', label: 'Statements', hidden: !partner },
@@ -47,7 +50,7 @@ function PortalHome() {
       <SectionErrorBoundary label="Portal section" resetKey={`${tab}-${period.preset}-${period.from}-${period.to}`}>
         {tab === 'overview' && <OverviewSection period={period} terms={terms} />}
         {tab === 'deliveries' && <DeliveriesSection period={period} terms={terms} supplier={me.supplier.name} />}
-        {tab === 'products' && <ProductsSection supplier={me.supplier.name} />}
+        {tab === 'products' && <ProductsSection supplier={me.supplier.name} terms={terms} />}
         {tab === 'performance' && <PerformanceSection period={period} terms={terms} supplier={me.supplier.name} />}
         {tab === 'issues' && <IssuesSection />}
         {tab === 'statements' && partner && <StatementsSection supplier={me.supplier.name} />}
