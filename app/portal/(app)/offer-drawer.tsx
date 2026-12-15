@@ -19,7 +19,21 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
   const open = canSupplierEdit(o.status);
   const asked = o.status === 'changes';
   const suggested = asked && terms === 'partner' ? o.suggestedCommission : undefined;
+  // The one-click answer keeps their price, which only makes sense if it was a shelf price to begin with.
+  const oneClick = suggested != null && !o.termsChanged;
   const name = o.details.name;
+
+  // Awaited, not a mutate callback: the refreshed list no longer has this offer, so the drawer is gone by then.
+  const confirmWithdraw = async () => {
+    try {
+      await withdraw.mutateAsync({ id: o.id, version: o.version });
+      toast.success(`${name} withdrawn.`);
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'That did not work. Try again.');
+      setWithdrawing(false);
+    }
+  };
 
   return (
     <EntityDrawer
@@ -30,7 +44,7 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
       status={<StatusBadge tone={proposalTone(o.status, 'supplier')}>{PROPOSAL_STATUS_LABEL[o.status]}</StatusBadge>}
       actions={open ? (
         <>
-          {suggested != null && (
+          {oneClick && (
             <Button
               loading={takeRate.isPending}
               onClick={() => takeRate.mutate({ id: o.id, version: o.version }, {
@@ -41,7 +55,7 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
               Use {suggested}% and resubmit
             </Button>
           )}
-          <Button variant={asked && suggested == null ? 'default' : 'outline'} onClick={onEdit}><Pencil aria-hidden /> {asked ? 'Edit and resubmit' : 'Edit product'}</Button>
+          <Button variant={asked && !oneClick ? 'default' : 'outline'} onClick={onEdit}><Pencil aria-hidden /> {asked ? 'Edit and resubmit' : 'Edit product'}</Button>
         </>
       ) : undefined}
       overflow={open ? <OverflowMenu label={`More actions for ${name}`} items={[{ label: 'Withdraw', icon: <Undo2 />, destructive: true, onSelect: () => setWithdrawing(true) }]} /> : undefined}
@@ -53,10 +67,17 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
             <p className="break-words">{o.reviewNote}</p>
             {suggested != null && (
               <p>
-                Suggested commission rate <span className="font-medium">{suggested}%</span>. At {formatMoney(o.details.price)} you would earn {formatMoney(commissionSplit(o.details.price, suggested).earns)} per {perUnit(o.details.unit)}.
+                Suggested commission rate <span className="font-medium">{suggested}%</span>.{oneClick && <> At {formatMoney(o.details.price)} you would earn {formatMoney(commissionSplit(o.details.price, suggested).earns)} per {perUnit(o.details.unit)}.</>}
               </p>
             )}
           </section>
+        )}
+        {o.termsChanged && (
+          <p className="text-sm">
+            {terms === 'partner'
+              ? 'You are now a partner. Edit this product to give its shelf price and commission rate.'
+              : 'You are now paid up front. Edit this product to give the price you charge Fudfarmer.'}
+          </p>
         )}
         {o.status === 'rejected' && (
           <section aria-label="Why it was rejected" className="space-y-1 rounded-xl border p-3 text-sm">
@@ -67,8 +88,8 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
         )}
         {o.status === 'waiting' && <p className="text-sm text-muted-foreground">Fudfarmer is reviewing this. We email you when there is an answer.</p>}
         {o.awaitingDelivery && <p className="text-sm text-muted-foreground">Accepted. It stays here until Fudfarmer receives your first delivery.</p>}
-        {terms === 'partner' && <p className="text-sm tabular-nums"><CommissionSplit details={o.details} side="supplier" /></p>}
-        <ProposalDetailsList details={o.details} terms={terms} side="supplier" />
+        {terms === 'partner' && !o.termsChanged && <p className="text-sm tabular-nums"><CommissionSplit details={o.details} side="supplier" /></p>}
+        <ProposalDetailsList details={o.details} terms={o.termsChanged ? 'upfront' : terms} side="supplier" priceLabel={o.termsChanged ? 'Price you gave before' : undefined} />
         <ProposalHistory history={o.history} />
       </div>
       {withdrawing && (
@@ -78,10 +99,7 @@ export function OfferDrawer({ offer: o, terms, onEdit, onClose }: Readonly<{ off
           confirmLabel="Withdraw product"
           busy={withdraw.isPending}
           onCancel={() => setWithdrawing(false)}
-          onConfirm={() => withdraw.mutate({ id: o.id, version: o.version }, {
-            onSuccess: () => { toast.success(`${name} withdrawn.`); onClose(); },
-            onError: (e) => { toast.error(e.message); setWithdrawing(false); },
-          })}
+          onConfirm={() => void confirmWithdraw()}
         />
       )}
     </EntityDrawer>

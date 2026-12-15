@@ -2,14 +2,15 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useSaveOffer } from '@/hooks/use-portal';
+import { useLatestOffer, useSaveOffer } from '@/hooks/use-portal';
+import { isConflict } from '@/lib/api';
 import { DEFAULT_COMMISSION, type SupplierTerms } from '@/lib/partner-suppliers';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
-import { PROPOSAL_UNITS, cleanDetails, duplicateOfferError, proposalErrors, type PortalProposal, type ProposalDetails } from '@/lib/product-proposals';
+import { PROPOSAL_UNITS, canSupplierEdit, cleanDetails, duplicateOfferError, proposalChanges, proposalErrors, type ProposalChange, type PortalProposal, type ProposalDetails } from '@/lib/product-proposals';
 import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet } from '@/components/app';
 import { ProductImageEditor, productImagePayload, type ImageDraft } from '@/components/product-image-editor';
-import { CommissionSplit, perUnit } from '@/components/product-proposal-parts';
+import { CommissionSplit, ProposalChanges, perUnit } from '@/components/product-proposal-parts';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,11 +22,18 @@ const num = (v: string) => (v === '' ? undefined : Number(v));
  * Offer a product to Fudfarmer, edit one that is waiting, or answer a change request. A partner sets the shelf price
  * and the commission rate for this product; a pay up front supplier gives the price they charge.
  */
-export function OfferForm({ terms, offers, offer, onClose }: Readonly<{ terms: SupplierTerms; offers: PortalProposal[]; offer?: PortalProposal; onClose: () => void }>) {
+export function OfferForm({ terms, offers, offer: opened, onClose }: Readonly<{ terms: SupplierTerms; offers: PortalProposal[]; offer?: PortalProposal; onClose: () => void }>) {
   const save = useSaveOffer();
+  const latest = useLatestOffer();
+  // The version being edited. It moves on only when a save is refused, with what changed shown above the form.
+  const [offer, setOffer] = useState(opened);
+  const [since, setSince] = useState<ProposalChange[]>();
   const partner = terms === 'partner';
   const answering = offer?.status === 'changes';
-  const [d, setD] = useState<Draft>(() => (offer ? { ...offer.details } : { allowCredit: false }));
+  const [d, setD] = useState<Draft>(() => (opened
+    // Their old price was for the other way of working with us, so they give a new one.
+    ? { ...opened.details, ...(opened.termsChanged ? { price: undefined, kgPrice: undefined } : {}) }
+    : { allowCredit: false }));
   const [image, setImage] = useState<ImageDraft>();
   const [uploading, setUploading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -57,6 +65,12 @@ export function OfferForm({ terms, offers, offer, onClose }: Readonly<{ terms: S
       onClose();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'That did not save. Try again.');
+      if (offer && isConflict(e)) {
+        const now = latest(offer.id);
+        if (!now || !canSupplierEdit(now.status)) { onClose(); return; }
+        setSince(proposalChanges(offer.details, now.details, terms));
+        setOffer(now);
+      }
     } finally {
       setUploading(false);
     }
@@ -79,6 +93,13 @@ export function OfferForm({ terms, offers, offer, onClose }: Readonly<{ terms: S
         ? <span role="alert" className="text-destructive">Fill in the fields marked above.</span>
         : partner ? <CommissionSplit details={d} side="supplier" /> : undefined}
     >
+      {since && (
+        <div role="status" className="space-y-1 rounded-xl border p-3 text-sm">
+          <p className="font-medium">{since.length > 0 ? 'Someone else changed this while you were editing' : 'Fudfarmer answered while you were editing'}</p>
+          {since.length > 0 && <ProposalChanges changes={since} />}
+          <p className="text-muted-foreground">{since.length > 0 ? 'Your edits are kept. Saving now replaces what is there.' : 'Your edits are kept. Read their note, then send it back.'}</p>
+        </div>
+      )}
       {answering && offer.reviewNote && (
         <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
           <p className="font-medium">What Fudfarmer asked for</p>

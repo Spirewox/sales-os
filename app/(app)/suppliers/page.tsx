@@ -197,7 +197,7 @@ function Suppliers() {
         tabs={<SectionTabs tabs={pageTabs} defaultTab="suppliers" label="Supplier sections" inlineOnMobile />}
       />
 
-      {pageTab === 'reviews' && <ProductReviews suppliers={list.suppliers} />}
+      {pageTab === 'reviews' && <ProductReviews />}
       {pageTab === 'suppliers' && <>
       <KpiStrip cells={kpiCells} loading={list.kpiLoading} label="Spend and issues" />
       <KpiStrip cells={baseCells} loading={list.listLoading} label="Supplier base" />

@@ -6,7 +6,7 @@
 import type { ApiProduct, ApiSupplier } from '@/types/api';
 import {
   acceptError, canSupplierEdit, changeRequestError, cleanDetails, commissionChangeEmail, decisionEmail, duplicateOfferError, proposalChanges,
-  proposalErrors, staleError, toPortalProposal, type AcceptForm, type PortalProposal, type ProductProposal, type ProposalDetails, type ProposalStatus,
+  proposalErrors, staleError, toPortalProposal, type AcceptForm, type PortalProposal, type ProductProposal, type ProposalDetails, type ProposalStatus, type StaffProposal,
 } from '../product-proposals';
 import { effectiveCommission, lagosDayOf, type SupplierTerms } from '../partner-suppliers';
 import { PRODUCT_CATEGORIES } from '../product-categories';
@@ -62,8 +62,13 @@ export function stockedProducts(db: ProposalDb, supplierId: string): PortalProdu
 }
 
 /** Uses how we work with them now, so a partner switched to pay up front no longer sees a commission rate. */
-const portalView = (db: ProposalDb, p: ProductProposal): PortalProposal =>
-  toPortalProposal({ ...p, terms: termsOf(supplierOf(db, p.supplierId)) }, p.status === 'accepted' && !delivered(db, p));
+function portalView(db: ProposalDb, p: ProductProposal): PortalProposal {
+  const terms = termsOf(supplierOf(db, p.supplierId));
+  return {
+    ...toPortalProposal({ ...p, terms }, p.status === 'accepted' && !delivered(db, p)),
+    ...(canSupplierEdit(p.status) && terms !== p.terms ? { termsChanged: true as const } : {}),
+  };
+}
 
 /** Their offers, newest first: withdrawn ones are gone, and delivered ones live in the Products list. */
 export function portalProposals(db: ProposalDb, supplierId: string): PortalProposal[] {
@@ -147,6 +152,8 @@ export function acceptSuggestedRate(db: ProposalDb, supplierId: string, userId: 
   if ('error' in open) return open.error;
   const { p } = open;
   if (p.status !== 'changes' || p.suggestedCommission == null || termsOf(supplierOf(db, supplierId)) !== 'partner') return conflict('There is no suggested commission rate to accept.');
+  // Their price was what they charge us; it must not become a shelf price without their say.
+  if (p.terms !== 'partner') return conflict('You are now a partner. Edit the product to give its shelf price.');
   return updateProposal(db, supplierId, userId, id, { version: p.version, details: { ...p.details, commissionPct: p.suggestedCommission } }, now);
 }
 
@@ -163,10 +170,14 @@ export function withdrawProposal(db: ProposalDb, supplierId: string, userId: str
 
 // ── Staff's side ────────────────────────────────────────────────────────────
 /** Oldest first, since whoever has waited longest is reviewed first. */
-export function staffProposals(db: ProposalDb, f: { status?: string | null; supplierId?: string | null }): ProductProposal[] {
+export function staffProposals(db: ProposalDb, f: { status?: string | null; supplierId?: string | null }): StaffProposal[] {
   return db.proposals
     .filter((p) => (!f.status || p.status === f.status) && (!f.supplierId || p.supplierId === f.supplierId))
-    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt))
+    .map((p) => {
+      const s = supplierOf(db, p.supplierId);
+      return { ...p, supplierTerms: termsOf(s), supplierActive: s?.is_active !== false };
+    });
 }
 
 /** An offer staff can still decide on, at the version they looked at. */

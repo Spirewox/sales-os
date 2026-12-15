@@ -36,6 +36,9 @@ function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred'): s
   return fallback;
 }
 
+/** A 409: the record changed, or was already answered, since it was opened. */
+export const isConflict = (err: unknown) => !!err && typeof err === 'object' && (err as { status?: number }).status === 409;
+
 /** Keep the HTTP status on the error, so callers can tell a 401 (signed out) from other failures. */
 function withStatus(err: Error, source: AxiosError): Error & { status?: number } {
   return Object.assign(err, { status: source.response?.status });

@@ -72,11 +72,16 @@ export type ProductProposal = {
   sellingPrice?: number;
 };
 
+/** A proposal in staff's list, with how we work with the supplier now, which may have changed since they sent it. */
+export type StaffProposal = ProductProposal & { supplierTerms: SupplierTerms; supplierActive: boolean };
+
 /** A proposal as its supplier sees it: no staff names, no selling price, no matched product. */
 export type PortalProposal = Pick<ProductProposal, 'id' | 'status' | 'version' | 'details' | 'reviewNote' | 'suggestedCommission' | 'sentAt' | 'updatedAt'> & {
   history: ProposalEvent[];
   /** Accepted, and nothing delivered since. */
   awaitingDelivery: boolean;
+  /** They switched between partner and pay up front since sending it, so its price means something else now. */
+  termsChanged?: true;
 };
 
 const money = (n: number) => Math.round(n * 100) / 100;

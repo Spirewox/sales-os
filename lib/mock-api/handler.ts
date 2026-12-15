@@ -874,7 +874,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   const store = typeof localStorage === 'undefined' ? null : localStorage;
   if (store) loadShared(db, store, lagosDay());
   const res = route(method, path.replace(/\/$/, ''), q, body);
-  if (store && method !== 'get' && /product-proposals|^inventory\//.test(path)) saveShared(db, store, lagosDay());
+  // After every change, since the next load takes the saved copy of products made from offers, stock included.
+  if (store && method !== 'get') saveShared(db, store, lagosDay());
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
   }

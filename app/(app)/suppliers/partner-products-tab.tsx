@@ -2,34 +2,34 @@
 
 import Link from 'next/link';
 import { Boxes } from 'lucide-react';
-import type { InventoryItem } from '@/types';
-import { formatCount, formatMoney } from '@/lib/format';
+import { useStockLogs } from '@/hooks/use-queries';
+import type { InventoryItem, StockLog } from '@/types';
+import { formatCount, formatMoney, plural } from '@/lib/format';
+import { partnerProducts } from '@/lib/partner-products';
 import { effectiveCommission, shelfUnitPrice } from '@/lib/partner-suppliers';
 import { commissionSplit } from '@/lib/product-proposals';
-import { EmptyState } from '@/components/app';
+import { EmptyState, StatusBadge } from '@/components/app';
 import { perUnit } from '@/components/product-proposal-parts';
+import { SupplierProductsTab } from './supplier-products-tab';
+import { isSale } from './supplier-utils';
 
-/** A partner's products, one row per SKU across locations, whether or not any stock has arrived. */
-export function partnerProducts(supplierId: string, inventory: InventoryItem[]): { item: InventoryItem; stock: number }[] {
-  const bySku = new Map<string, { item: InventoryItem; stock: number }>();
-  for (const i of inventory) {
-    if (i.partnerSupplierId !== supplierId || i.isActive === false) continue;
-    const row = bySku.get(i.sku) ?? { item: i, stock: 0 };
-    row.stock += Math.max(0, i.currentStock);
-    bySku.set(i.sku, row);
-  }
-  return [...bySku.values()].sort((a, b) => a.item.name.localeCompare(b.item.name));
-}
+const qty = (n: number) => formatCount(Math.round(n * 100) / 100);
 
-/** Every product this partner sells through us, with its own commission rate and what they earn on one unit. */
-export function PartnerProductsTab({ supplierId, inventory }: Readonly<{ supplierId: string; inventory: InventoryItem[] }>) {
-  const rows = partnerProducts(supplierId, inventory);
-  if (rows.length === 0) {
+/** Every product this partner sells through us, with its commission rate, what they earn on one unit, and what they delivered and sold. */
+export function PartnerProductsTab({ supplierId, inventory, deliveries }: Readonly<{ supplierId: string; inventory: InventoryItem[]; deliveries: StockLog[] }>) {
+  // Same query as the list page, so this is usually cached.
+  const { data: sales } = useStockLogs({ type: 'SALE', limit: 500 });
+  const { rows, bought } = partnerProducts(supplierId, inventory, deliveries);
+  if (rows.length === 0 && bought.length === 0) {
     return <EmptyState size="compact" icon={<Boxes />} title="No products yet" description="Products appear here once you accept one they offer, or add one for them in Inventory." />;
   }
   return (
+    <div className="space-y-5">
     <ul className="space-y-2">
-      {rows.map(({ item, stock }) => {
+      {rows.map(({ item, ids, stock, deliveries: times, received, returned }) => {
+        const sold = (sales?.data ?? []).filter((l) => isSale(l) && ids.includes(l.itemId)).reduce((n, l) => n + Math.abs(l.quantity), 0);
+        // Less what went back to them, as on the Performance tab.
+        const kept = received - returned;
         const price = shelfUnitPrice(item);
         const rate = effectiveCommission(item, { commissionPct: item.partnerCommissionPct });
         const { earns } = commissionSplit(price, rate);
@@ -41,7 +41,11 @@ export function PartnerProductsTab({ supplierId, inventory }: Readonly<{ supplie
                 <Link href={`/inventory?product=${item.id}`} className="text-sm font-medium hover:text-primary hover:underline">{item.name}</Link>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span className="font-mono">{item.sku}</span>
-                  <span>{stock > 0 ? `${formatCount(Math.round(stock * 100) / 100)} ${item.unitOfMeasure} in stock` : 'None in stock'}</span>
+                  <span>{times > 0 ? `${plural(times, 'delivery', 'deliveries')}, ${qty(received)} ${item.unitOfMeasure} received` : 'No deliveries yet'}</span>
+                  {returned > 0 && <span>{qty(returned)} {item.unitOfMeasure} returned</span>}
+                  {kept > 0 && sold > 0 && <span>{Math.min(100, Math.round((sold / kept) * 100))}% sold</span>}
+                  <span>{stock > 0 ? `${qty(stock)} ${item.unitOfMeasure} in stock` : 'None in stock'}</span>
+                  {item.isActive === false && <StatusBadge tone="neutral">Archived</StatusBadge>}
                 </p>
               </div>
               <div className="shrink-0 text-right">
@@ -54,5 +58,12 @@ export function PartnerProductsTab({ supplierId, inventory }: Readonly<{ supplie
         );
       })}
     </ul>
+    {bought.length > 0 && (
+      <section aria-label="Bought before they became a partner" className="space-y-3">
+        <h3 className="text-sm font-semibold">Bought before they became a partner</h3>
+        <SupplierProductsTab purchases={bought} inventory={inventory} />
+      </section>
+    )}
+    </div>
   );
 }

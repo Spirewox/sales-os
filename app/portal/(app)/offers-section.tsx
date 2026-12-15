@@ -48,6 +48,7 @@ export function OffersSection({ terms }: Readonly<{ terms: SupplierTerms }>) {
         <span className="inline-flex flex-col items-start gap-0.5">
           <StatusBadge tone={proposalTone(o.status, 'supplier')}>{PROPOSAL_STATUS_LABEL[o.status]}</StatusBadge>
           {o.awaitingDelivery && <span className="text-xs text-muted-foreground">Awaiting first delivery</span>}
+          {o.termsChanged && <span className="text-xs text-muted-foreground">{partner ? 'Needs a shelf price' : 'Needs your price'}</span>}
           {o.status === 'changes' && partner && o.suggestedCommission != null && <span className="text-xs text-muted-foreground">Suggested {o.suggestedCommission}%</span>}
         </span>
       ),

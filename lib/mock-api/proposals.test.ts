@@ -276,6 +276,34 @@ describe('a supplier switched between partner and pay up front', () => {
     assert.equal(p.terms, 'upfront');
     assert.equal(p.details.commissionPct, undefined);
   });
+
+  it("won't turn a pay up front price into a shelf price with one click", () => {
+    const d = db();
+    const s = d.suppliers.find((x) => x._id === 'sup_7')!;
+    s.terms = 'upfront';
+    const p = offered(d);
+    s.terms = 'partner';
+    requestProposalChanges(d, p.id, { version: 1, note: 'You are a partner now', suggestedCommission: 20 }, staff, NOW);
+    assert.equal(portalProposals(d, 'sup_7').find((x) => x.id === p.id)!.termsChanged, true);
+    const r = acceptSuggestedRate(d, 'sup_7', 'pu_1', p.id, { version: 1 }, NOW);
+    assert.equal(r.status, 409);
+    assert.equal(msg(r), 'You are now a partner. Edit the product to give its shelf price.');
+    assert.equal(p.status, 'changes');
+    assert.equal(updateProposal(d, 'sup_7', 'pu_1', p.id, { version: 1, details: { ...prawns, price: 9_000, commissionPct: 20 } }, NOW).status, 200);
+    assert.equal(portalProposals(d, 'sup_7').find((x) => x.id === p.id)!.termsChanged, undefined);
+  });
+
+  it('tells staff how the supplier works with us now, and whether they are active', () => {
+    const d = db();
+    const p = offered(d);
+    const s = d.suppliers.find((x) => x._id === 'sup_7')!;
+    s.terms = 'upfront';
+    s.is_active = false;
+    const seen = staffProposals(d, {}).find((x) => x.id === p.id)!;
+    assert.equal(seen.terms, 'partner');
+    assert.equal(seen.supplierTerms, 'upfront');
+    assert.equal(seen.supplierActive, false);
+  });
 });
 
 describe('rejecting', () => {

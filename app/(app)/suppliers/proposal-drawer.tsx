@@ -4,10 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Check, MessageSquareText, X } from 'lucide-react';
 import { useInventory } from '@/hooks/use-queries';
+import { useLatestProposal } from '@/hooks/use-proposals';
 import { usePermissions } from '@/hooks/use-permissions';
 import { formatCount, formatMoney } from '@/lib/format';
-import { shelfUnitPrice, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
-import { PROPOSAL_STATUS_LABEL, canSplit, commissionSplit, proposalChanges, proposalTone, type ProductProposal } from '@/lib/product-proposals';
+import { shelfUnitPrice, supplierTermsLabel } from '@/lib/partner-suppliers';
+import { PROPOSAL_STATUS_LABEL, canSplit, commissionSplit, proposalChanges, proposalTone, type ProposalChange, type StaffProposal } from '@/lib/product-proposals';
 import { EntityDrawer, OverflowMenu, StatusBadge, type DrawerStat } from '@/components/app';
 import { ProposalChanges, ProposalDetailsList, ProposalHistory, perUnit } from '@/components/product-proposal-parts';
 import { Button } from '@/components/ui/button';
@@ -19,24 +20,26 @@ import { ProposalChangesForm, ProposalRejectForm } from './proposal-answer-form'
  * their other products, then accept, request changes or reject. The offer shown is kept while a form is open, so a
  * decision is always about the version on screen.
  */
-export function ProposalDrawer({ proposal, supplier, onClose }: Readonly<{
-  proposal: ProductProposal;
-  /** How we work with them today; they may have changed since they sent this. */
-  supplier?: { terms: SupplierTerms; isActive: boolean };
-  onClose: () => void;
-}>) {
+export function ProposalDrawer({ proposal, onClose }: Readonly<{ proposal: StaffProposal; onClose: () => void }>) {
   const { can } = usePermissions();
   const { data: inventory = [] } = useInventory();
-  const [answer, setAnswer] = useState<{ kind: 'accept' | 'changes' | 'reject'; on: ProductProposal } | null>(null);
+  const latest = useLatestProposal();
+  // `since`: what the supplier changed while a change request was being written.
+  const [answer, setAnswer] = useState<{ kind: 'accept' | 'changes' | 'reject'; on: StaffProposal; since?: ProposalChange[] } | null>(null);
   const p = answer?.on ?? proposal;
   const d = p.details;
   const partner = p.terms === 'partner';
   const review = can('suppliers.review_products') && p.status === 'waiting';
-  const termsChanged = p.status === 'waiting' && !!supplier && supplier.terms !== p.terms;
-  const inactive = supplier?.isActive === false;
+  const termsChanged = p.status === 'waiting' && p.supplierTerms !== p.terms;
+  const inactive = !p.supplierActive;
   const changed = p.status === 'waiting' && p.reviewedDetails ? proposalChanges(p.reviewedDetails, d, p.terms) : [];
   const others = partner ? inventory.filter((i) => i.partnerSupplierId === p.supplierId && i.id !== p.productId) : [];
   const done = () => { setAnswer(null); onClose(); };
+  /** Keep the note being written and move it to the version the supplier has just saved; close if it's no longer ours to answer. */
+  const rebase = () => setAnswer((a) => {
+    const now = a && latest(a.on.id);
+    return now?.status === 'waiting' ? { kind: 'changes', on: now, since: proposalChanges(a!.on.details, now.details, now.terms) } : null;
+  });
 
   const stats: DrawerStat[] = partner && canSplit(d)
     ? [
@@ -71,7 +74,7 @@ export function ProposalDrawer({ proposal, supplier, onClose }: Readonly<{
         <div className="space-y-5">
           {termsChanged && (
             <p role="status" className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
-              {p.supplierName} is now {supplier!.terms === 'partner' ? 'a partner' : 'pay up front'}, so this can&apos;t be accepted as it is. Request changes so they can give {supplier!.terms === 'partner' ? 'a shelf price and commission rate' : 'the price they charge us'}.
+              {p.supplierName} is now {p.supplierTerms === 'partner' ? 'a partner' : 'pay up front'}, so this can&apos;t be accepted as it is. Request changes so they can give {p.supplierTerms === 'partner' ? 'a shelf price and commission rate' : 'the price they charge us'}.
             </p>
           )}
           {p.status === 'waiting' && inactive && <p role="status" className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">{p.supplierName} is deactivated. Reactivate them before you accept this.</p>}
@@ -106,7 +109,7 @@ export function ProposalDrawer({ proposal, supplier, onClose }: Readonly<{
         </div>
       </EntityDrawer>
       {answer?.kind === 'accept' && <ProposalAcceptForm proposal={answer.on} onClose={() => setAnswer(null)} onDone={done} />}
-      {answer?.kind === 'changes' && <ProposalChangesForm proposal={answer.on} partner={(supplier?.terms ?? p.terms) === 'partner'} onClose={() => setAnswer(null)} onDone={done} />}
+      {answer?.kind === 'changes' && <ProposalChangesForm proposal={answer.on} since={answer.since} onStale={rebase} onClose={() => setAnswer(null)} onDone={done} />}
       {answer?.kind === 'reject' && <ProposalRejectForm proposal={answer.on} onClose={() => setAnswer(null)} onDone={done} />}
     </>
   );

@@ -32,8 +32,8 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
   - **Receive stock** replaces Record purchase
   - the Purchases tab is **Deliveries**: stock received from and returned to the partner, valued at shelf price
   - a **Statements** tab
-  - **Products** lists every product they sell through us with its shelf price, commission rate and what they earn, plus
-    products they have offered (15 Dec; see [supplier-products.md](supplier-products.md))
+  - **Products** lists every product they sell through us with its shelf price, commission rate, what they earn,
+    deliveries, quantity received and share sold, plus products they have offered (15 Dec; see [supplier-products.md](supplier-products.md))
   - Performance labels Gross profit **Commission earned** and Cost of goods **Owed to partner**
   - Details shows the terms
 

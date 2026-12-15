@@ -6,7 +6,6 @@ import { useUrlState } from '@/hooks/use-url-state';
 import { formatDate, formatMoney, plural } from '@/lib/format';
 import { PROPOSAL_STATUS_LABEL, proposalTone, type ProductProposal, type ProposalStatus } from '@/lib/product-proposals';
 import { supplierTermsLabel } from '@/lib/partner-suppliers';
-import type { Supplier } from '@/types';
 import { FilterSelect } from '@/components/filter-select';
 import { DataTable, EmptyState, FilterBar, SectionErrorBoundary, StatusBadge, type Column, type FilterChip } from '@/components/app';
 import { perUnit } from '@/components/product-proposal-parts';
@@ -16,7 +15,7 @@ import { ProposalDrawer } from './proposal-drawer';
 const STATUSES: ProposalStatus[] = ['waiting', 'changes', 'accepted', 'rejected', 'withdrawn'];
 
 /** Products suppliers have offered. Opens on the ones waiting for us, longest wait first. `?proposal=<id>` opens one. */
-export function ProductReviews({ suppliers }: Readonly<{ suppliers: Supplier[] }>) {
+export function ProductReviews() {
   const { data, isPending, error, refetch } = useProductProposals();
   const { get, set } = useUrlState();
   const all = data ?? [];
@@ -25,7 +24,6 @@ export function ProductReviews({ suppliers }: Readonly<{ suppliers: Supplier[] }
   const supplierId = get('review_supplier');
   const rows = all.filter((p) => (status === 'all' || p.status === status) && (!supplierId || p.supplierId === supplierId));
   const open = all.find((p) => p.id === get('proposal'));
-  const openSupplier = open && suppliers.find((s) => s.id === open.supplierId);
   const offering = [...new Map(all.map((p) => [p.supplierId, p.supplierName])).entries()].sort(([, a], [, b]) => a.localeCompare(b));
   const clear = () => set({ review_status: null, review_supplier: null });
   const chips: FilterChip[] = [
@@ -91,7 +89,7 @@ export function ProductReviews({ suppliers }: Readonly<{ suppliers: Supplier[] }
               : <EmptyState size="compact" icon={<PackageCheck />} title="No products waiting" description="Products suppliers offer in their portal wait here for your answer." />}
         />
       </SectionErrorBoundary>
-      {open && <ProposalDrawer key={open.id} proposal={open} supplier={openSupplier && { terms: openSupplier.terms === 'partner' ? 'partner' : 'upfront', isActive: openSupplier.isActive }} onClose={() => set({ proposal: null })} />}
+      {open && <ProposalDrawer key={open.id} proposal={open} onClose={() => set({ proposal: null })} />}
     </div>
   );
 }

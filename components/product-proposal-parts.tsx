@@ -28,7 +28,7 @@ function Row({ label, children }: Readonly<{ label: string; children: ReactNode 
 }
 
 /** Everything the supplier gave about a product, as a photo and a two-column list. */
-export function ProposalDetailsList({ details: d, terms, side }: Readonly<{ details: ProposalDetails; terms: SupplierTerms; side: 'supplier' | 'staff' }>) {
+export function ProposalDetailsList({ details: d, terms, side, priceLabel }: Readonly<{ details: ProposalDetails; terms: SupplierTerms; side: 'supplier' | 'staff'; priceLabel?: string }>) {
   const per = perUnit(d.unit);
   const partner = terms === 'partner';
   return (
@@ -38,7 +38,7 @@ export function ProposalDetailsList({ details: d, terms, side }: Readonly<{ deta
       <dl className="divide-y rounded-xl border px-3 text-sm">
         <Row label="Category">{d.category}</Row>
         <Row label="Sold by">{d.unit}{d.cartonWeight ? `, ${formatCount(d.cartonWeight)} kg each` : ''}</Row>
-        <Row label={partner ? 'Shelf price' : side === 'supplier' ? 'Your price to Fudfarmer' : 'Their price to us'}>{formatMoney(d.price)} per {per}</Row>
+        <Row label={priceLabel ?? (partner ? 'Shelf price' : side === 'supplier' ? 'Your price to Fudfarmer' : 'Their price to us')}>{formatMoney(d.price)} per {per}</Row>
         {partner && d.kgPrice != null && <Row label="Shelf price by weight">{formatMoney(d.kgPrice)} per kg</Row>}
         {partner && <Row label="Commission rate">{d.commissionPct != null ? `${d.commissionPct}%` : 'Not given'}</Row>}
         {partner && <Row label="Credit sales">{d.allowCredit ? 'Agreed' : 'Not agreed'}</Row>}

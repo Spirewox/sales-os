@@ -5,7 +5,7 @@ import { loadShared, saveShared, type SharedDb } from './shared-store';
 
 const storage = () => {
   const m = new Map<string, string>();
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 };
 /** One browser tab's own copy of the sample data. */
 const tab = (): SharedDb => ({ proposals: structuredClone(data.proposals), products: data.products.map((p) => ({ ...p })), notifications: [] });
@@ -43,7 +43,38 @@ describe('two open tabs share offers', () => {
     const b = tab();
     loadShared(b, s, '2026-12-16');
     assert.equal(b.proposals.length, data.proposals.length);
-    loadShared(b, { getItem: () => '{nope', setItem: () => {} }, '2026-12-16');
+    loadShared(b, { getItem: () => '{nope', setItem: () => {}, removeItem: () => {} }, '2026-12-16');
     assert.equal(b.proposals.length, data.proposals.length);
+  });
+
+  it('keeps new work in this tab when storage is full', () => {
+    const s = storage();
+    const a = tab();
+    saveShared(a, s, '2026-12-15');
+    const full = { ...s, setItem: () => { throw new Error('QuotaExceededError'); } };
+    a.proposals[0].status = 'accepted';
+    saveShared(a, full, '2026-12-15');
+    loadShared(a, full, '2026-12-15');
+    assert.equal(a.proposals[0].status, 'accepted');
+  });
+
+  it('ignores saved data with parts missing', () => {
+    for (const saved of ['{"day":"2026-12-15"}', '{"day":"2026-12-15","proposals":[],"products":[],"notifications":[]}']) {
+      const a = tab();
+      loadShared(a, { getItem: () => saved, setItem: () => {}, removeItem: () => {} }, '2026-12-15');
+      assert.equal(a.proposals.length, data.proposals.length);
+    }
+  });
+
+  it('takes the latest copy of a product the other tab changed', () => {
+    const s = storage();
+    const a = tab(), b = tab();
+    a.products.push({ ...a.products[0], _id: 'prod_new', is_active: true });
+    saveShared(a, s, '2026-12-15');
+    loadShared(b, s, '2026-12-15');
+    a.products.find((p) => p._id === 'prod_new')!.is_active = false;
+    saveShared(a, s, '2026-12-15');
+    loadShared(b, s, '2026-12-15');
+    assert.equal(b.products.find((p) => p._id === 'prod_new')!.is_active, false);
   });
 });

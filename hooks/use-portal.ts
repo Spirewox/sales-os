@@ -126,7 +126,13 @@ export const usePortalOffers = () => useQuery(portalQuery<PortalProposal[]>(['of
 /** `imageUploadToken` replaces `imageUrl` when a photo file was uploaded. */
 export type OfferDetailsBody = ProposalDetails & { imageUploadToken?: string };
 
-/** After any answer, refresh: an error usually means the offer changed while it was open. */
+/** The offer as the last refresh left it, to carry on from after a save is refused as out of date. */
+export function useLatestOffer() {
+  const qc = useQueryClient();
+  return (id: string) => qc.getQueryData<PortalProposal[]>(['portal', 'offers'])?.find((o) => o.id === id);
+}
+
+/** After any answer, refresh and wait for it: an error usually means the offer changed while it was open. */
 function useOfferMutation<V, R = PortalProposal>(send: (v: V) => Promise<unknown>) {
   const qc = useQueryClient();
   return useMutation({

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { useAcceptProposal } from '@/hooks/use-proposals';
 import { useHubs, useInventory } from '@/hooks/use-queries';
+import { isConflict } from '@/lib/api';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { formatMoney } from '@/lib/format';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
@@ -63,7 +64,8 @@ export function ProposalAcceptForm({ proposal: p, onClose, onDone }: Readonly<{ 
       onDone();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'That did not save. Try again.');
-      onClose();
+      // A changed or already answered offer must be reviewed again; any other failure keeps what was typed.
+      if (isConflict(e)) onClose();
     } finally {
       setUploading(false);
     }
