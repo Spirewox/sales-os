@@ -172,7 +172,7 @@ function tellSupplier(db: ProposalDb, s: ApiSupplier, mail: Omit<Parameters<type
   db.sentEmails.unshift({ ...decisionEmail({ ...mail, to: alertEmails(db, s) }), at });
 }
 
-export type AcceptBody = Versioned & AcceptForm & { name?: string; category?: string; imageUrl?: string; minStock?: number; compareWithSku?: string };
+export type AcceptBody = Versioned & AcceptForm & { name?: string; category?: string; imageUrl?: string | null; minStock?: number; compareWithSku?: string };
 
 function nextSku(db: ProposalDb, category: string): string {
   const prefix = `${category.slice(0, 3).toUpperCase()}-S`;
@@ -195,7 +195,7 @@ function productFrom(db: ProposalDb, p: ProductProposal, s: ApiSupplier, b: Acce
     _id: uid('prod'), sku: nextSku(db, category), name: b.name?.trim() || d.name, category, unit_of_measure: d.unit,
     min_stock_level: Number(b.minStock) > 0 ? Number(b.minStock) : 0, current_stock: 0, avg_unit_cost: 0,
     base_selling_price: carton ? kgPrice! : price, ...(carton ? { carton_price: price, carton_weight: d.cartonWeight } : {}),
-    image_url: b.imageUrl || d.imageUrl, last_stock_update: at, hub: { _id: hub._id, hub_name: hub.hub_name }, is_active: true,
+    image_url: b.imageUrl === undefined ? d.imageUrl : b.imageUrl ?? undefined, last_stock_update: at, hub: { _id: hub._id, hub_name: hub.hub_name }, is_active: true,
     supplier: s.name, supplier_id: s._id, price_history: [{ date: at, cost: 0, price }],
     ...(partner ? {
       partner_supplier_id: s._id, partner_supplier_name: s.name, commission_pct: d.commissionPct, allow_credit: d.allowCredit === true,

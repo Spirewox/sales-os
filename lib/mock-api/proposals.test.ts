@@ -247,6 +247,16 @@ describe('accepting', () => {
     assert.equal(msg(acceptProposal(d, p.id, { version: 1, hubId: 'hub_lagos' }, staff, NOW)), 'Ade Farms has not answered your change request yet.');
   });
 
+  it('keeps, replaces or drops the photo as staff chose', () => {
+    const photo = { ...prawns, imageUrl: 'https://x.test/supplier.jpg' };
+    for (const [imageUrl, expected] of [[undefined, photo.imageUrl], ['https://x.test/ours.jpg', 'https://x.test/ours.jpg'], [null, undefined]] as const) {
+      const d = db();
+      const p = offered(d, photo);
+      acceptProposal(d, p.id, { version: 1, hubId: 'hub_lagos', imageUrl }, staff, NOW);
+      assert.equal(d.products.find((x) => x._id === p.productId)!.image_url, expected);
+    }
+  });
+
   it('refuses an unknown location', () => {
     const d = db();
     const p = offered(d);

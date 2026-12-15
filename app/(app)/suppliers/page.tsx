@@ -8,6 +8,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import { useUrlState } from '@/hooks/use-url-state';
+import { useProductProposals } from '@/hooks/use-proposals';
 import { useInventory, useSupplier, useUpdateSupplier } from '@/hooks/use-queries';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
@@ -16,7 +17,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { ConfirmPreviewModal } from '@/components/confirm-preview-modal';
 import {
   DataTable, EmptyState, FilterBar, KpiStrip, LocationSelect, MoreFilterField, PageHeader, PeriodSelect,
-  SectionErrorBoundary, fieldClass, type KpiCell,
+  SectionErrorBoundary, SectionTabs, fieldClass, useSectionTab, type KpiCell, type SectionTab,
 } from '@/components/app';
 import { useExport } from '@/hooks/use-export';
 import { SUPPLIER_EXPORT_COLUMNS } from '@/lib/exports/suppliers';
@@ -26,6 +27,7 @@ import { PurchaseForm } from '../inventory/forms/purchase-form';
 import { PartnerStockForm } from '../inventory/forms/partner-stock-form';
 import type { ConfirmState } from '../inventory/inventory-utils';
 import { IssueFormSheet } from './issue-form';
+import { ProductReviews } from './product-reviews';
 import { SupplierRowMenu, supplierColumns, type SupplierActions } from './supplier-columns';
 import { SupplierDrawer } from './supplier-drawer';
 import { SupplierFormSheet } from './supplier-form';
@@ -170,6 +172,13 @@ function Suppliers() {
     },
   ];
 
+  const { data: proposals = [] } = useProductProposals();
+  const pageTabs: SectionTab<'suppliers' | 'reviews'>[] = [
+    { id: 'suppliers', label: 'Suppliers' },
+    { id: 'reviews', label: 'Product reviews', count: proposals.filter((p) => p.status === 'waiting').length, countTone: 'warning' },
+  ];
+  const pageTab = useSectionTab(pageTabs, 'suppliers');
+
   const columns = supplierColumns();
   const filtered = f.chips.length > 0;
 
@@ -177,7 +186,7 @@ function Suppliers() {
     <div className="space-y-5">
       <PageHeader
         title="Suppliers"
-        description="Find a supplier, check spend and open issues, then reorder."
+        description={pageTab === 'reviews' ? 'Accept the products suppliers want to supply, reject them, or ask for changes.' : 'Find a supplier, check spend and open issues, then reorder.'}
         actions={
           can('suppliers.create') ? (
             <button type="button" onClick={() => setSheet({ kind: 'add' })} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
@@ -185,8 +194,11 @@ function Suppliers() {
             </button>
           ) : undefined
         }
+        tabs={<SectionTabs tabs={pageTabs} defaultTab="suppliers" label="Supplier sections" inlineOnMobile />}
       />
 
+      {pageTab === 'reviews' && <ProductReviews suppliers={list.suppliers} />}
+      {pageTab === 'suppliers' && <>
       <KpiStrip cells={kpiCells} loading={list.kpiLoading} label="Spend and issues" />
       <KpiStrip cells={baseCells} loading={list.listLoading} label="Supplier base" />
       {!list.kpiLoading && <TopSuppliers rows={list.topBySpend} periodText={periodLabel(f.period)} onOpen={openSupplier} />}
@@ -273,6 +285,7 @@ function Suppliers() {
           }
         />
       </SectionErrorBoundary>
+      </>}
 
       {selected && <SupplierDrawer supplier={selected} onClose={closeSupplier} actions={actions} canResolve={can('suppliers.resolve_issue')} />}
 
