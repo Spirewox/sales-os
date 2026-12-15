@@ -210,6 +210,8 @@ export interface ApiCustomer {
   total_orders?: number;
   total_spent?: number;
   last_purchase_date?: string;
+  /** List rows: registered or bought at one of the viewer's outlets. */
+  at_your_outlets?: boolean;
   assigned_agent?: string | { _id?: string; full_name?: string };
   added_by?: string | { _id?: string; full_name?: string };
   business_category?: string;
@@ -246,6 +248,8 @@ export interface ApiCustomerListResponse {
     limit: number;
     total: number;
     totalPages: number;
+    /** True when the figures cover only the viewer's outlets. */
+    outlet_scoped?: boolean;
   };
   summary: ApiCustomerListSummary;
 }

@@ -360,8 +360,10 @@ export interface Customer {
   segments?: string[];
   totalOrders: number;
   totalSpent: number;
-  /** YYYY-MM-DD of the latest non-voided sale, when the API sends it. */
+  /** YYYY-MM-DD of the latest non-voided sale at the viewer's outlets, when the API sends it. */
   lastPurchaseDate?: string;
+  /** List rows: false when the customer is registered at, and has only bought at, other outlets. */
+  atYourOutlets?: boolean;
   addedByAgentId?: string;
   addedByAgentName?: string;
   businessCategory?: string;
@@ -394,7 +396,7 @@ export interface CustomerListSummary {
 
 export interface CustomerListResult {
   items: Customer[];
-  meta: { page: number; limit: number; total: number; totalPages: number };
+  meta: { page: number; limit: number; total: number; totalPages: number; outletScoped?: boolean };
   summary: CustomerListSummary;
 }
 

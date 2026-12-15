@@ -52,7 +52,9 @@ export type CustomerDetailPanelProps = Readonly<{
 }>;
 
 export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegmentNames = [] }: CustomerDetailPanelProps) {
-  const { can } = usePermissions();
+  const { can, isAdmin } = usePermissions();
+  // Without every outlet, sales, credits and totals here are only those recorded at the viewer's outlets.
+  const atYours = isAdmin || can('settings.view_all_hubs') ? '' : ' at your outlets';
   const [tab, setTab] = useState<DetailTab>('overview');
   const [editing, setEditing] = useState(false);
   const [seenId, setSeenId] = useState(customer.id);
@@ -125,9 +127,9 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
           />
         }
         stats={[
-          { label: 'Revenue', value: formatMoney(customer.totalSpent) },
-          { label: 'Orders', value: formatCount(customer.totalOrders) },
-          { label: 'Outstanding', value: creditsLoading ? '…' : formatMoney(outstanding), tone: overdue ? 'danger' : 'default' },
+          { label: `Revenue${atYours}`, value: formatMoney(customer.totalSpent) },
+          { label: `Orders${atYours}`, value: formatCount(customer.totalOrders) },
+          { label: `Outstanding${atYours}`, value: creditsLoading ? '…' : formatMoney(outstanding), tone: overdue ? 'danger' : 'default' },
           { label: 'Last purchase', value: lastPurchase ? formatDate(lastPurchase, { day: 'numeric', month: 'short', year: '2-digit' }) : salesLoading ? '…' : 'None' },
         ]}
         tabs={{ items: tabs, value: tab, onChange: setTab }}

@@ -70,7 +70,7 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
         <section className="rounded-xl border p-4">
           <h3 className="mb-2 text-sm font-semibold">
             Customer history
-            {customer?.total_orders ? <span className="ml-2 font-normal text-muted-foreground">{customer.total_orders} purchases, {naira(customer.total_spent ?? 0)} in Sales</span> : null}
+            {customer?.total_orders ? <span className="ml-2 font-normal text-muted-foreground">{customer.total_orders} purchases, {naira(customer.total_spent ?? 0)} at this outlet</span> : null}
           </h3>
           {history.isPending ? (
             <p className="text-sm text-muted-foreground">Loading…</p>

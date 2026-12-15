@@ -231,6 +231,7 @@ export function mapCustomer(c: ApiCustomer, hubMap?: Record<string, string>): Cu
     totalOrders: c.total_orders ?? 0,
     totalSpent: c.total_spent ?? 0,
     lastPurchaseDate: toDateStr(c.last_purchase_date) || undefined,
+    atYourOutlets: c.at_your_outlets,
     addedByAgentId: assigned?._id || refId(c.assigned_agent) || undefined,
     addedByAgentName: assigned?.full_name || addedBy?.full_name || undefined,
     businessCategory: c.business_category,
