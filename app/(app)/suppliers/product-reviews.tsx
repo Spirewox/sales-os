@@ -87,7 +87,7 @@ export function ProductReviews({ suppliers }: Readonly<{ suppliers: Supplier[] }
           empty={error
             ? <EmptyState size="compact" icon={<PackageCheck />} title="Product reviews did not load" description="Check your connection and try again." action={<Button variant="outline" size="sm" onClick={() => void refetch()}>Try again</Button>} />
             : chips.length > 0
-              ? <EmptyState size="compact" icon={<PackageCheck />} title="No products to show" description="No offered products match these filters." action={<button type="button" onClick={clear} className="text-sm font-medium text-primary hover:underline">Clear filters</button>} />
+              ? <EmptyState size="compact" icon={<PackageCheck />} title="No products to show" description="No offered products match these filters." action={<Button variant="outline" size="sm" onClick={clear}>Clear filters</Button>} />
               : <EmptyState size="compact" icon={<PackageCheck />} title="No products waiting" description="Products suppliers offer in their portal wait here for your answer." />}
         />
       </SectionErrorBoundary>

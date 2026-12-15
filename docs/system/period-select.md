@@ -23,7 +23,7 @@ Real uses, 9 call sites (`rg -n "<PeriodSelect\b" app components lib --glob '*.{
 - Audit log: `app/(app)/audit/page.tsx:190`, URL with fallback `'all'`.
 - POS tabs: `app/(app)/pos/pos-filter-bar.tsx:32`, shown when `withPeriod` is on.
 - Sales list: `app/(app)/sales/sales-filter-bar.tsx:28`.
-- Suppliers: `app/(app)/suppliers/page.tsx:213`.
+- Suppliers: `app/(app)/suppliers/page.tsx:225`.
 - Customers: `app/(app)/customers/page.tsx:207`.
 
 ### Example files
