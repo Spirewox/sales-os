@@ -1,7 +1,8 @@
 /**
  * Dev-only axios adapter that answers API calls from local sample data.
  * Installed by lib/api.ts when MOCK_API is on (next dev + no NEXT_PUBLIC_API_URL).
- * Writes succeed but are not persisted, reloads show the original sample data.
+ * Writes succeed but are not persisted, reloads show the original sample data. Product offers are the exception: they
+ * are shared between open tabs until the next day (shared-store.ts).
  */
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
@@ -27,6 +28,11 @@ import {
 import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
 import { alertEmails, applySupplierBank, portalProfile, recordContactChange, savePortalProfile } from './supplier-profiles';
 import type { ApiSupplier as ApiSupplierType } from '@/types/api';
+import {
+  acceptProposal, acceptSuggestedRate, portalProposals, recordCommissionChange, rejectProposal, requestProposalChanges, staffProposals,
+  submitProposal, updateProposal, withdrawProposal,
+} from './proposals';
+import { loadShared, saveShared } from './shared-store';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -666,6 +672,8 @@ function portalRoute(method: string, path: string, q: URLSearchParams, body: unk
   if (path === 'portal/overview') return { status: 200, data: ok(portalOverview(db, supplierId, ctx)) };
   if (path === 'portal/deliveries') return { status: 200, data: ok(portalDeliveries(db, supplierId, ctx)) };
   if (path === 'portal/products') return { status: 200, data: ok(portalProducts(db, supplierId)) };
+  const offer = path.match(/^portal\/product-proposals(?:\/([^/]+)(?:\/(accept-rate|withdraw))?)?$/);
+  if (offer) return portalOffersRoute(method, supplierId, offer[1], offer[2], body);
   if (path === 'portal/performance') return { status: 200, data: ok(portalPerformance(db, supplierId, ctx)) };
   if (path === 'portal/issues') return { status: 200, data: ok(portalIssues(db, supplierId)) };
   if (path === 'portal/statements') {
@@ -678,6 +686,34 @@ function portalRoute(method: string, path: string, q: URLSearchParams, body: unk
     return st ? { status: 200, data: ok(st) } : { status: 404, data: { message: 'No statement for that month.' } };
   }
   return { status: 404, data: { message: 'Not found.' } };
+}
+
+const wrapped = (r: { status: number; data: unknown }) => ({ status: r.status, data: r.status === 200 ? ok(r.data) : r.data });
+
+/** A supplier's own product offers: list, add, edit, take the suggested commission rate, withdraw. */
+function portalOffersRoute(method: string, supplierId: string, id: string | undefined, action: string | undefined, body: unknown) {
+  const user = getPortalSession()!;
+  const now = new Date();
+  const b = (body ?? {}) as Parameters<typeof updateProposal>[4];
+  if (method === 'get' && !id) return { status: 200, data: ok(portalProposals(db, supplierId)) };
+  if (method === 'post' && !id) return wrapped(submitProposal(db, supplierId, user, (body ?? {}) as Parameters<typeof submitProposal>[3], now));
+  if (method === 'put' && id && !action) return wrapped(updateProposal(db, supplierId, user, id, b, now));
+  if (method === 'post' && id && action === 'accept-rate') return wrapped(acceptSuggestedRate(db, supplierId, user, id, b, now));
+  if (method === 'post' && id && action === 'withdraw') return wrapped(withdrawProposal(db, supplierId, user, id, b, now));
+  return { status: 404, data: { message: 'Not found.' } };
+}
+
+/** Staff reviewing the products suppliers offer. */
+function offersRoute(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } | null {
+  const m = path.match(/^product-proposals(?:\/([^/]+)\/(accept|request-changes|reject))?$/);
+  if (!m) return null;
+  if (method === 'get') return { status: 200, data: ok(staffProposals(db, { status: q.get('status'), supplierId: q.get('supplier_id') })) };
+  const by = { name: currentMockUser().name };
+  const now = new Date();
+  if (method === 'post' && m[2] === 'accept') return wrapped(acceptProposal(db, m[1], (body ?? {}) as Parameters<typeof acceptProposal>[2], by, now));
+  if (method === 'post' && m[2] === 'request-changes') return wrapped(requestProposalChanges(db, m[1], (body ?? {}) as Parameters<typeof requestProposalChanges>[2], by, now));
+  if (method === 'post' && m[2] === 'reject') return wrapped(rejectProposal(db, m[1], (body ?? {}) as Parameters<typeof rejectProposal>[2], by, now));
+  return null;
 }
 
 /** Staff managing a supplier's portal access. */
@@ -694,7 +730,7 @@ function portalUsersRoute(method: string, path: string, body: unknown): { status
 }
 
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
-  const portal = portalRoute(method, path, q, body) ?? portalUsersRoute(method, path, body);
+  const portal = portalRoute(method, path, q, body) ?? portalUsersRoute(method, path, body) ?? offersRoute(method, path, q, body);
   if (portal) return portal;
   if (method === 'get') {
     for (const [re, fn] of GET_ROUTES) {
@@ -784,6 +820,9 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   if ((method === 'post' && path === 'inventory') || (method === 'patch' && /^inventory\/[^/]+$/.test(path))) {
     const err = checkProductCommission((body ?? {}) as Parameters<typeof checkProductCommission>[0]);
     if (err) return { status: 400, data: { message: err } };
+    // A changed commission rate is kept and emailed to the partner.
+    const pct = (body as { commission_pct?: number } | null)?.commission_pct;
+    if (method === 'patch' && pct != null) recordCommissionChange(db, path.split('/')[1], Number(pct), new Date());
   }
   if (method === 'post' && (path === 'inventory/stock-logs' || path === 'inventory/batch')) {
     const err = checkStockMove(db.products, (body ?? {}) as Parameters<typeof checkStockMove>[1]);
@@ -832,7 +871,10 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   const method = (config.method ?? 'get').toLowerCase();
   // Small delay so loading states are visible but brief.
   await new Promise((r) => setTimeout(r, 150 + Math.random() * 200));
+  const store = typeof localStorage === 'undefined' ? null : localStorage;
+  if (store) loadShared(db, store, lagosDay());
   const res = route(method, path.replace(/\/$/, ''), q, body);
+  if (store && method !== 'get' && /product-proposals|^inventory\//.test(path)) saveShared(db, store, lagosDay());
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
   }

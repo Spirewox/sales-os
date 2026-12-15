@@ -24,6 +24,7 @@ import type {
 } from '@/types/api';
 import type { CrmNotification } from '@/lib/kitchen-types';
 import { PRODUCT_CATEGORY_COLORS } from '@/lib/product-categories';
+import type { ProductProposal } from '@/lib/product-proposals';
 import { listUnitPriceForSaleUnit, partnerPayout, shelfUnitPrice, statementMonth, type StatementPayment } from '@/lib/partner-suppliers';
 
 // ── Seeded RNG so the data is stable across reloads ─────────────────────────
@@ -733,6 +734,53 @@ export const portalUsers: ApiPortalUser[] = [
   { _id: 'pu_1', name: 'Adeola Bankole', email: 'partner@adefarms.ng', supplier_id: 'sup_7', status: 'active', invited_at: daysAgo(30), used_at: daysAgo(29), last_sign_in_at: daysAgo(2) },
   { _id: 'pu_2', name: 'Chuka Obi', email: 'supplier@atlanticcold.ng', supplier_id: 'sup_1', status: 'active', invited_at: daysAgo(40), used_at: daysAgo(39), last_sign_in_at: daysAgo(5) },
   { _id: 'pu_3', name: 'Titi Martins', email: 'titi@mamateesnacks.ng', supplier_id: 'sup_8', status: 'invited', invited_at: daysAgo(10) },
+];
+
+/** Products suppliers have offered: waiting, sent back for changes, resubmitted and rejected. */
+const adeola = { by: 'Adeola Bankole', byKind: 'supplier' as const };
+const sent = [daysAgo(1), daysAgo(2), daysAgo(3), daysAgo(6), daysAgo(12)];
+const peanutBefore = { name: 'Peanut Burger (200g)', category: 'Snacks', unit: 'Units', price: 1_200, commissionPct: 15, allowCredit: false, monthlySupply: 500 };
+const peanut = { ...peanutBefore, price: 1_100, commissionPct: 20 };
+export const proposals: ProductProposal[] = [
+  {
+    id: 'prop_1', supplierId: 'sup_7', supplierName: 'Ade Farms', terms: 'partner', status: 'waiting', version: 1,
+    details: { name: 'Smoked Prawns', category: 'Seafood', unit: 'Kg', price: 12_000, commissionPct: 16, allowCredit: false, monthlySupply: 60, supplierNote: 'Smoked over hardwood, packed in 1 kg bags.' },
+    sentAt: sent[1], updatedAt: sent[1], history: [{ at: sent[1], kind: 'sent', ...adeola }],
+  },
+  {
+    id: 'prop_2', supplierId: 'sup_7', supplierName: 'Ade Farms', terms: 'partner', status: 'changes', version: 1,
+    details: { name: 'Dried Crayfish', category: 'Seafood', unit: 'Kg', price: 9_500, commissionPct: 15, allowCredit: true, monthlySupply: 40 },
+    reviewedDetails: { name: 'Dried Crayfish', category: 'Seafood', unit: 'Kg', price: 9_500, commissionPct: 15, allowCredit: true, monthlySupply: 40 },
+    reviewNote: 'We like it. Crayfish needs extra packing on our side, so the commission rate has to be higher.', suggestedCommission: 20,
+    sentAt: sent[3], updatedAt: sent[3],
+    history: [
+      { at: sent[3], kind: 'sent', ...adeola },
+      { at: sent[2], kind: 'changes', by: 'Funmi Balogun', byKind: 'staff', note: 'We like it. Crayfish needs extra packing on our side, so the commission rate has to be higher.', suggestedCommission: 20 },
+    ],
+  },
+  {
+    id: 'prop_3', supplierId: 'sup_1', supplierName: suppliers.find((s) => s._id === 'sup_1')!.name, terms: 'upfront', status: 'waiting', version: 1,
+    details: { name: 'Croaker Fish (20 kg carton)', category: 'Fish', unit: 'Cartons', cartonWeight: 20, price: 68_000, monthlySupply: 80 },
+    sentAt: sent[0], updatedAt: sent[0], history: [{ at: sent[0], kind: 'sent', by: 'Chuka Obi', byKind: 'supplier' }],
+  },
+  {
+    id: 'prop_4', supplierId: 'sup_8', supplierName: partnerName('sup_8'), terms: 'partner', status: 'waiting', version: 2,
+    details: peanut, reviewedDetails: peanutBefore, sentAt: sent[2], updatedAt: sent[2],
+    history: [
+      { at: sent[4], kind: 'sent', by: 'Titi Martins', byKind: 'supplier' },
+      { at: sent[3], kind: 'changes', by: 'Funmi Balogun', byKind: 'staff', note: 'Please bring the shelf price closer to ₦1,000.', suggestedCommission: 20 },
+      { at: sent[2], kind: 'resubmitted', by: 'Titi Martins', byKind: 'supplier', changes: [{ label: 'Shelf price', from: '₦1,200', to: '₦1,100' }, { label: 'Commission rate', from: '15%', to: '20%' }] },
+    ],
+  },
+  {
+    id: 'prop_5', supplierId: 'sup_1', supplierName: suppliers.find((s) => s._id === 'sup_1')!.name, terms: 'upfront', status: 'rejected', version: 1,
+    details: { name: 'Mussels (Frozen)', category: 'Seafood', unit: 'Kg', price: 6_800 }, reviewNote: 'We have no freezer space for shellfish this quarter.',
+    sentAt: sent[4], updatedAt: sent[4],
+    history: [
+      { at: sent[4], kind: 'sent', by: 'Chuka Obi', byKind: 'supplier' },
+      { at: sent[3], kind: 'rejected', by: 'Funmi Balogun', byKind: 'staff', note: 'We have no freezer space for shellfish this quarter.' },
+    ],
+  },
 ];
 
 export const categoryColor = (name: string) => PRODUCT_CATEGORY_COLORS[name] ?? '#64748b';
