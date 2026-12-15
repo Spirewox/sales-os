@@ -78,7 +78,7 @@ function Customers() {
   const exportFilters = { ...f.apiFilters, hub_id: hubScope.hubIdForApi };
   const { data: list, isFetching } = useCustomers({ ...exportFilters, page, limit: pageSize });
   const customers = list?.items;
-  const meta = list?.meta ?? { page: 1, limit: pageSize, total: 0, totalPages: 1 };
+  const meta = list?.meta ?? { page: 1, limit: pageSize, total: 0, totalPages: 1, outletScoped: false };
   const kpis = list?.summary ?? EMPTY_SUMMARY;
   const imports = useCustomerImport();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -125,7 +125,7 @@ function Customers() {
     },
   ];
   const valueCells: KpiCell[] = [
-    { label: 'Revenue', value: formatMoneyShort(kpis.totalRevenue), detail: `${formatMoney(kpis.totalRevenue)} from these customers${periodScoped ? ' this period' : ''}` },
+    { label: 'Revenue', value: formatMoneyShort(kpis.totalRevenue), detail: `${formatMoney(kpis.totalRevenue)} from these customers${meta.outletScoped ? ' at your outlets' : ''}${periodScoped ? ' this period' : ''}` },
     { label: 'Average value', value: formatMoney(Math.round(kpis.avgValue)), detail: 'Revenue per customer' },
     { label: 'Retention', value: `${(kpis.retentionRate ?? 0).toFixed(1)}%`, detail: periodScoped ? 'For this period' : 'All time' },
     {
@@ -139,7 +139,7 @@ function Customers() {
 
   const canSell = can('sales.create');
   const canLog = can('interactions.create');
-  const columns = customerColumns(creditByCustomer, f.segmentNames);
+  const columns = customerColumns(creditByCustomer, f.segmentNames, meta.outletScoped === true);
   const filtered = f.chips.length > 0;
 
   // Every customer the filters match, paged from the same list the table reads.

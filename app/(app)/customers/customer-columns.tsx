@@ -30,7 +30,13 @@ function Outstanding({ credit }: Readonly<{ credit?: CreditCustomerSummary }>) {
  * Columns for the customer list. `credits` is keyed by customer id; omit when it isn't loaded.
  * `prioritySegments` (the segments being filtered by) are listed first in the Segments column.
  */
-export function customerColumns(credits: Map<string, CreditCustomerSummary> | null, prioritySegments: string[] = []): Column<Customer>[] {
+export function customerColumns(
+  credits: Map<string, CreditCustomerSummary> | null,
+  prioritySegments: string[] = [],
+  outletScoped = false,
+): Column<Customer>[] {
+  // Someone without every outlet sees figures from their outlets only; say so on the columns.
+  const atYours = outletScoped ? ' at your outlets' : '';
   return [
     {
       id: 'customer',
@@ -42,6 +48,9 @@ export function customerColumns(credits: Map<string, CreditCustomerSummary> | nu
           <span className="flex min-w-0 flex-col">
             <span className="truncate">{primary}</span>
             {secondary && <span className="truncate text-xs font-normal text-muted-foreground">{secondary}</span>}
+            {c.atYourOutlets === false && (
+              <span className="text-xs font-normal text-muted-foreground">Other outlet, not yet bought at yours</span>
+            )}
           </span>
         );
       },
@@ -80,21 +89,21 @@ export function customerColumns(credits: Map<string, CreditCustomerSummary> | nu
     },
     {
       id: 'last',
-      header: 'Last purchase',
+      header: `Last purchase${atYours}`,
       mobile: 'meta',
       hideBelow: 'xl',
       cell: (c) => (c.lastPurchaseDate ? <span className="whitespace-nowrap">{formatDate(c.lastPurchaseDate)}</span> : <span className="text-muted-foreground">-</span>),
     },
-    { id: 'orders', header: 'Orders', align: 'right', sortable: true, mobile: 'meta', cell: (c) => (
+    { id: 'orders', header: `Orders${atYours}`, align: 'right', sortable: true, mobile: 'meta', cell: (c) => (
         <span className="md:font-normal">
           {formatCount(c.totalOrders)}<span className="md:hidden"> orders</span>
           <span className="block text-xs text-muted-foreground max-md:ml-1 max-md:inline">{customerStatus(c)}</span>
         </span>
       ),
     },
-    { id: 'revenue', header: 'Revenue', align: 'right', sortable: true, mobile: 'value', cell: (c) => <span className="font-medium">{formatMoney(c.totalSpent)}</span> },
+    { id: 'revenue', header: `Revenue${atYours}`, align: 'right', sortable: true, mobile: 'value', cell: (c) => <span className="font-medium">{formatMoney(c.totalSpent)}</span> },
     ...(credits
-      ? [{ id: 'outstanding', header: 'Outstanding', align: 'right' as const, mobile: 'meta' as const, cell: (c: Customer) => <Outstanding credit={credits.get(c.id)} /> }]
+      ? [{ id: 'outstanding', header: `Outstanding${atYours}`, align: 'right' as const, mobile: 'meta' as const, cell: (c: Customer) => <Outstanding credit={credits.get(c.id)} /> }]
       : []),
   ];
 }

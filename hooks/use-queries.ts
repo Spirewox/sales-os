@@ -873,7 +873,7 @@ export async function fetchCustomers(filters?: CustomerListFilters, hubMap?: Rec
   const parsed = parseCustomerListResponse(raw);
   return {
     items: parsed.data.map((c) => mapCustomer(c, hubs)),
-    meta: parsed.meta,
+    meta: { ...parsed.meta, outletScoped: (parsed.meta as { outlet_scoped?: boolean }).outlet_scoped === true },
     summary: parsed.summary,
   };
 }
