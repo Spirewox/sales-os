@@ -9,7 +9,7 @@ import { EmptyState, KpiStrip, SectionErrorBoundary } from '@/components/app';
 import { formatCount, formatDate, formatMoneyShort, plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
-  useAnswerMatch, useMatchQueue, useMatchStats, useUndoMatch,
+  isTakenAnswer, useAnswerMatch, useMatchQueue, useMatchStats, useUndoMatch,
   type MatchCustomer, type MatchPair, type MatchVerdict,
 } from '@/hooks/use-customer-matches';
 
@@ -100,6 +100,24 @@ function CustomerChip({ c, side, leaving }: Readonly<{ c: MatchCustomer; side: '
   );
 }
 
+const said = (v: MatchVerdict) => (v === 'match' ? 'match' : 'not a match');
+
+/** Where the pair stands. A second reviewer is not told the first answer, so each answers on their own. */
+function PairStatusNote({ pair }: Readonly<{ pair: MatchPair }>) {
+  if (pair.status === 'disputed') {
+    const votes = (pair.votes ?? []).map((v) => `${v.name || 'Someone'} said ${said(v.verdict)}`).join(', ');
+    return (
+      <p className="rounded-md bg-muted px-3 py-2 text-sm">
+        <span className="font-medium">Reviewers disagree.</span> {votes}. Your answer decides it.
+      </p>
+    );
+  }
+  if (pair.status === 'needs_second') {
+    return <p className="text-sm text-muted-foreground">Someone has answered this pair. Yours is the second answer.</p>;
+  }
+  return null;
+}
+
 function PairCard({ pair, busy, leaving, onAnswer, onSkip }: Readonly<{
   pair: MatchPair; busy: boolean; leaving: Leaving; onAnswer: (v: MatchVerdict) => void; onSkip: () => void;
 }>) {
@@ -109,6 +127,7 @@ function PairCard({ pair, busy, leaving, onAnswer, onSkip }: Readonly<{
         <p className="text-base font-semibold">Same customer?</p>
         <p className="text-sm text-muted-foreground tabular-nums">{likelihood(pair.score)} · {pair.score}%</p>
       </div>
+      <PairStatusNote pair={pair} />
       <div className="flex items-stretch gap-2 sm:gap-3">
         <CustomerChip c={pair.a} side="a" leaving={leaving} />
         <span
@@ -145,7 +164,8 @@ function PairCard({ pair, busy, leaving, onAnswer, onSkip }: Readonly<{
 
 /**
  * The temporary Match review tab: one suggested pair at a time, answered Match, Not a match
- * or Not sure. Answers are only collected; nothing is merged until a reviewed merge is run.
+ * or Not sure. Two agreeing answers decide a pair and an admin settles a disagreement. Answers are
+ * only collected; nothing is merged until a reviewed merge is run.
  */
 export function MatchReview() {
   const { skip, add: addSkip, clear: clearSkips } = useSkipList();
@@ -183,11 +203,18 @@ export function MatchReview() {
         onSuccess: () => {
           setStreak((s) => s + 1);
           setLast(current);
-          toast.success(verdict === 'match' ? 'Saved as a match' : 'Saved as not a match');
+          const saved = verdict === 'match' ? 'Saved as a match' : 'Saved as not a match';
+          toast.success(current.status === 'new' ? `${saved}. One more person will check it.` : saved);
         },
         onError: (err) => {
+          const message = err instanceof Error ? err.message : '';
+          // Someone else got there first: keep it out of the way and go straight to the next pair.
+          if (isTakenAnswer(message)) {
+            toast.info('Someone else just answered that pair, so here is the next one');
+            return;
+          }
           setHidden((h) => h.filter((k) => k !== current.key));
-          toast.error(err instanceof Error ? err.message : 'Could not save the answer');
+          toast.error(message || 'Could not save the answer');
         },
       });
     });
@@ -231,7 +258,8 @@ export function MatchReview() {
     return () => window.removeEventListener('keydown', onKey);
   }, [respond, notSure, takeBack]);
 
-  const pct = progress && progress.total ? Math.round((progress.answered / progress.total) * 100) : 0;
+  const pct = progress && progress.total ? Math.round((progress.decided / progress.total) * 100) : 0;
+  const open = progress ? progress.waiting + progress.disputed : 0;
   const board = stats.data?.leaderboard ?? [];
 
   return (
@@ -240,7 +268,11 @@ export function MatchReview() {
         label="Match review progress"
         loading={!progress}
         cells={[
-          { label: 'Pairs answered', value: progress ? `${formatCount(progress.answered)} of ${formatCount(progress.total)}` : '', detail: `${pct}% done` },
+          {
+            label: 'Pairs decided',
+            value: progress ? `${formatCount(progress.decided)} of ${formatCount(progress.total)}` : '',
+            detail: open ? `${pct}% done · ${formatCount(open)} in progress` : `${pct}% done`,
+          },
           { label: 'You today', value: formatCount(stats.data?.mine.today ?? 0), detail: `${formatCount(stats.data?.mine.total ?? 0)} in all` },
           { label: 'Streak', value: formatCount(streak), detail: 'Answers in a row this visit' },
           { label: 'Not sure', value: formatCount(skip.length), detail: skip.length ? 'Shown again at the end' : 'None set aside' },
@@ -248,7 +280,7 @@ export function MatchReview() {
       />
       <div
         role="progressbar"
-        aria-label="Pairs answered"
+        aria-label="Pairs decided"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
@@ -266,7 +298,7 @@ export function MatchReview() {
       )}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <SectionErrorBoundary label="Match review" resetKey={pair?.key}>
             {queue.isLoading ? (
               <Skeleton className="h-96" />
@@ -282,7 +314,13 @@ export function MatchReview() {
                 action={<Button type="button" variant="outline" onClick={clearSkips}>Show not sure pairs</Button>}
               />
             ) : (
-              <EmptyState icon={<Check />} title="Every pair has an answer" description="New pairs appear here when more customers look alike. Nothing is merged until the answers are checked and the merge is run." />
+              <EmptyState
+                icon={<Check />}
+                title="Nothing left for you to answer"
+                description={open
+                  ? `${plural(open, 'pair')} ${open === 1 ? 'is' : 'are'} waiting for another person or an admin. New pairs appear here when more customers look alike.`
+                  : 'Every pair is decided. New pairs appear here when more customers look alike. Nothing is merged until the merge is run.'}
+              />
             )}
           </SectionErrorBoundary>
         </div>
@@ -313,7 +351,7 @@ export function MatchReview() {
             </p>
           )}
           <p className="mt-4 text-xs text-muted-foreground">
-            Answers are only collected here. Matched customers are merged later, after the list is checked.
+            Each pair needs two people to agree, and an admin decides when they do not. Answers are only collected here; matched customers are merged later.
           </p>
         </section>
       </div>
