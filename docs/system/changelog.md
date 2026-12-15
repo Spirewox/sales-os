@@ -3,6 +3,10 @@
 
 Changes to the design system docs and tokens, newest first.
 
+## 2026-12-15
+
+- Repoint design system references after the product reviews work (`1db8eaf`)
+
 ## 2026-12-03
 
 - Set partner commission per product (`27c9e6c`)
