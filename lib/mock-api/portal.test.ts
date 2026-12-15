@@ -201,4 +201,12 @@ describe('per-product commission in the portal', () => {
     assert.ok(portalProducts(d, 'sup_1').every((p) => p.commissionPct === undefined));
     assert.equal((portalMe(d, 'pu_1').data as { supplier: { commissionPct?: number } }).supplier.commissionPct, undefined);
   });
+
+  it('shows a partner the shelf price their earnings come from, and a pay up front supplier none', () => {
+    const d = db();
+    const ade = portalProducts(d, 'sup_7');
+    assert.deepEqual(ade.map((p) => p.shelfPrice).sort(), [7500, 85000]);
+    for (const p of ade) assert.equal(p.comparison.own, Math.round(p.shelfPrice! * (100 - p.commissionPct!)) / 100);
+    assert.ok(portalProducts(d, 'sup_1').every((p) => !('shelfPrice' in p)));
+  });
 });

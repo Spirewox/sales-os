@@ -23,14 +23,14 @@ import { owedToPartners } from '@/lib/partner-suppliers';
 import { lagosDay } from '@/lib/period';
 import {
   acceptInvite, inviteInfo, invitePortalUser, listPortalUsers, portalDeliveries, portalIssues, portalLogin, portalMe, portalOverview,
-  portalPerformance, portalProducts, portalStatement, portalStatements, removePortalUser, resendInvite,
+  portalPerformance, portalStatement, portalStatements, removePortalUser, resendInvite,
 } from './portal';
 import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
 import { alertEmails, applySupplierBank, portalProfile, recordContactChange, savePortalProfile } from './supplier-profiles';
 import type { ApiSupplier as ApiSupplierType } from '@/types/api';
 import {
   acceptProposal, acceptSuggestedRate, portalProposals, recordCommissionChange, rejectProposal, requestProposalChanges, staffProposals,
-  submitProposal, updateProposal, withdrawProposal,
+  stockedProducts, submitProposal, updateProposal, withdrawProposal,
 } from './proposals';
 import { loadShared, saveShared } from './shared-store';
 
@@ -671,7 +671,7 @@ function portalRoute(method: string, path: string, q: URLSearchParams, body: unk
   }
   if (path === 'portal/overview') return { status: 200, data: ok(portalOverview(db, supplierId, ctx)) };
   if (path === 'portal/deliveries') return { status: 200, data: ok(portalDeliveries(db, supplierId, ctx)) };
-  if (path === 'portal/products') return { status: 200, data: ok(portalProducts(db, supplierId)) };
+  if (path === 'portal/products') return { status: 200, data: ok(stockedProducts(db, supplierId)) };
   const offer = path.match(/^portal\/product-proposals(?:\/([^/]+)(?:\/(accept-rate|withdraw))?)?$/);
   if (offer) return portalOffersRoute(method, supplierId, offer[1], offer[2], body);
   if (path === 'portal/performance') return { status: 200, data: ok(portalPerformance(db, supplierId, ctx)) };

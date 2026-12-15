@@ -130,7 +130,7 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
               options={(['upfront', 'partner'] as const).map((t) => ({ id: t, label: SUPPLIER_TERMS_LABEL[t] }))}
             />
             {terms === 'partner' && (
-              <p className="text-xs text-muted-foreground">Commission is set on each of their products (15% or more), when you add the product in Inventory.</p>
+              <p className="text-xs text-muted-foreground">The commission rate is set on each of their products (15% or more), when you accept a product they offer or add one in Inventory.</p>
             )}
             {termsChanged && <p className="text-xs text-muted-foreground">Products already linked keep their type. New products follow the new terms.</p>}
           </>

@@ -53,7 +53,7 @@ export function ProductReviews({ suppliers }: Readonly<{ suppliers: Supplier[] }
     },
     {
       id: 'rate', header: 'Commission rate', align: 'right', mobile: 'meta', sortValue: (p) => p.details.commissionPct ?? null,
-      cell: (p) => (p.details.commissionPct != null ? <>{p.details.commissionPct}%<span className="text-muted-foreground md:hidden"> commission</span></> : <span className="text-muted-foreground max-md:hidden">None</span>),
+      cell: (p) => (p.details.commissionPct != null ? <>{p.details.commissionPct}%<span className="text-muted-foreground md:hidden"> commission</span></> : <span className="text-muted-foreground"><span className="max-md:hidden">None</span><span className="md:hidden">No commission</span></span>),
     },
     { id: 'sent', header: 'Sent', mobile: 'meta', sortValue: (p) => p.sentAt, cell: (p) => formatDate(p.sentAt, { day: 'numeric', month: 'short' }) },
     {

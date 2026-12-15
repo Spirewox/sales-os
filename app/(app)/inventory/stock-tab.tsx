@@ -138,6 +138,8 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
       id: 'margin', header: 'Margin', align: 'right', hideBelow: 'lg',
       cell: (i) => {
         const m = marginPct(i);
+        // A partner's product has no margin: its figure is the commission rate, and says so.
+        if (i.partnerSupplierId) return <span className="flex flex-col items-end">{m.toFixed(1)}%<span className="text-xs text-muted-foreground">commission</span></span>;
         return <span className={m < 0 ? 'text-destructive' : m < 15 ? 'text-warning' : ''}>{m.toFixed(1)}%</span>;
       },
       sortValue: (i) => marginPct(i),

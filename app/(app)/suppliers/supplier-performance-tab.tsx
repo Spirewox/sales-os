@@ -141,7 +141,7 @@ export function SupplierPerformanceTab({ purchases, partner = false }: Readonly<
       <section aria-label="Retail figures" className="grid grid-cols-2 gap-2">
         <Figure label="Units sold" value={formatCount(perf.unitsSold)} />
         <Figure label="Retail revenue" value={formatMoney(perf.revenue)} />
-        <Figure label={partner ? 'Commission earned' : 'Gross profit'} value={formatMoney(perf.profit)} detail={`${formatPercent(perf.margin)} margin`} tone="good" />
+        <Figure label={partner ? 'Commission earned' : 'Gross profit'} value={formatMoney(perf.profit)} detail={partner ? `${formatPercent(perf.margin)} of sales` : `${formatPercent(perf.margin)} margin`} tone="good" />
         <Figure label="Sales frequency" value={plural(perf.txns, 'sale')} detail={`${perf.avgPerMonth.toFixed(1)} a month across ${plural(perf.months, 'month')}`} />
       </section>
       <section aria-label="More retail figures" className="grid grid-cols-3 gap-2">

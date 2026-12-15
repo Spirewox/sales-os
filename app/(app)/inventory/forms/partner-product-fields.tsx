@@ -10,7 +10,7 @@ import { DEFAULT_COMMISSION, productCommissionError } from '@/lib/partner-suppli
 export type PartnerProductDraft = { commissionPct?: number; allowCredit?: boolean; compareWithSku?: string };
 
 /**
- * The partner terms of one product: its commission (agreed per product, 15% or more), whether the partner agreed to
+ * The partner terms of one product: its commission rate (agreed per product, 15% or more), whether the partner agreed to
  * credit sales, and an owned product to compare its price with. Shown when the product's supplier is a partner.
  */
 export function PartnerProductFields({ idPrefix, partnerName, value, onChange, owned }: Readonly<{
@@ -25,7 +25,7 @@ export function PartnerProductFields({ idPrefix, partnerName, value, onChange, o
   const skus = [...new Map(owned.filter((p) => p.sku).map((p) => [p.sku, p])).values()].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <FormSection title="Partner terms" description={`${partnerName} owns this stock. We pay them the shelf price less commission, monthly, for what sells.`}>
-      <FormField label="Commission (%)" htmlFor={`${idPrefix}-commission`} required hint={`At least ${DEFAULT_COMMISSION}%. We keep this share of each sale at the shelf price and pay ${partnerName} the rest.`} error={error}>
+      <FormField label="Commission rate (%)" htmlFor={`${idPrefix}-commission`} required hint={`At least ${DEFAULT_COMMISSION}%. We keep this share of each sale at the shelf price and pay ${partnerName} the rest.`} error={error}>
         <Input
           id={`${idPrefix}-commission`} type="number" inputMode="decimal" min={15} max={100} step={0.5}
           value={value.commissionPct ?? ''} aria-invalid={!!error || undefined}

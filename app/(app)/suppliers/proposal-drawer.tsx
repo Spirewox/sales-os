@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Check, MessageSquareText, X } from 'lucide-react';
 import { useInventory } from '@/hooks/use-queries';
 import { usePermissions } from '@/hooks/use-permissions';
-import { formatCount, formatDateTime, formatMoney } from '@/lib/format';
+import { formatCount, formatMoney } from '@/lib/format';
 import { shelfUnitPrice, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
 import { PROPOSAL_STATUS_LABEL, canSplit, commissionSplit, proposalChanges, proposalTone, type ProductProposal } from '@/lib/product-proposals';
 import { EntityDrawer, OverflowMenu, StatusBadge, type DrawerStat } from '@/components/app';
@@ -57,7 +57,7 @@ export function ProposalDrawer({ proposal, supplier, onClose }: Readonly<{
         onClose={onClose}
         dismissible={!answer}
         title={d.name}
-        subtitle={`${p.supplierName}, ${supplierTermsLabel(p).toLowerCase()}. Priced per ${perUnit(d.unit)}. Sent ${formatDateTime(p.sentAt)}`}
+        subtitle={`${p.supplierName}, ${supplierTermsLabel(p).toLowerCase()}. Priced per ${perUnit(d.unit)}`}
         status={<StatusBadge tone={proposalTone(p.status, 'staff')}>{PROPOSAL_STATUS_LABEL[p.status]}</StatusBadge>}
         actions={review ? (
           <>

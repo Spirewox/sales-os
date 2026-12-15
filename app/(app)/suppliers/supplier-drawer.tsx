@@ -10,6 +10,8 @@ import type { SupplierActions } from './supplier-columns';
 import { SupplierDetailsTab } from './supplier-details-tab';
 import { SupplierIssuesTab, type ResolveState } from './supplier-issues-tab';
 import { SupplierPerformanceTab } from './supplier-performance-tab';
+import { PartnerProductsTab, partnerProducts } from './partner-products-tab';
+import { SupplierOffers } from './supplier-offers';
 import { SupplierProductsTab } from './supplier-products-tab';
 import { SupplierPurchasesTab } from './supplier-purchases-tab';
 import { SupplierStatementsTab } from './supplier-statements-tab';
@@ -40,8 +42,8 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
   const orders = purchaseData?.summary.orderCount || purchases.length;
   const last = purchases.reduce((m, l) => (l.date > m ? l.date : m), '');
   const openIssues = issues.filter((i) => i.status === 'Open').length;
-  const productCount = new Set(purchases.map((l) => l.itemId)).size;
   const isPartner = s.terms === 'partner';
+  const productCount = isPartner ? partnerProducts(s.id, inventory).length : new Set(purchases.map((l) => l.itemId)).size;
 
   const stats: DrawerStat[] = [
     isPartner
@@ -100,7 +102,8 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
         {tab === 'purchases' && <SupplierPurchasesTab purchases={purchases} loading={purchasesLoading} inventory={inventory} agentName={agentName} action={purchaseButton} partner={isPartner} />}
         {tab === 'statements' && (isPartner || s.owed != null) && <SupplierStatementsTab supplier={s} />}
         {tab === 'issues' && <SupplierIssuesTab issues={issues} loading={issuesLoading} inventory={inventory} canResolve={canResolve} resolve={resolve} setResolve={setResolve} action={issueButton} />}
-        {tab === 'products' && <SupplierProductsTab purchases={purchases} inventory={inventory} />}
+        {tab === 'products' && <SupplierOffers supplierId={s.id} />}
+        {tab === 'products' && (isPartner ? <PartnerProductsTab supplierId={s.id} inventory={inventory} /> : <SupplierProductsTab purchases={purchases} inventory={inventory} />)}
         {tab === 'performance' && (purchasesLoading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading purchases…</p> : <SupplierPerformanceTab purchases={purchases} partner={isPartner} />)}
         {tab === 'details' && <SupplierDetailsTab supplier={s} />}
       </SectionErrorBoundary>

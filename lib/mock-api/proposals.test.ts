@@ -6,7 +6,7 @@ import type { ProductProposal, ProposalDetails } from '../product-proposals';
 import { portalProducts } from './portal';
 import {
   acceptProposal, acceptSuggestedRate, portalProposals, recordCommissionChange, rejectProposal, requestProposalChanges,
-  staffProposals, submitProposal, updateProposal, withdrawProposal, type ProposalDb,
+  staffProposals, stockedProducts, submitProposal, updateProposal, withdrawProposal, type ProposalDb,
 } from './proposals';
 
 const NOW = new Date('2026-12-15T10:00:00.000Z');
@@ -298,6 +298,18 @@ describe('first delivery', () => {
     assert.equal(portalProposals(d, 'sup_7')[0].awaitingDelivery, true);
     d.stockLogs.push({ ...d.stockLogs.find((l) => l.type === 'CONSIGNMENT_IN' && l.supplier_id === 'sup_7')!, _id: 'x', item: p.productId!, date: '2026-12-16T09:00:00.000Z' });
     assert.equal(portalProposals(d, 'sup_7').length, 0, 'delivered products live in the Products list');
+  });
+});
+
+describe('one product, one list', () => {
+  it('keeps an accepted product out of the stocked list until it is delivered', () => {
+    const d = db();
+    const p = offered(d);
+    acceptProposal(d, p.id, { version: 1, hubId: 'hub_lagos' }, staff, NOW);
+    const sku = d.products.find((x) => x._id === p.productId)!.sku;
+    assert.ok(!stockedProducts(d, 'sup_7').some((x) => x.sku === sku));
+    d.stockLogs.push({ ...d.stockLogs.find((l) => l.type === 'CONSIGNMENT_IN' && l.supplier_id === 'sup_7')!, _id: 'first', item: p.productId!, date: '2026-12-16T09:00:00.000Z' });
+    assert.ok(stockedProducts(d, 'sup_7').some((x) => x.sku === sku));
   });
 });
 

@@ -110,7 +110,9 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
     if (payload.carton_cost != null) pushChange('Carton cost', original.cartonCost, payload.carton_cost, true);
     pushChange('Carton weight', original.cartonWeight, editProduct.cartonWeight);
     if (isPartner) {
-      pushChange('Commission', original.commissionPct != null ? `${original.commissionPct}%` : 'Not set', partnerDraft.commissionPct != null ? `${partnerDraft.commissionPct}%` : 'Not set');
+      pushChange('Commission rate', original.commissionPct != null ? `${original.commissionPct}%` : 'Not set', partnerDraft.commissionPct != null ? `${partnerDraft.commissionPct}%` : 'Not set');
+      // The old and new rates are emailed to the partner, so say so before it is saved.
+      if (partnerDraft.commissionPct !== original.commissionPct) rows.push({ label: 'Partner is told', value: 'Emailed the old and new rates' });
       pushChange('Partner allows credit sales', original.allowCredit ? 'Yes' : 'No', partnerDraft.allowCredit ? 'Yes' : 'No');
       pushChange('Compare with', original.compareWithSku, partnerDraft.compareWithSku);
     }

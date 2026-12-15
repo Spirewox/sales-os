@@ -25,6 +25,7 @@ export function ProductsSection({ supplier, terms }: Readonly<{ supplier: string
     module: 'portal-products', title: `${supplier} products`, noun: { one: 'product', many: 'products' },
     columns: PORTAL_PRODUCT_COLUMNS, fetchPage: async () => ({ items: data, totalPages: 1 }), disabled: data.length === 0,
   });
+  const partner = terms === 'partner';
   const columns: Column<PortalProduct>[] = [
     {
       id: 'product', header: 'Product', mobile: 'title', sortValue: (p) => p.name.toLowerCase(),
@@ -33,7 +34,6 @@ export function ProductsSection({ supplier, terms }: Readonly<{ supplier: string
           <span>{p.name}</span>
           <span className="text-xs font-normal text-muted-foreground">
             <span className="font-mono">{p.sku}</span>
-            {p.commissionPct != null && <>, {p.commissionPct}% commission</>}
             {p.estimated ? ', estimated, shared with other suppliers' : ''}
           </span>
         </span>
@@ -51,6 +51,10 @@ export function ProductsSection({ supplier, terms }: Readonly<{ supplier: string
     },
     { id: 'sell', header: 'Sell-through', align: 'right', hideBelow: 'lg', sortValue: (p) => p.sellThrough, cell: (p) => `${p.sellThrough}%` },
     { id: 'last', header: 'Last sold', hideBelow: 'xl', sortValue: (p) => p.lastSold ?? '', cell: (p) => (p.lastSold ? formatDate(p.lastSold, { day: 'numeric', month: 'short' }) : 'Not yet') },
+    ...(partner ? [
+      { id: 'shelf', header: 'Shelf price', align: 'right', hideBelow: 'lg', sortValue: (p) => p.shelfPrice ?? 0, cell: (p) => formatMoney(p.shelfPrice) },
+      { id: 'rate', header: 'Commission rate', align: 'right', mobile: 'meta', sortValue: (p) => p.commissionPct ?? 0, cell: (p) => <>{p.commissionPct}%<span className="text-muted-foreground md:hidden"> commission on {formatMoney(p.shelfPrice)}</span></> },
+    ] satisfies Column<PortalProduct>[] : []),
     {
       id: 'price', header: 'Your price', align: 'right', mobile: 'meta', sortValue: (p) => p.comparison.own,
       cell: (p) => (
@@ -74,7 +78,9 @@ export function ProductsSection({ supplier, terms }: Readonly<{ supplier: string
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 id="stocked" className="text-sm font-semibold">Products at Fudfarmer</h2>
-            <p className="text-xs text-muted-foreground">Your price is what we pay you per unit, compared with the lowest price another supplier gives us for the same product.</p>
+            <p className="text-xs text-muted-foreground">{partner
+              ? 'Your price is what you earn per unit: the shelf price less our commission. We compare it with the lowest price another supplier gives us.'
+              : 'Your price is what we pay you per unit, compared with the lowest price another supplier gives us for the same product.'}</p>
           </div>
           {exporter.menu}
         </div>

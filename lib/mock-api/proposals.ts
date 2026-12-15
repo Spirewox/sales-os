@@ -10,6 +10,8 @@ import {
 } from '../product-proposals';
 import { effectiveCommission, lagosDayOf, type SupplierTerms } from '../partner-suppliers';
 import { PRODUCT_CATEGORIES } from '../product-categories';
+import type { PortalProduct } from '../portal-types';
+import { portalProducts } from './portal';
 import { alertEmails, type ProfileDb } from './supplier-profiles';
 
 export type ProposalDb = ProfileDb & { proposals: ProductProposal[] };
@@ -46,6 +48,17 @@ function delivered(db: ProposalDb, p: ProductProposal): boolean {
   const from = lagosDayOf(acceptedAt);
   return db.stockLogs.some((l) => ['PURCHASE', 'CONSIGNMENT_IN'].includes(String(l.type).toUpperCase())
     && ids.has(refId(l.item)) && (l.supplier_id ? l.supplier_id === p.supplierId : l.supplier === p.supplierName) && lagosDayOf(String(l.date)) >= from);
+}
+
+/**
+ * The portal's product list: what `portalProducts` gives, less new products still waiting for a first delivery, which
+ * stay in the offers list so each product is in one place. A product they already supplied before we matched it stays.
+ */
+export function stockedProducts(db: ProposalDb, supplierId: string): PortalProduct[] {
+  const waiting = new Set(db.proposals
+    .filter((p) => p.supplierId === supplierId && p.status === 'accepted' && !p.matched && !delivered(db, p))
+    .map((p) => db.products.find((x) => x._id === p.productId)?.sku));
+  return portalProducts(db, supplierId).filter((p) => !waiting.has(p.sku));
 }
 
 /** Uses how we work with them now, so a partner switched to pay up front no longer sees a commission rate. */

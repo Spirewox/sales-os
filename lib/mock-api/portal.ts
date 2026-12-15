@@ -198,7 +198,10 @@ export function portalProducts(db: PortalDb, supplierId: string): PortalProduct[
       estimated,
       comparison,
       // Commission is agreed per product; only partners have one.
-      ...(p.partner_supplier_id ? { commissionPct: effectiveCommission({ commissionPct: p.commission_pct }, { commissionPct: sup?.commission_pct }) } : {}),
+      ...(p.partner_supplier_id ? {
+        commissionPct: effectiveCommission({ commissionPct: p.commission_pct }, { commissionPct: sup?.commission_pct }),
+        shelfPrice: shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }),
+      } : {}),
     } satisfies PortalProduct;
   }).sort((a, b) => a.name.localeCompare(b.name));
 }

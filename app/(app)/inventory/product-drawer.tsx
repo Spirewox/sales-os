@@ -121,7 +121,7 @@ export function ProductDrawer({ item, onClose, actions, requestConfirm }: Readon
         ...(item.partnerSupplierId
           ? [
               { label: 'Partner stock at shelf price', value: formatMoney(partnerStockAtShelf([item])) },
-              { label: 'Commission', value: `${margin.toFixed(1)}%` },
+              { label: 'Commission rate', value: `${margin.toFixed(1)}%` },
             ]
           : [
               { label: 'Stock value', value: formatMoney(item.currentStock * item.avgUnitCost) },

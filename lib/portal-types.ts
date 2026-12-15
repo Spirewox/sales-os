@@ -68,6 +68,8 @@ export type PortalProduct = {
   estimated: boolean;
   /** Partners only: the commission agreed for this product. */
   commissionPct?: number;
+  /** Partners only: the price it sells at. Less commission, this is `comparison.own`, what they earn per unit. */
+  shelfPrice?: number;
   /** The lowest price another supplier gives us, and who that is (name only: never an id or a link). */
   comparison: { own: number; lowestOther: number | null; lowestSupplier?: string; position: PriceComparisonPosition };
 };
