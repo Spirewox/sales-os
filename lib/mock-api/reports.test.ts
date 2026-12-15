@@ -45,6 +45,29 @@ describe('buildReport', () => {
     assert.equal(row.value, Math.round(p.current_stock * p.avg_unit_cost * 100) / 100);
   });
 
+  it('stock valuation names the owner and gives partner stock no cost value, only shelf value', () => {
+    const res = buildReport('stock-valuation', db, all)!;
+    const keys = res.columns.map((c) => c.key);
+    assert.deepEqual(keys.slice(2, 4), ['location', 'owner']);
+    assert.equal(keys.at(-1), 'shelfValue');
+    const partner = db.products.find((x) => x.partner_supplier_id && x.is_active !== false)!;
+    const row = res.rows.find((r) => r.sku === partner.sku)!;
+    assert.equal(row.owner, partner.partner_supplier_name);
+    assert.equal(row.value, 0);
+    assert.ok(Number(row.shelfValue) > 0);
+    assert.equal(res.rows.find((r) => r.owner === 'FudFarmer') != null, true);
+    assert.ok(res.totals.shelfValue > res.totals.value);
+  });
+
+  it('stock movements count stock received from and returned to partners', () => {
+    const res = buildReport('stock-movements', db, { ...all, inRange: () => true, periodEnd: NOW })!;
+    const keys = res.columns.map((c) => c.key);
+    assert.ok(keys.includes('fromPartner') && keys.includes('toPartner'));
+    const candy = res.rows.find((r) => r.product === 'Coconut Candy')!;
+    assert.ok(Number(candy.fromPartner) > 0);
+    assert.equal(candy.toPartner, 20);
+  });
+
   it('limits rows to the scoped locations', () => {
     const res = buildReport('sales-by-location', db, { ...all, inScope: (hub) => hub === 'hub_ife' })!;
     assert.deepEqual(res.rows.map((r) => r.location), ['Ife Hub']);

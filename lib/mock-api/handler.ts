@@ -1,7 +1,8 @@
 /**
  * Dev-only axios adapter that answers API calls from local sample data.
  * Installed by lib/api.ts when MOCK_API is on (next dev + no NEXT_PUBLIC_API_URL).
- * Writes succeed but are not persisted, reloads show the original sample data.
+ * Writes succeed but are not persisted, reloads show the original sample data. Product offers are the exception: they
+ * are shared between open tabs until the next day (shared-store.ts).
  */
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
@@ -20,6 +21,21 @@ import { askInThread, createAskStore, getThread, listThreads, updateThread } fro
 import { mockAssistantHelp } from './assistant';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
+import { checkProductCommission, checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
+import { owedToPartners } from '@/lib/partner-suppliers';
+import { lagosDay } from '@/lib/period';
+import {
+  acceptInvite, inviteInfo, invitePortalUser, listPortalUsers, portalDeliveries, portalIssues, portalLogin, portalMe, portalOverview,
+  portalPerformance, portalStatement, portalStatements, removePortalUser, resendInvite,
+} from './portal';
+import { PORTAL_PERSONA_USER, getPortalSession, portalPersonaForEmail, setPortalSession } from '@/lib/portal-session';
+import { alertEmails, applySupplierBank, portalProfile, recordContactChange, savePortalProfile } from './supplier-profiles';
+import type { ApiSupplier as ApiSupplierType } from '@/types/api';
+import {
+  acceptProposal, acceptSuggestedRate, portalProposals, recordCommissionChange, rejectProposal, requestProposalChanges, staffProposals,
+  stockedProducts, submitProposal, updateProposal, withdrawProposal,
+} from './proposals';
+import { loadShared, saveShared } from './shared-store';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
@@ -545,18 +561,36 @@ const GET_ROUTES: Route[] = [
   [/^inventory\/requests$/, (_m, q) => ok(db.inventoryRequests.filter((r) => !q.get('status') || r.status === q.get('status')))],
   [/^inventory\/([^/]+)\/batches$/, (m) => {
     const p = db.products.find((x) => x._id === m[1]);
-    return ok(p ? [{ batch_number: 'B4821', quantity_remaining: p.current_stock, unit_cost: p.avg_unit_cost, unit_price: p.base_selling_price, received_date: p.last_stock_update, supplier: db.suppliers[0].name, uom: p.unit_of_measure }] : []);
+    return ok(p ? [{ batch_number: 'B4821', quantity_remaining: p.current_stock, unit_cost: p.avg_unit_cost, unit_price: p.base_selling_price, received_date: p.last_stock_update, supplier: p.partner_supplier_name ?? db.suppliers[0].name, uom: p.unit_of_measure }] : []);
   }],
   [/^inventory\/([^/]+)\/suppliers$/, () => ok([])],
   [/^inventory\/([^/]+)\/sales-performance$/, () => ok(null)],
-  [/^suppliers$/, (_m, q) => ({
-    data: db.suppliers.filter((s) => matches(q, s.name, s.contact_person)),
-    summary: { total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length },
-  })],
+  [/^suppliers$/, (_m, q) => {
+    // Owed follows partner sales, so a partner later switched to pay up front still shows what we owe them.
+    const withOwed = db.suppliers.map((s) => {
+      const st = partnerStatements(db, s._id, lagosDay());
+      return st.length ? { ...s, owed: owedToPartners(st) } : s;
+    });
+    return {
+      data: withOwed.filter((s) => matches(q, s.name, s.contact_person) && (!q.get('terms') || s.terms === q.get('terms'))),
+      summary: {
+        total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length,
+        owed_to_partners: withOwed.reduce((t, s) => t + (s.owed ?? 0), 0),
+      },
+    };
+  }],
+  [/^suppliers\/([^/]+)\/statements$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).map((st) => ({ ...st, lines: undefined })))],
+  [/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})$/, (m) => ok(partnerStatements(db, m[1], lagosDay()).find((st) => st.month === m[2]) ?? null)],
+  // Mock only: the emails a real backend would have sent about this supplier (bank change alerts).
+  [/^suppliers\/([^/]+)\/emails$/, (m) => {
+    const s = db.suppliers.find((x) => x._id === m[1]);
+    return ok(db.sentEmails.filter((e) => s && e.to.includes((s.email ?? '').toLowerCase())));
+  }],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {
     const name = db.suppliers.find((s) => s._id === m[1])?.name;
-    const rows = db.stockLogs.filter((l) => l.supplier === name);
+    // Partners' deliveries are partner stock in and out; they carry no cost.
+    const rows = db.stockLogs.filter((l) => l.supplier === name && ['PURCHASE', 'CONSIGNMENT_IN', 'CONSIGNMENT_RETURN'].includes(String(l.type).toUpperCase()));
     const total = sum(rows.map((l) => l.quantity * l.unit_cost));
     return { data: rows, summary: { order_count: rows.length, total_spend: total, avg_order: rows.length ? Math.round(total / rows.length) : 0 } };
   }],
@@ -620,7 +654,98 @@ const GET_ROUTES: Route[] = [
   [/^notifications\/push\/key$/, () => ok(null)],
 ];
 
+/** The supplier portal: its own session, and only the signed-in supplier's data. */
+function portalRoute(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } | null {
+  if (!path.startsWith('portal/')) return null;
+  const b = (body ?? {}) as Record<string, string>;
+  if (method === 'post' && path === 'portal/auth/login') {
+    const persona = portalPersonaForEmail(b.identifier ?? b.email ?? '');
+    const email = persona ? db.portalUsers.find((u) => u._id === PORTAL_PERSONA_USER[persona])!.email : (b.identifier ?? b.email ?? '');
+    const res = portalLogin(db, email);
+    if (res.status === 200) setPortalSession((res.data as { id: string }).id);
+    return res;
+  }
+  if (method === 'post' && path === 'portal/auth/accept-invite') {
+    const res = acceptInvite(db, b.token ?? '', b.password ?? '', new Date());
+    if (res.status === 200) setPortalSession((res.data as { id: string }).id);
+    return res;
+  }
+  if (method === 'get' && path === 'portal/auth/invite') return inviteInfo(db, q.get('token') ?? '', new Date());
+  if (method === 'post' && (path === 'portal/auth/forgot-password' || path === 'portal/auth/reset-password')) return { status: 200, data: ok(null) };
+  if (method === 'post' && path === 'portal/auth/logout') { setPortalSession(null); return { status: 200, data: ok(null) }; }
+  const me = portalMe(db, getPortalSession());
+  if (me.status !== 200) return me;
+  const supplierId = (me.data as { supplier: { id: string } }).supplier.id;
+  const ctx = { inRange: (d: string) => inRange(d, q) };
+  if (path === 'portal/me') return { status: 200, data: ok(me.data) };
+  if (path === 'portal/profile' && method === 'get') return { status: 200, data: ok(portalProfile(db, supplierId)) };
+  if (path === 'portal/profile' && method === 'put') {
+    const res = savePortalProfile(db, supplierId, getPortalSession()!, (body ?? {}) as Parameters<typeof savePortalProfile>[3], new Date());
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  if (path === 'portal/overview') return { status: 200, data: ok(portalOverview(db, supplierId, ctx)) };
+  if (path === 'portal/deliveries') return { status: 200, data: ok(portalDeliveries(db, supplierId, ctx)) };
+  if (path === 'portal/products') return { status: 200, data: ok(stockedProducts(db, supplierId)) };
+  const offer = path.match(/^portal\/product-proposals(?:\/([^/]+)(?:\/(accept-rate|withdraw))?)?$/);
+  if (offer) return portalOffersRoute(method, supplierId, offer[1], offer[2], body);
+  if (path === 'portal/performance') return { status: 200, data: ok(portalPerformance(db, supplierId, ctx)) };
+  if (path === 'portal/issues') return { status: 200, data: ok(portalIssues(db, supplierId)) };
+  if (path === 'portal/statements') {
+    const st = portalStatements(db, supplierId, new Date());
+    return st ? { status: 200, data: ok(st) } : { status: 404, data: { message: 'Statements are for partners.' } };
+  }
+  const month = path.match(/^portal\/statements\/(\d{4}-\d{2})$/);
+  if (month) {
+    const st = portalStatement(db, supplierId, month[1], new Date());
+    return st ? { status: 200, data: ok(st) } : { status: 404, data: { message: 'No statement for that month.' } };
+  }
+  return { status: 404, data: { message: 'Not found.' } };
+}
+
+const wrapped = (r: { status: number; data: unknown }) => ({ status: r.status, data: r.status === 200 ? ok(r.data) : r.data });
+
+/** A supplier's own product offers: list, add, edit, take the suggested commission rate, withdraw. */
+function portalOffersRoute(method: string, supplierId: string, id: string | undefined, action: string | undefined, body: unknown) {
+  const user = getPortalSession()!;
+  const now = new Date();
+  const b = (body ?? {}) as Parameters<typeof updateProposal>[4];
+  if (method === 'get' && !id) return { status: 200, data: ok(portalProposals(db, supplierId)) };
+  if (method === 'post' && !id) return wrapped(submitProposal(db, supplierId, user, (body ?? {}) as Parameters<typeof submitProposal>[3], now));
+  if (method === 'put' && id && !action) return wrapped(updateProposal(db, supplierId, user, id, b, now));
+  if (method === 'post' && id && action === 'accept-rate') return wrapped(acceptSuggestedRate(db, supplierId, user, id, b, now));
+  if (method === 'post' && id && action === 'withdraw') return wrapped(withdrawProposal(db, supplierId, user, id, b, now));
+  return { status: 404, data: { message: 'Not found.' } };
+}
+
+/** Staff reviewing the products suppliers offer. */
+function offersRoute(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } | null {
+  const m = path.match(/^product-proposals(?:\/([^/]+)\/(accept|request-changes|reject))?$/);
+  if (!m) return null;
+  if (method === 'get') return { status: 200, data: ok(staffProposals(db, { status: q.get('status'), supplierId: q.get('supplier_id') })) };
+  const by = { name: currentMockUser().name };
+  const now = new Date();
+  if (method === 'post' && m[2] === 'accept') return wrapped(acceptProposal(db, m[1], (body ?? {}) as Parameters<typeof acceptProposal>[2], by, now));
+  if (method === 'post' && m[2] === 'request-changes') return wrapped(requestProposalChanges(db, m[1], (body ?? {}) as Parameters<typeof requestProposalChanges>[2], by, now));
+  if (method === 'post' && m[2] === 'reject') return wrapped(rejectProposal(db, m[1], (body ?? {}) as Parameters<typeof rejectProposal>[2], by, now));
+  return null;
+}
+
+/** Staff managing a supplier's portal access. */
+function portalUsersRoute(method: string, path: string, body: unknown): { status: number; data: unknown } | null {
+  const m = path.match(/^suppliers\/([^/]+)\/portal-users(?:\/([^/]+)(?:\/(resend))?)?$/);
+  if (!m) return null;
+  const [, supplierId, userId, action] = m;
+  const wrap = (r: { status: number; data: unknown }) => ({ status: r.status, data: r.status === 200 ? ok(r.data) : r.data });
+  if (method === 'get' && !userId) return { status: 200, data: ok(listPortalUsers(db, supplierId)) };
+  if (method === 'post' && !userId) return wrap(invitePortalUser(db, supplierId, (body ?? {}) as { name?: string; email?: string }, new Date()));
+  if (method === 'post' && action === 'resend') return wrap(resendInvite(db, userId, new Date()));
+  if (method === 'delete' && userId) return wrap(removePortalUser(db, userId));
+  return null;
+}
+
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
+  const portal = portalRoute(method, path, q, body) ?? portalUsersRoute(method, path, body) ?? offersRoute(method, path, q, body);
+  if (portal) return portal;
   // Ask: agent-shaped answers from the sample sales, and the persona's saved threads (no model called).
   if (path === 'insights/ask' || path.startsWith('insights/ask/') || path === 'insights/assistant') {
     const u = currentMockUser();
@@ -701,6 +826,64 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, (body ?? {}) as Parameters<typeof saveUser>[3], isPos);
     return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
   }
+  // Issues are kept until a reload, so a note for the supplier shows in their portal.
+  const issueNew = method === 'post' ? path.match(/^suppliers\/([^/]+)\/issues$/) : null;
+  if (issueNew) {
+    const b = (body ?? {}) as Record<string, string>;
+    const issue = {
+      _id: db.newId('issue'), supplier: issueNew[1], supplier_name: db.suppliers.find((x) => x._id === issueNew[1])?.name ?? '', type: b.type, severity: b.severity,
+      description: b.description, status: 'Open', date: new Date().toISOString(), related_item: b.related_item_id, supplier_note: b.supplier_note, reported_by_name: currentMockUser().name,
+    };
+    db.supplierIssues.push(issue);
+    return { status: 200, data: issue };
+  }
+  const issueEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)\/issues\/([^/]+)$/) : null;
+  if (issueEdit) {
+    const issue = db.supplierIssues.find((x) => x._id === issueEdit[2]);
+    if (!issue) return { status: 404, data: { message: 'No such issue.' } };
+    Object.assign(issue, body ?? {}, (body as { status?: string })?.status === 'Resolved' ? { resolved_date: new Date().toISOString() } : {});
+    return { status: 200, data: issue };
+  }
+  // Suppliers keep their terms in memory until a reload; partner rules refuse bad stock moves and credit sales.
+  const supplierEdit = method === 'patch' ? path.match(/^suppliers\/([^/]+)$/) : null;
+  if (supplierEdit || (method === 'post' && path === 'suppliers')) {
+    // Bank details go through applySupplierBank, so a change is kept in the history, raised and emailed.
+    // History and audit fields are never set from a request.
+    const { bank, bank_history: _h, profile_completed_at: _p, ...rest } = (body ?? {}) as Record<string, unknown> & { bank?: Record<string, string> };
+    void _h; void _p;
+    const existing = supplierEdit ? db.suppliers.find((x) => x._id === supplierEdit[1]) : undefined;
+    // Who was on record before the save is told about changes in it, whatever the save does to the email.
+    const before = existing ? alertEmails(db, existing) : [];
+    const oldContact = existing ? { email: existing.email, phone: existing.phone } : null;
+    const res = saveSupplier(db.suppliers, supplierEdit ? supplierEdit[1] : null, rest, () => db.newId('sup'));
+    if (res.status !== 200) return res;
+    const saved = res.data as ApiSupplierType;
+    const by = { name: currentMockUser().name, kind: 'staff' as const };
+    if (oldContact) recordContactChange(db, saved, oldContact, by, new Date(), before);
+    if (bank) applySupplierBank(db, saved._id, bank, by, new Date(), before);
+    return res;
+  }
+  const statementPay = method === 'post' ? path.match(/^suppliers\/([^/]+)\/statements\/(\d{4}-\d{2})\/payments$/) : null;
+  if (statementPay) {
+    const res = recordStatementPayment(db, statementPay[1], statementPay[2], (body ?? {}) as Parameters<typeof recordStatementPayment>[3], currentMockUser().name, lagosDay(), () => db.newId('spay'));
+    return { status: res.status, data: res.status === 200 ? ok(res.data) : res.data };
+  }
+  // A partner product needs its own commission.
+  if ((method === 'post' && path === 'inventory') || (method === 'patch' && /^inventory\/[^/]+$/.test(path))) {
+    const err = checkProductCommission((body ?? {}) as Parameters<typeof checkProductCommission>[0]);
+    if (err) return { status: 400, data: { message: err } };
+    // A changed commission rate is kept and emailed to the partner.
+    const pct = (body as { commission_pct?: number } | null)?.commission_pct;
+    if (method === 'patch' && pct != null) recordCommissionChange(db, path.split('/')[1], Number(pct), new Date());
+  }
+  if (method === 'post' && (path === 'inventory/stock-logs' || path === 'inventory/batch')) {
+    const err = checkStockMove(db.products, (body ?? {}) as Parameters<typeof checkStockMove>[1]);
+    if (err) return { status: 400, data: { message: err } };
+  }
+  if (method === 'post' && path === 'sales') {
+    const err = checkSale(db.products, db.suppliers, (body ?? {}) as Parameters<typeof checkSale>[2]);
+    if (err) return { status: 400, data: { message: err } };
+  }
   // Saving a customer keeps it, contacts included, in memory until a reload.
   if (method === 'post' && path === 'customers') {
     const saved = saveCustomer(db.customers, null, (body ?? {}) as Parameters<typeof saveCustomer>[2]);
@@ -740,7 +923,11 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   const method = (config.method ?? 'get').toLowerCase();
   // Small delay so loading states are visible but brief. Ask takes a little longer, like the agent.
   await new Promise((r) => setTimeout(r, path === 'insights/ask' ? 1_500 : 150 + Math.random() * 200));
+  const store = typeof localStorage === 'undefined' ? null : localStorage;
+  if (store) loadShared(db, store, lagosDay());
   const res = route(method, path.replace(/\/$/, ''), q, body);
+  // After every change, since the next load takes the saved copy of products made from offers, stock included.
+  if (store && method !== 'get') saveShared(db, store, lagosDay());
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
     res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
   }

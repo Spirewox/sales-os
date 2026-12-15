@@ -115,12 +115,12 @@ Totals: 92 old items. Kept 65, Moved 6, Restored 19, Left out 2 (plus 4 items ne
 
 | Item | Old location | Status |
 |---|---|---|
-| Product name, orders, total quantity, SKU | Products | Kept (name now links to the product) |
+| Product name, orders, total quantity, SKU | Products | Kept (name now links to the product). For partners: deliveries and quantity received (`partner-products-tab.tsx`) |
 | Latest price per unit | Products | Kept |
 | Best price / +N% vs best badge | Products | Kept |
 | Cheapest source line | Products | Kept |
 | Empty state | Products | Kept |
-| Sell-through per product | (new) | New in redesign, kept |
+| Sell-through per product | (new) | New in redesign, kept for both kinds |
 
 ## Drawer: Performance tab
 

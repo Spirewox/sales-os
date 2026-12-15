@@ -11,6 +11,7 @@ import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app'
 import { cn } from '@/lib/utils';
 import { fmtMoney, parseMoneyInput, roundMoney2, type RequestConfirm } from '../inventory-utils';
 import { selectClass } from './form-bits';
+import { batchMoveError, movementLabel } from '@/lib/partner-suppliers';
 
 type Update = { quantity: number; cost?: number };
 
@@ -72,6 +73,8 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
     });
   };
 
+  // Partner products are received, never purchased; reducing partner stock needs a reason in Notes.
+  const partnerRule = batchMoveError(batchData.type, products.map((p) => ({ item: p, quantity: batchData.updates[p.id]?.quantity ?? 0 })), batchData.notes);
   const isReduction = [StockMovementType.SALE, StockMovementType.TRANSFER].includes(batchData.type);
   const hasQty = Object.values(batchData.updates).some((u) => u.quantity !== 0);
 
@@ -82,7 +85,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
       onSubmit={handleBatchUpdate}
       submitLabel="Review batch update"
       submitting={batchStockUpdate.isPending}
-      disabledReason={hasQty ? null : 'Enter a quantity for at least one product'}
+      disabledReason={hasQty ? partnerRule : 'Enter a quantity for at least one product'}
       width="lg"
     >
       <FormSection title="Movement">
@@ -93,7 +96,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
               value={batchData.type}
               className={selectClass}
               onChange={(v) => setBatchData({ ...batchData, type: v as StockMovementType })}
-              options={Object.values(StockMovementType).map((t) => ({ value: t, label: t }))}
+              options={Object.values(StockMovementType).map((t) => ({ value: t, label: movementLabel(t) === t ? t.charAt(0) + t.slice(1).toLowerCase() : movementLabel(t) }))}
             />
           </FormField>
           <FormField label="Notes" htmlFor="batch-notes">

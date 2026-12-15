@@ -16,14 +16,14 @@ Foundation: `@base-ui/react Popover`, with the app's own `Calendar` (`components
 ## Examples
 Default: `docs/system/examples/period-select/default.tsx`, set to "Last 30 days".
 
-Real uses, 8 call sites (`rg -n "<PeriodSelect\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`), all with `value` and `onChange` only:
+Real uses, 9 call sites (`rg -n "<PeriodSelect\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`), all with `value` and `onChange` only:
 - Analytics header: `app/(app)/analytics/page.tsx:106`, local state.
 - Inventory, sales trends card: `app/(app)/inventory/sales-trends.tsx:36`, local state.
-- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:135`, written to the URL with `periodToParams`.
+- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:139`, written to the URL with `periodToParams`.
 - Audit log: `app/(app)/audit/page.tsx:194`, URL with fallback `'all'`.
 - POS tabs: `app/(app)/pos/pos-filter-bar.tsx:32`, shown when `withPeriod` is on.
 - Sales list: `app/(app)/sales/sales-filter-bar.tsx:28`.
-- Suppliers: `app/(app)/suppliers/page.tsx:202`.
+- Suppliers: `app/(app)/suppliers/page.tsx:225`.
 - Customers: `app/(app)/customers/page.tsx:230`.
 
 ### Example files
@@ -89,7 +89,7 @@ Real uses, 8 call sites (`rg -n "<PeriodSelect\b" app components lib --glob '*.{
 - Switching between two or three fixed windows on a small card where a popup is too heavy. Use Segmented instead.
 
 ### Rules
-- `rule/period-select-url-params`: When the screen's period belongs in the URL, write it with `periodToParams` and read it with `parsePeriod` using the same fallback, because the default preset is left out of the URL and a mismatched fallback turns a shared link into a different window. Evidence: app 2/2 URL call sites pair them, `app/(app)/inventory/movements-tab.tsx:128` and `app/(app)/audit/page.tsx:194` with fallback `'all'`. Check: review the fallback argument on both calls.
+- `rule/period-select-url-params`: When the screen's period belongs in the URL, write it with `periodToParams` and read it with `parsePeriod` using the same fallback, because the default preset is left out of the URL and a mismatched fallback turns a shared link into a different window. Evidence: app 2/2 URL call sites pair them, `app/(app)/inventory/movements-tab.tsx:132` and `app/(app)/audit/page.tsx:194` with fallback `'all'`. Check: review the fallback argument on both calls.
   - Don't: `<PeriodSelect value={parsePeriod(params, 'all')} onChange={(p) => set(periodToParams(p))} />`
   - Do: `<PeriodSelect value={parsePeriod(params, 'all')} onChange={(p) => set(periodToParams(p, 'all'))} />`
 - `rule/period-select-filter-slot`: When a screen has a FilterBar, put PeriodSelect in its `filters` slot instead of beside the bar, because the bar wraps it with search and the other filters on phones. Evidence: app 6/8 call sites sit inside a FilterBar `filters` slot, such as `app/(app)/customers/page.tsx:223`, and the other two sit on screens with no FilterBar, `app/(app)/analytics/page.tsx:104` and `app/(app)/inventory/sales-trends.tsx:36`. Check: review.

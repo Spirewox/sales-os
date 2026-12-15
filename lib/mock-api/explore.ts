@@ -56,6 +56,9 @@ const MEASURES: Record<string, { kind: 'money' | 'number'; of: (list: Sale[]) =>
   creditSales: { kind: 'money', of: (l) => sumOf(l.filter(isCredit), (s) => s.amount) },
   cashSales: { kind: 'money', of: (l) => sumOf(l.filter((s) => !isCredit(s)), (s) => s.amount) },
   products: { kind: 'number', of: (l) => new Set(l.map((s) => s.item?.product_name ?? s.product_details)).size, additive: false },
+  // Partner sales: what we owe partners, and the commission we keep (the amount charged less the payout).
+  partnerPayouts: { kind: 'money', of: (l) => sumOf(l.filter((s) => s.item?.partner_supplier_id), (s) => s.item?.partner_payout ?? 0) },
+  commission: { kind: 'money', of: (l) => sumOf(l.filter((s) => s.item?.partner_supplier_id), (s) => s.amount - (s.item?.partner_payout ?? 0)) },
 };
 
 export function runMockExplore(db: Db, body: ExploreBody, ctx: ExploreContext): QueryResult {

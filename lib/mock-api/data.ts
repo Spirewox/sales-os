@@ -12,6 +12,7 @@ import type {
   ApiFeedback,
   ApiHub,
   ApiInventoryRequest,
+  ApiPortalUser,
   ApiProduct,
   ApiRole,
   ApiSale,
@@ -23,6 +24,8 @@ import type {
 } from '@/types/api';
 import type { CrmNotification } from '@/lib/kitchen-types';
 import { PRODUCT_CATEGORY_COLORS } from '@/lib/product-categories';
+import type { ProductProposal } from '@/lib/product-proposals';
+import { listUnitPriceForSaleUnit, partnerPayout, shelfUnitPrice, statementMonth, type StatementPayment } from '@/lib/partner-suppliers';
 
 // ── Seeded RNG so the data is stable across reloads ─────────────────────────
 let seed = 20261120;
@@ -575,6 +578,210 @@ export const notifications: CrmNotification[] = [
   readAt: i > 2 ? daysAgo(i) : null,
   createdAt: daysAgo(i * 0.4),
 }));
+
+// ── Partner suppliers ───────────────────────────────────────────────────────
+// Built last so the sample data above is unchanged. Every supplier above buys up front.
+suppliers.forEach((s) => { s.terms = 'upfront'; });
+
+const PARTNERS: [id: string, name: string, type: string, cats: string[], pct: number][] = [
+  ['sup_7', 'Ade Farms', 'Producer', ['Fish'], 15],
+  ['sup_8', 'Mama Tee Snacks', 'Processor', ['Snacks'], 20],
+];
+PARTNERS.forEach(([id, name, type, cats, pct]) => suppliers.push({
+  _id: id, code: `SUP-00${id.slice(-1)}`, name, business_name: name, business_type: type, categories: cats, rating: 4.5,
+  contact_person: `${pick(FIRST)} ${pick(LAST)}`, phone: `0805${int(1000000, 9999999)}`, email: `hello@${name.toLowerCase().replace(/[^a-z]/g, '')}.ng`,
+  address: id === 'sup_7' ? 'Epe, Lagos' : 'Ikorodu, Lagos', payment_terms: 'Net 30 Days', lead_time_days: 3, is_active: true,
+  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, createdAt: daysAgo(120), terms: 'partner',
+}));
+
+type PartnerSeed = [name: string, category: string, uom: string, price: number, partner: string, stock: number, extra: Partial<ApiProduct>];
+const hakeSku = products.find((p) => p.name === 'Hake Fish')?.sku;
+const PARTNER_PRODUCTS: PartnerSeed[] = [
+  // Commission is agreed per product.
+  ['Smoked Catfish (Ade Farms)', 'Fish', 'Kg', 7_500, 'sup_7', 40, { commission_pct: 15 }],
+  ['Dried Stockfish Bale', 'Fish', 'Cartons', 85_000, 'sup_7', 12, { commission_pct: 18, allow_credit: true, compare_with_sku: hakeSku, carton_weight: 20 }],
+  ['Coconut Candy', 'Snacks', 'Units', 500, 'sup_8', 300, { commission_pct: 25 }],
+  ['Kokoro Sticks', 'Snacks', 'Units', 700, 'sup_8', 8, { commission_pct: 20 }],
+];
+const partnerName = (id: string) => suppliers.find((s) => s._id === id)!.name;
+const partnerProducts: ApiProduct[] = PARTNER_PRODUCTS.map(([name, category, uom, price, partner, stock, extra], i) => ({
+  _id: `prod_p${i + 1}`,
+  sku: `${category.slice(0, 3).toUpperCase()}-P${String(10 + i)}`,
+  name, category, unit_of_measure: uom,
+  min_stock_level: uom === 'Cartons' ? 5 : uom === 'Units' ? 40 : 10,
+  current_stock: stock, avg_unit_cost: 0, base_selling_price: price,
+  carton_price: uom === 'Cartons' ? price : undefined,
+  last_stock_update: daysAgo(int(0, 6)),
+  hub: { _id: 'hub_lagos', hub_name: 'Lagos Hub' }, is_active: true,
+  supplier: partnerName(partner), supplier_id: partner,
+  partner_supplier_id: partner, partner_supplier_name: partnerName(partner), allow_credit: false,
+  price_history: [{ date: daysAgo(100), cost: 0, price }],
+  ...extra,
+}));
+products.push(...partnerProducts);
+
+const commissionOf = (p: ApiProduct) => p.commission_pct ?? 15;
+const logBase = (p: ApiProduct, i: number) => ({
+  item: { _id: p._id, sku: p.sku, name: p.name, category: p.category, unit_of_measure: p.unit_of_measure },
+  item_name: p.name, uom: p.unit_of_measure, unit_cost: 0, unit_price: shelfUnitPrice({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }),
+  agent: { _id: users[i % users.length]._id, full_name: users[i % users.length].full_name },
+  supplier: p.partner_supplier_name, supplier_id: p.partner_supplier_id, to_hub: 'hub_lagos',
+});
+partnerProducts.forEach((p, i) => {
+  [95, 60, 25, 4].forEach((d, k) => stockLogs.push({
+    ...logBase(p, i + k), _id: `log_p${i + 1}_${k + 1}`, type: 'CONSIGNMENT_IN',
+    quantity: p.unit_of_measure === 'Cartons' ? int(4, 10) : p.unit_of_measure === 'Units' ? int(120, 300) : int(20, 50),
+    batch_number: `PB${int(1000, 9999)}`, expiry_date: daysAhead(int(30, 120)), date: daysAgo(d),
+  }));
+});
+stockLogs.push(
+  { ...logBase(partnerProducts[2], 1), _id: 'log_p_ret', type: 'CONSIGNMENT_RETURN', quantity: -20, reason: 'Expired', date: daysAgo(12) },
+  { ...logBase(partnerProducts[0], 2), _id: 'log_p_loss', type: 'ADJUSTMENT', quantity: -2, reason: 'Damaged in the freezer', date: daysAgo(40) },
+);
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+// Partner sales: the payout and cost are worked out at the time of sale, at the shelf price.
+for (let i = 0; i < 32; i++) {
+  const d = i < 5 ? i % 3 : int(3, 95);
+  const p = i === 7 ? partnerProducts[1] : pick(partnerProducts);
+  const cust = pick(customers);
+  const qty = p.unit_of_measure === 'Cartons' ? int(1, 3) : p.unit_of_measure === 'Units' ? int(5, 40) : int(1, 8);
+  // Sold in the stock unit, so the list price is the price for that unit.
+  const shelf = listUnitPriceForSaleUnit({ unitOfMeasure: p.unit_of_measure, baseSellingPrice: p.base_selling_price, cartonPrice: p.carton_price }, p.unit_of_measure === 'Cartons' ? 'Carton' : undefined);
+  const gross = qty * shelf;
+  const discount = chance(0.15) ? round(gross * 0.05) : 0;
+  const amount = gross - discount;
+  const pct = commissionOf(p);
+  const payout = partnerPayout({ listUnitPrice: shelf, quantity: qty, commissionPct: pct });
+  const credit = i === 7; // the bale: the partner agreed to credit on it
+  const agent = pick(salesAgents);
+  const date = daysAgo(d);
+  sales.push({
+    _id: `sale_p${i + 1}`, customer: cust._id, customer_name: customerLabel(cust), amount, discount,
+    profit_amount: amount - payout, profit_margin: Math.round(((amount - payout) / amount) * 1000) / 10,
+    date, agent: agent._id, agent_name: agent.full_name, hub: 'hub_lagos', hub_name: hubName('hub_lagos'),
+    status: credit ? 'Pending' : 'Paid', product_details: `${qty} ${p.unit_of_measure} ${p.name}`,
+    payment_mode: credit ? 'Full Credit' : 'Full Payment', payment_type: pick(PAYMENT_TYPES), amount_paid: credit ? 0 : amount,
+    payment_terms: credit ? 'Net 30 Days' : undefined, channel: 'Walk-In', source: 'crm', delivery_status: 'N/A',
+    item: {
+      product_id: p._id, product_name: p.name, quantity: qty, unit: p.unit_of_measure, category: p.category,
+      unit_cost: Math.round((payout / qty) * 100) / 100, unit_price: shelf,
+      partner_supplier_id: p.partner_supplier_id, commission_pct: pct, partner_payout: payout,
+    },
+    createdAt: date, updatedAt: date,
+  });
+}
+// Each partner sale also moves stock out, so the supplier Performance tab sees it.
+sales.filter((s) => s._id?.startsWith('sale_p')).forEach((s, i) => {
+  const p = partnerProducts.find((x) => x._id === s.item!.product_id)!;
+  stockLogs.push({ ...logBase(p, i), _id: `log_ps${i + 1}`, type: 'Sale', quantity: -s.item!.quantity, unit_cost: s.item!.unit_cost!, unit_price: s.item!.unit_price!, supplier: undefined, supplier_id: undefined, reference_id: s._id, date: s.date });
+});
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+// Last month's Ade Farms catfish sale voided after that statement was paid: reversed on this month's statement.
+const lastMonth = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 1, 15));
+const voidedLate = sales.find((s) => !!s._id?.startsWith('sale_p') && s.item?.partner_supplier_id === 'sup_7' && statementMonth(s.date) === lastMonth);
+if (voidedLate) { voidedLate.status = 'Voided'; voidedLate.voided_at = daysAgo(0); voidedLate.updatedAt = voidedLate.voided_at; }
+sales.sort((a, b) => b.date.localeCompare(a.date));
+
+/** Payments recorded against partner statements: supplier → month → payments. */
+export const statementPayments: Record<string, Record<string, StatementPayment[]>> = {};
+const monthOwed = (supplierId: string, month: string) => sales
+  .filter((s) => s.item?.partner_supplier_id === supplierId && statementMonth(s.date) === month && (s.status !== 'Voided' || s === voidedLate))
+  .reduce((t, s) => t + (s.item?.partner_payout ?? 0), 0)
+  + stockLogs.filter((l) => l._id === 'log_p_loss' && supplierId === 'sup_7' && statementMonth(String(l.date)) === month)
+    .reduce((t, l) => t + Math.abs(l.quantity) * l.unit_price * (1 - commissionOf(partnerProducts[0]) / 100), 0);
+const twoMonthsAgo = statementMonth(new Date(NOW.getFullYear(), NOW.getMonth() - 2, 15));
+const firstOfMonth = `${statementMonth(NOW)}-01`;
+const pay = (sup: string, month: string, amount: number, ref: string, paidOn: string) => {
+  if (amount <= 0) return;
+  ((statementPayments[sup] ??= {})[month] ??= []).push({ id: newId('spay'), amount: Math.round(amount * 100) / 100, paidOn, reference: ref, recordedBy: 'Funmi Balogun' });
+};
+// Ade Farms: last month paid in full, the month before part paid. Mama Tee: last month due, the month before paid.
+pay('sup_7', lastMonth, monthOwed('sup_7', lastMonth), 'TRF-ADE-' + lastMonth, firstOfMonth);
+pay('sup_7', twoMonthsAgo, monthOwed('sup_7', twoMonthsAgo) / 2, 'TRF-ADE-' + twoMonthsAgo, `${lastMonth}-03`);
+pay('sup_8', twoMonthsAgo, monthOwed('sup_8', twoMonthsAgo), 'TRF-MT-' + twoMonthsAgo, `${lastMonth}-04`);
+
+// ── Supplier portal ─────────────────────────────────────────────────────────
+// Notes FudFarmer wrote for suppliers: the only issue text the portal shows.
+supplierIssues.find((i) => i._id === 'issue_1')!.supplier_note = 'Two cartons came in partly thawed. Please check the cold chain on the Apapa route; we have kept them aside for you.';
+supplierIssues.find((i) => i._id === 'issue_3')!.supplier_note = 'Invoice 4471 lists two more cartons than we received. Please send a corrected invoice.';
+// Hake Fish comes from two suppliers we buy from, so each one's portal shows an estimated share.
+const hake = products.find((p) => p.name === 'Hake Fish')!;
+[['sup_1', 30, 60], ['sup_2', 10, 20]].forEach(([sup, qty, d], i) => {
+  const s = suppliers.find((x) => x._id === sup)!;
+  stockLogs.push({
+    _id: `log_hake_${i + 1}`, item: { _id: hake._id, sku: hake.sku, name: hake.name, category: hake.category, unit_of_measure: hake.unit_of_measure },
+    item_name: hake.name, type: 'Purchase', quantity: qty as number, uom: hake.unit_of_measure, unit_cost: i === 0 ? 41_500 : 40_200,
+    unit_price: hake.base_selling_price, agent: { _id: users[0]._id, full_name: users[0].full_name }, batch_number: `B${7000 + i}`,
+    supplier: s.name, supplier_id: s._id, to_hub: 'hub_lagos', date: daysAgo(d as number),
+  });
+});
+stockLogs.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+// Ade Farms completed its profile when onboarded; the suppliers from before profiles existed haven't yet.
+Object.assign(suppliers.find((s) => s._id === 'sup_7')!, {
+  business_name: 'Ade Farms Ltd', registration_number: 'RC 1458823', contact_person: 'Adeola Bankole', email: 'hello@adefarms.ng',
+  bank: { bank_name: 'Access Bank', account_number: '0691234567', account_name: 'Ade Farms Ltd', updated_at: daysAgo(30), updated_by: 'Adeola Bankole' },
+  bank_history: [{ changed_at: daysAgo(30), changed_by: 'Adeola Bankole', by_kind: 'supplier', bank_name: 'Access Bank', new_last4: '4567' }],
+  profile_completed_at: daysAgo(29),
+});
+
+/** Emails the mock would have sent (bank change alerts), newest first, until a reload. */
+export const sentEmails: { to: string[]; subject: string; lines: string[]; at: string }[] = [];
+
+/** People with portal access: one at Ade Farms (partner), one at Atlantic Cold Stores, an expired invite at Mama Tee. */
+export const portalUsers: ApiPortalUser[] = [
+  { _id: 'pu_1', name: 'Adeola Bankole', email: 'partner@adefarms.ng', supplier_id: 'sup_7', status: 'active', invited_at: daysAgo(30), used_at: daysAgo(29), last_sign_in_at: daysAgo(2) },
+  { _id: 'pu_2', name: 'Chuka Obi', email: 'supplier@atlanticcold.ng', supplier_id: 'sup_1', status: 'active', invited_at: daysAgo(40), used_at: daysAgo(39), last_sign_in_at: daysAgo(5) },
+  { _id: 'pu_3', name: 'Titi Martins', email: 'titi@mamateesnacks.ng', supplier_id: 'sup_8', status: 'invited', invited_at: daysAgo(10) },
+];
+
+/** Products suppliers have offered: waiting, sent back for changes, resubmitted and rejected. */
+const adeola = { by: 'Adeola Bankole', byKind: 'supplier' as const };
+const sent = [daysAgo(1), daysAgo(2), daysAgo(3), daysAgo(6), daysAgo(12)];
+const peanutBefore = { name: 'Peanut Burger (200g)', category: 'Snacks', unit: 'Units', price: 1_200, commissionPct: 15, allowCredit: false, monthlySupply: 500 };
+const peanut = { ...peanutBefore, price: 1_100, commissionPct: 20 };
+export const proposals: ProductProposal[] = [
+  {
+    id: 'prop_1', supplierId: 'sup_7', supplierName: 'Ade Farms', terms: 'partner', status: 'waiting', version: 1,
+    details: { name: 'Smoked Prawns', category: 'Seafood', unit: 'Kg', price: 12_000, commissionPct: 16, allowCredit: false, monthlySupply: 60, supplierNote: 'Smoked over hardwood, packed in 1 kg bags.' },
+    sentAt: sent[1], updatedAt: sent[1], history: [{ at: sent[1], kind: 'sent', ...adeola }],
+  },
+  {
+    id: 'prop_2', supplierId: 'sup_7', supplierName: 'Ade Farms', terms: 'partner', status: 'changes', version: 1,
+    details: { name: 'Dried Crayfish', category: 'Seafood', unit: 'Kg', price: 9_500, commissionPct: 15, allowCredit: true, monthlySupply: 40 },
+    reviewedDetails: { name: 'Dried Crayfish', category: 'Seafood', unit: 'Kg', price: 9_500, commissionPct: 15, allowCredit: true, monthlySupply: 40 },
+    reviewNote: 'We like it. Crayfish needs extra packing on our side, so the commission rate has to be higher.', suggestedCommission: 20,
+    sentAt: sent[3], updatedAt: sent[3],
+    history: [
+      { at: sent[3], kind: 'sent', ...adeola },
+      { at: sent[2], kind: 'changes', by: 'Funmi Balogun', byKind: 'staff', note: 'We like it. Crayfish needs extra packing on our side, so the commission rate has to be higher.', suggestedCommission: 20 },
+    ],
+  },
+  {
+    id: 'prop_3', supplierId: 'sup_1', supplierName: suppliers.find((s) => s._id === 'sup_1')!.name, terms: 'upfront', status: 'waiting', version: 1,
+    details: { name: 'Croaker Fish (20 kg carton)', category: 'Fish', unit: 'Cartons', cartonWeight: 20, price: 68_000, monthlySupply: 80 },
+    sentAt: sent[0], updatedAt: sent[0], history: [{ at: sent[0], kind: 'sent', by: 'Chuka Obi', byKind: 'supplier' }],
+  },
+  {
+    id: 'prop_4', supplierId: 'sup_8', supplierName: partnerName('sup_8'), terms: 'partner', status: 'waiting', version: 2,
+    details: peanut, reviewedDetails: peanutBefore, sentAt: sent[2], updatedAt: sent[2],
+    history: [
+      { at: sent[4], kind: 'sent', by: 'Titi Martins', byKind: 'supplier' },
+      { at: sent[3], kind: 'changes', by: 'Funmi Balogun', byKind: 'staff', note: 'Please bring the shelf price closer to ₦1,000.', suggestedCommission: 20 },
+      { at: sent[2], kind: 'resubmitted', by: 'Titi Martins', byKind: 'supplier', changes: [{ label: 'Shelf price', from: '₦1,200', to: '₦1,100' }, { label: 'Commission rate', from: '15%', to: '20%' }] },
+    ],
+  },
+  {
+    id: 'prop_5', supplierId: 'sup_1', supplierName: suppliers.find((s) => s._id === 'sup_1')!.name, terms: 'upfront', status: 'rejected', version: 1,
+    details: { name: 'Mussels (Frozen)', category: 'Seafood', unit: 'Kg', price: 6_800 }, reviewNote: 'We have no freezer space for shellfish this quarter.',
+    sentAt: sent[4], updatedAt: sent[4],
+    history: [
+      { at: sent[4], kind: 'sent', by: 'Chuka Obi', byKind: 'supplier' },
+      { at: sent[3], kind: 'rejected', by: 'Funmi Balogun', byKind: 'staff', note: 'We have no freezer space for shellfish this quarter.' },
+    ],
+  },
+];
 
 export const categoryColor = (name: string) => PRODUCT_CATEGORY_COLORS[name] ?? '#64748b';
 export { NOW, DAY };

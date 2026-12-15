@@ -19,12 +19,13 @@ Foundation: `@base-ui/react` Menu, wrapped in `components/app/overflow-menu.tsx`
 ## Examples
 Default: `docs/system/examples/overflow-menu/default.tsx`.
 
-Real uses, 25 call sites, plus one in `hooks/use-export.ts` that every list export shares (`rg -n "<OverflowMenu\b" app components lib --glob '!components/app/**'`):
+Real uses, 28 call sites, plus one in `hooks/use-export.ts` that every list export shares (`rg -n "<OverflowMenu\b" app components lib --glob '!components/app/**'`):
 - Credits, flagged credit review drawer: Withdraw review, destructive, confirmed first: `components/credits/credit-review-drawer.tsx:75`
-- Page headers, default size: Sales `app/(app)/sales/page.tsx:104`, Inventory `app/(app)/inventory/page.tsx:227`, Customers `app/(app)/customers/page.tsx:185`, POS `app/(app)/pos/page.tsx:83`, Dashboard phones `app/(app)/_dashboard/dashboard-content.tsx:100` and wider `app/(app)/_dashboard/dashboard-content.tsx:108`.
-- Drawer and panel headers: customer `app/(app)/customers/customer-detail-panel.tsx:121` (sm), sale `app/(app)/sales/sale-detail-panel.tsx:103` (sm), supplier `app/(app)/suppliers/supplier-drawer.tsx:78`, product `app/(app)/inventory/product-drawer.tsx:101`, job `app/(app)/kitchen/job-panel.tsx:102`, location `app/(app)/settings/locations-section.tsx:163`, customer credit `components/credits/customer-credit-sheet.tsx:137`.
-- Table rows, all `sm`: customers `app/(app)/customers/customer-columns.tsx:105`, suppliers `app/(app)/suppliers/supplier-columns.tsx:125`, stock `app/(app)/inventory/stock-tab.tsx:152`, requests `app/(app)/inventory/requests-tab.tsx:130`, feedback `app/(app)/engagement/feedback-table.tsx:105`, churn `app/(app)/engagement/churn.tsx:180`, tills `app/(app)/pos/tills.tsx:77`, roles matrix `app/(app)/settings/roles-matrix.tsx:58` (with `className="size-6 border-0 bg-transparent"`).
+- Page headers, default size: Sales `app/(app)/sales/page.tsx:134`, Inventory `app/(app)/inventory/page.tsx:230`, Customers `app/(app)/customers/page.tsx:185`, POS `app/(app)/pos/page.tsx:83`, Dashboard phones `app/(app)/_dashboard/dashboard-content.tsx:100` and wider `app/(app)/_dashboard/dashboard-content.tsx:108`.
+- Drawer and panel headers: customer `app/(app)/customers/customer-detail-panel.tsx:121` (sm), sale `app/(app)/sales/sale-detail-panel.tsx:118` (sm), supplier `app/(app)/suppliers/supplier-drawer.tsx:90`, product `app/(app)/inventory/product-drawer.tsx:106`, job `app/(app)/kitchen/job-panel.tsx:102`, location `app/(app)/settings/locations-section.tsx:163`, customer credit `components/credits/customer-credit-sheet.tsx:137`.
+- Table rows, all `sm`: customers `app/(app)/customers/customer-columns.tsx:105`, suppliers `app/(app)/suppliers/supplier-columns.tsx:127`, stock `app/(app)/inventory/stock-tab.tsx:158`, requests `app/(app)/inventory/requests-tab.tsx:130`, feedback `app/(app)/engagement/feedback-table.tsx:105`, churn `app/(app)/engagement/churn.tsx:179`, tills `app/(app)/pos/tills.tsx:77`, roles matrix `app/(app)/settings/roles-matrix.tsx:58` (with `className="size-6 border-0 bg-transparent"`).
 - Export, with the worded `trigger`: `hooks/use-export.ts:100` builds one menu (Excel, CSV, PDF) that each list puts in its filter bar's `trailing`: customers, sales, kitchen jobs, suppliers, credits, interactions, stock, movements, requests, POS transactions, audit trail and users.
+- A person's portal access, `sm`: Resend invite and Remove access, `app/(app)/suppliers/supplier-portal-access.tsx:80`.
 - Section and settings menus: roles reset `app/(app)/settings/roles-section.tsx:152`, the settings list wrapper `app/(app)/settings/settings-ui.tsx:25` (sm).
 
 ### Example files
@@ -65,7 +66,7 @@ Real uses, 25 call sites, plus one in `hooks/use-export.ts` that every list expo
 | Destructive | `destructive: true` on 14 items across 10 menus | Select it, which opens a confirm at 13 of 14 | Listed last, after a separator line | screenshot |
 | Item link | `href` set, `app/(app)/kitchen/job-panel.tsx:107` | Open it, or open it in a new tab from the browser | Renders `a`; `external` adds `target="_blank"` | by hand |
 | All hidden | Every item has `hidden: true`, such as the request row at `app/(app)/inventory/requests-tab.tsx:118` for someone else's request | Nothing | No trigger renders at all | by hand |
-| Item pending | A call site sets the label to "Exporting…" or "Preparing template…" and `disabled` while a file builds, `app/(app)/sales/page.tsx:109` | Wait | Label text changes and the item dims (`trap/loading-label-swap`, see findings) | by hand |
+| Item pending | A call site sets the label to "Exporting…" or "Preparing template…" and `disabled` while a file builds, `app/(app)/sales/page.tsx:139` | Wait | Label text changes and the item dims (`trap/loading-label-swap`, see findings) | by hand |
 
 ### State precedence
 - Open and Hover: Open wins. The trigger keeps the open fill when the pointer leaves.

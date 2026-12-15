@@ -8,6 +8,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import { useUrlState } from '@/hooks/use-url-state';
+import { useProductProposals } from '@/hooks/use-proposals';
 import { useInventory, useSupplier, useUpdateSupplier } from '@/hooks/use-queries';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
@@ -16,21 +17,23 @@ import { FilterSelect } from '@/components/filter-select';
 import { ConfirmPreviewModal } from '@/components/confirm-preview-modal';
 import {
   DataTable, EmptyState, FilterBar, KpiStrip, LocationSelect, MoreFilterField, PageHeader, PeriodSelect,
-  SectionErrorBoundary, fieldClass, type KpiCell,
+  SectionErrorBoundary, SectionTabs, fieldClass, useSectionTab, type KpiCell, type SectionTab,
 } from '@/components/app';
 import { useExport } from '@/hooks/use-export';
 import { SUPPLIER_EXPORT_COLUMNS } from '@/lib/exports/suppliers';
 import { filterLabels } from '@/lib/export';
 import type { Supplier } from '@/types';
 import { PurchaseForm } from '../inventory/forms/purchase-form';
+import { PartnerStockForm } from '../inventory/forms/partner-stock-form';
 import type { ConfirmState } from '../inventory/inventory-utils';
 import { IssueFormSheet } from './issue-form';
+import { ProductReviews } from './product-reviews';
 import { SupplierRowMenu, supplierColumns, type SupplierActions } from './supplier-columns';
 import { SupplierDrawer } from './supplier-drawer';
 import { SupplierFormSheet } from './supplier-form';
 import { TopSuppliers } from './top-suppliers';
 import { BUSINESS_TYPES, STALE_DAYS } from './supplier-utils';
-import { useSupplierFilters, type SupplierStatus } from './use-supplier-filters';
+import { useSupplierFilters, type SupplierStatus, type SupplierTermsFilter } from './use-supplier-filters';
 import { useSupplierList } from './use-supplier-list';
 
 const selectClass = 'h-9 w-auto min-w-36 data-[size=default]:h-9';
@@ -39,7 +42,8 @@ type Sheet =
   | { kind: 'add' }
   | { kind: 'edit'; supplier: Supplier }
   | { kind: 'issue'; supplier: Supplier }
-  | { kind: 'purchase'; supplier: Supplier };
+  | { kind: 'purchase'; supplier: Supplier }
+  | { kind: 'receive'; supplier: Supplier };
 
 export default function SuppliersPage() {
   return (
@@ -67,7 +71,8 @@ function Suppliers() {
   });
   const updateSupplier = useUpdateSupplier();
   const { data: inventory = [] } = useInventory();
-  const purchasableItems = useMemo(() => inventory.filter((i) => i.isActive !== false), [inventory]);
+  // Partner products are received from their partner, never purchased.
+  const purchasableItems = useMemo(() => inventory.filter((i) => i.isActive !== false && !i.partnerSupplierId), [inventory]);
 
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const closeSheet = () => setSheet(null);
@@ -110,7 +115,7 @@ function Suppliers() {
 
   const actions: SupplierActions = {
     open: openSupplier,
-    purchase: can('inventory.adjust_stock') ? (s) => setSheet({ kind: 'purchase', supplier: s }) : undefined,
+    purchase: can('inventory.adjust_stock') ? (s) => setSheet({ kind: s.terms === 'partner' ? 'receive' : 'purchase', supplier: s }) : undefined,
     logIssue: can('suppliers.log_issue') ? (s) => setSheet({ kind: 'issue', supplier: s }) : undefined,
     edit: can('suppliers.edit') ? (s) => setSheet({ kind: 'edit', supplier: s }) : undefined,
     toggleActive: can('suppliers.deactivate') ? toggleActive : undefined,
@@ -136,7 +141,7 @@ function Suppliers() {
     {
       label: `No purchase in ${STALE_DAYS} days`,
       value: formatCount(kpis.stale),
-      detail: `Of ${plural(kpis.active, 'active supplier')}`,
+      detail: `Of ${plural(kpis.activeUpfront, 'active supplier')} we buy from`,
       onClick: () => f.setShow(f.show === 'stale' ? 'all' : 'stale'),
       active: f.show === 'stale',
     },
@@ -157,7 +162,22 @@ function Suppliers() {
       value: sb.avgLead != null ? `${sb.avgLead} ${sb.avgLead === 1 ? 'day' : 'days'}` : '-',
       detail: sb.withLead ? `Across ${plural(sb.withLead, 'supplier')}` : 'No lead times set',
     },
+    {
+      label: 'Owed to partners',
+      value: formatMoneyShort(sb.owedToPartners),
+      detail: sb.partners ? `Due statements, ${plural(sb.partners, 'partner')}` : 'No partner suppliers',
+      tone: sb.owedToPartners > 0 ? 'warning' : 'default',
+      onClick: sb.partners ? () => f.setTerms(f.terms === 'partner' ? 'All' : 'partner') : undefined,
+      active: f.terms === 'partner',
+    },
   ];
+
+  const { data: proposals = [] } = useProductProposals();
+  const pageTabs: SectionTab<'suppliers' | 'reviews'>[] = [
+    { id: 'suppliers', label: 'Suppliers' },
+    { id: 'reviews', label: 'Product reviews', count: proposals.filter((p) => p.status === 'waiting').length, countTone: 'warning' },
+  ];
+  const pageTab = useSectionTab(pageTabs, 'suppliers');
 
   const columns = supplierColumns();
   const filtered = f.chips.length > 0;
@@ -166,7 +186,7 @@ function Suppliers() {
     <div className="space-y-5">
       <PageHeader
         title="Suppliers"
-        description="Find a supplier, check spend and open issues, then reorder."
+        description={pageTab === 'reviews' ? 'Accept the products suppliers want to supply, reject them, or ask for changes.' : 'Find a supplier, check spend and open issues, then reorder.'}
         actions={
           can('suppliers.create') ? (
             <button type="button" onClick={() => setSheet({ kind: 'add' })} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90">
@@ -174,8 +194,11 @@ function Suppliers() {
             </button>
           ) : undefined
         }
+        tabs={<SectionTabs tabs={pageTabs} defaultTab="suppliers" label="Supplier sections" inlineOnMobile />}
       />
 
+      {pageTab === 'reviews' && <ProductReviews />}
+      {pageTab === 'suppliers' && <>
       <KpiStrip cells={kpiCells} loading={list.kpiLoading} label="Spend and issues" />
       <KpiStrip cells={baseCells} loading={list.listLoading} label="Supplier base" />
       {!list.kpiLoading && <TopSuppliers rows={list.topBySpend} periodText={periodLabel(f.period)} onOpen={openSupplier} />}
@@ -211,6 +234,15 @@ function Suppliers() {
                 value={f.status}
                 onChange={(v) => f.setStatus(v as SupplierStatus)}
                 options={[{ value: 'All', label: 'All statuses' }, { value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }]}
+              />
+            </MoreFilterField>
+            <MoreFilterField label="Terms" htmlFor="supplier-terms">
+              <FilterSelect
+                id="supplier-terms"
+                ariaLabel="Terms"
+                value={f.terms}
+                onChange={(v) => f.setTerms(v as SupplierTermsFilter)}
+                options={[{ value: 'All', label: 'All terms' }, { value: 'upfront', label: 'Pay up front' }, { value: 'partner', label: 'Partners' }]}
               />
             </MoreFilterField>
             <div className="grid grid-cols-2 gap-2">
@@ -253,6 +285,7 @@ function Suppliers() {
           }
         />
       </SectionErrorBoundary>
+      </>}
 
       {selected && <SupplierDrawer supplier={selected} onClose={closeSupplier} actions={actions} canResolve={can('suppliers.resolve_issue')} />}
 
@@ -263,6 +296,9 @@ function Suppliers() {
         <PurchaseForm items={purchasableItems} initial={null} onClose={closeSheet} requestConfirm={setConfirm} supplier={{ id: sheet.supplier.id, name: sheet.supplier.name }} />
       )}
 
+      {sheet?.kind === 'receive' && (
+        <PartnerStockForm mode="receive" items={inventory.filter((i) => i.partnerSupplierId === sheet.supplier.id && i.isActive !== false)} initial={null} onClose={closeSheet} requestConfirm={setConfirm} />
+      )}
       <ConfirmPreviewModal
         open={!!confirm}
         title={confirm?.title ?? ''}

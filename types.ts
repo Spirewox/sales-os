@@ -150,6 +150,9 @@ export enum StockMovementType {
   ADJUSTMENT = 'ADJUSTMENT',
   TRANSFER = 'TRANSFER',
   RETURN = 'RETURN',
+  /** Partner stock in (no cost) and back out to the partner. */
+  CONSIGNMENT_IN = 'CONSIGNMENT_IN',
+  CONSIGNMENT_RETURN = 'CONSIGNMENT_RETURN',
 }
 
 export type AuditChange = { field: string; before: string | number | boolean | null; after: string | number | boolean | null };
@@ -247,6 +250,13 @@ export interface InventoryItem {
   expenseCountUnit?: 'carton' | 'kg';
   expenseQty?: number;
   expenseValueAmount?: number;
+  /** Partner products: the partner who owns the stock, its own commission, credit consent and price comparison. */
+  partnerSupplierId?: string;
+  partnerSupplierName?: string;
+  commissionPct?: number;
+  partnerCommissionPct?: number;
+  allowCredit?: boolean;
+  compareWithSku?: string;
 }
 
 export interface StockLog {
@@ -462,6 +472,10 @@ export interface Sale {
     batchAllocations?: { batchNumber: string; quantity: number; unitCost: number }[];
     unitCost?: number;
     unitPrice?: number;
+    partnerSupplierId?: string;
+    commissionPct?: number;
+    partnerPayout?: number;
+    creditWithoutConsent?: boolean;
   };
   productDetails?: string;
   isCredit?: boolean;
@@ -579,6 +593,18 @@ export interface Supplier {
   createdDate: string;
   addedByAgentId?: string;
   addedByAgentName?: string;
+  /** Pay up front (default) or partner. */
+  terms: 'upfront' | 'partner';
+  commissionPct?: number;
+  /** Partners: unpaid balance of Due and Part paid statements. */
+  owed?: number;
+  /** The supplier's own profile, completed when onboarded. */
+  registrationNumber?: string;
+  tin?: string;
+  bank?: { bankName: string; accountNumber: string; accountName: string; updatedAt?: string; updatedBy?: string };
+  bankHistory?: { changedAt: string; changedBy: string; byKind: 'supplier' | 'staff'; bankName: string; oldLast4?: string; newLast4: string }[];
+  /** Business, main contact and bank details all present. */
+  profileComplete: boolean;
 }
 
 export interface SupplierIssue {
@@ -591,6 +617,7 @@ export interface SupplierIssue {
   date: string;
   status: 'Open' | 'Resolved';
   resolutionNote?: string;
+  supplierNote?: string;
   resolvedDate?: string;
   reportedByAgentId?: string;
   reportedByAgentName?: string;

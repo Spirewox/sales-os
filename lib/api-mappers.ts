@@ -1,3 +1,4 @@
+import { profileComplete } from '@/lib/supplier-profile';
 import {
   ApiHub,
   ApiCustomer,
@@ -288,6 +289,10 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
           batchAllocations: (item as any).batch_allocations?.map((allocation: any) => ({ batchNumber: allocation.batch_number, quantity: allocation.quantity, unitCost: allocation.unit_cost })),
           unitCost: item.unit_cost,
           unitPrice: item.unit_price,
+          partnerSupplierId: item.partner_supplier_id,
+          commissionPct: item.commission_pct,
+          partnerPayout: item.partner_payout,
+          creditWithoutConsent: item.credit_without_consent === true,
         }
       : undefined,
     productDetails: s.product_details ?? derivedProductDetails,
@@ -338,6 +343,12 @@ export function mapInventoryItem(p: ApiProduct, hubMap?: Record<string, string>)
     expenseCountUnit: p.expense_count_unit,
     expenseQty: p.expense_qty,
     expenseValueAmount: p.expense_value_amount,
+    partnerSupplierId: p.partner_supplier_id || undefined,
+    partnerSupplierName: p.partner_supplier_name,
+    commissionPct: p.commission_pct ?? undefined,
+    partnerCommissionPct: p.partner_commission_pct,
+    allowCredit: p.allow_credit === true,
+    compareWithSku: p.compare_with_sku,
   };
 }
 
@@ -398,6 +409,17 @@ export function mapSupplier(s: ApiSupplier, hubMap?: Record<string, string>): Su
     createdDate: toDateStr(s.createdAt) || new Date().toISOString().split('T')[0],
     addedByAgentId: addedBy?._id || (typeof s.added_by === 'string' ? s.added_by : undefined),
     addedByAgentName: addedBy?.full_name,
+    terms: s.terms === 'partner' ? 'partner' : 'upfront',
+    commissionPct: s.terms === 'partner' ? s.commission_pct : undefined,
+    owed: typeof s.owed === 'number' ? s.owed : undefined,
+    registrationNumber: s.registration_number,
+    tin: s.tin,
+    bank: s.bank ? { bankName: s.bank.bank_name, accountNumber: s.bank.account_number, accountName: s.bank.account_name, updatedAt: s.bank.updated_at, updatedBy: s.bank.updated_by } : undefined,
+    bankHistory: s.bank_history?.map((h) => ({ changedAt: h.changed_at, changedBy: h.changed_by, byKind: h.by_kind, bankName: h.bank_name, oldLast4: h.old_last4, newLast4: h.new_last4 })),
+    profileComplete: profileComplete({
+      businessName: s.business_name ?? s.name, address: s.address, contactPerson: s.contact_person, phone: s.phone, email: s.email,
+      bankName: s.bank?.bank_name, accountNumber: s.bank?.account_number, accountName: s.bank?.account_name,
+    }),
   };
 }
 
@@ -413,6 +435,7 @@ export function mapSupplierIssue(i: ApiSupplierIssue): SupplierIssue {
     date: toDateStr(i.date),
     status: i.status as SupplierIssue['status'],
     resolutionNote: i.resolution_note,
+    supplierNote: i.supplier_note,
     resolvedDate: i.resolved_date ? toDateStr(i.resolved_date) : undefined,
     reportedByAgentId: reported?._id || (typeof i.reported_by === 'string' ? i.reported_by : undefined),
     reportedByAgentName: i.reported_by_name || reported?.full_name,

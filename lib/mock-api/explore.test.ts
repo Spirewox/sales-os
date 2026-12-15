@@ -18,6 +18,15 @@ describe('runMockExplore', () => {
     for (let i = 1; i < res.rows.length; i++) assert.ok(res.rows[i - 1].value >= res.rows[i].value);
   });
 
+  it('sums partner payouts and the commission kept on partner sales', () => {
+    const partnerSales = live.filter((s) => s.item?.partner_supplier_id);
+    const payouts = runMockExplore(db, { dataset: 'sales', measure: 'partnerPayouts', groupBy: 'Location', filters: [] }, all);
+    assert.equal(Math.round(payouts.total), Math.round(partnerSales.reduce((n, s) => n + (s.item?.partner_payout ?? 0), 0)));
+    const commission = runMockExplore(db, { dataset: 'sales', measure: 'commission', groupBy: 'Location', filters: [] }, all);
+    assert.equal(Math.round(commission.total), Math.round(partnerSales.reduce((n, s) => n + s.amount - (s.item?.partner_payout ?? 0), 0)));
+    assert.ok(commission.total > 0);
+  });
+
   it('counts orders and keeps to the location scope', () => {
     const inScope = (h: string | null | undefined) => h === 'hub_lagos';
     const res = runMockExplore(db, { dataset: 'sales', measure: 'orders', groupBy: 'Location', filters: [] }, { ...all, inScope });

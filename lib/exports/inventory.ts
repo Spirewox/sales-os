@@ -3,7 +3,9 @@ import type { ApiInventoryRequest, ApiInventoryRequestLine } from '@/types/api';
 import { csvDate, type ExportColumn } from '@/lib/export';
 import { REQUEST_STATUS_LABEL, hubRefName } from '@/lib/inventory-requests';
 
-const sentence = (s: string) => (s ? s.charAt(0) + s.slice(1).toLowerCase() : s);
+import { PARTNER_MOVEMENT_LABEL } from '@/lib/partner-suppliers';
+
+const sentence = (s: string) => (s ? PARTNER_MOVEMENT_LABEL[s.toUpperCase()] ?? s.charAt(0) + s.slice(1).toLowerCase() : s);
 
 export const MOVEMENT_EXPORT_COLUMNS: ExportColumn<StockLog>[] = [
   { header: 'Date', value: (l) => csvDate(l.date, true) },

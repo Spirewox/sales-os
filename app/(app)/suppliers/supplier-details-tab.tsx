@@ -4,6 +4,10 @@ import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import type { Supplier } from '@/types';
 import { formatDate } from '@/lib/format';
+import { supplierTermsLabel } from '@/lib/partner-suppliers';
+import { SupplierPortalAccess } from './supplier-portal-access';
+import { SupplierBankDetails } from './supplier-bank-details';
+import { StatusBadge } from '@/components/app';
 import { StarRating } from './star-rating';
 
 function Row({ label, children }: Readonly<{ label: string; children: React.ReactNode }>) {
@@ -48,6 +52,7 @@ export function SupplierDetailsTab({ supplier: s }: Readonly<{ supplier: Supplie
         <dl className="divide-y">
           <Row label="Business name">{s.businessName || '-'}</Row>
           <Row label="Business type">{s.businessType || '-'}</Row>
+          <Row label="How you work with them">{supplierTermsLabel(s)}{s.terms === 'partner' ? ': commission agreed per product, paid monthly for what sold' : ''}</Row>
           <Row label="Payment terms">{s.paymentTerms || '-'}</Row>
           <Row label="Lead time">{s.leadTimeDays != null ? `${s.leadTimeDays} days` : '-'}</Row>
           <Row label="Rating"><StarRating value={s.rating} size={14} /></Row>
@@ -55,6 +60,18 @@ export function SupplierDetailsTab({ supplier: s }: Readonly<{ supplier: Supplie
           <Row label="Added">{formatDate(s.createdDate)}{s.addedByAgentName ? ` by ${s.addedByAgentName}` : ''}</Row>
         </dl>
       </section>
+      <section aria-labelledby="supplier-profile">
+        <h3 id="supplier-profile" className="flex items-center gap-2 text-sm font-semibold">
+          Profile {s.profileComplete ? <StatusBadge tone="good">Complete</StatusBadge> : <StatusBadge tone="warning">Incomplete</StatusBadge>}
+        </h3>
+        {!s.profileComplete && <p className="mt-1 text-xs text-muted-foreground">They complete it, bank details included, when they first sign in to the supplier portal.</p>}
+        <dl className="divide-y">
+          <Row label="CAC registration">{s.registrationNumber || '-'}</Row>
+          <Row label="TIN">{s.tin || '-'}</Row>
+        </dl>
+      </section>
+      <SupplierBankDetails supplier={s} />
+      <SupplierPortalAccess supplier={s} />
       {s.notes && (
         <section aria-labelledby="supplier-notes">
           <h3 id="supplier-notes" className="text-sm font-semibold">Notes</h3>

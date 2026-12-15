@@ -24,6 +24,7 @@ import { MovementsTab } from './movements-tab';
 import { RequestsTab } from './requests-tab';
 import { ProductDrawer } from './product-drawer';
 import { PurchaseForm } from './forms/purchase-form';
+import { PartnerStockForm } from './forms/partner-stock-form';
 import { TransferForm } from './forms/transfer-form';
 import { AdjustForm } from './forms/adjust-form';
 import { BatchUpdateForm } from './forms/batch-update-form';
@@ -37,6 +38,7 @@ type Sheet =
   | { kind: 'create' }
   | { kind: 'edit'; item: InventoryItem }
   | { kind: 'purchase'; item: InventoryItem | null }
+  | { kind: 'partner'; mode: 'receive' | 'return'; item: InventoryItem }
   | { kind: 'transfer'; item: InventoryItem }
   | { kind: 'adjust'; item: InventoryItem }
   | { kind: 'batch'; items: InventoryItem[] }
@@ -110,6 +112,7 @@ function InventoryWorkspace() {
   const itemActions = {
     open: (i: InventoryItem) => openProduct(i.id),
     purchase: canAdjust ? (i: InventoryItem) => setSheet({ kind: 'purchase', item: i }) : undefined,
+    partnerStock: canAdjust ? (i: InventoryItem, mode: 'receive' | 'return') => setSheet({ kind: 'partner', mode, item: i }) : undefined,
     transfer: canTransfer ? (i: InventoryItem) => setSheet({ kind: 'transfer', item: i }) : undefined,
     adjust: canAdjust ? (i: InventoryItem) => setSheet({ kind: 'adjust', item: i }) : undefined,
     edit: canEdit ? (i: InventoryItem) => setSheet({ kind: 'edit', item: i }) : undefined,
@@ -260,6 +263,7 @@ function InventoryWorkspace() {
           requestConfirm={setConfirm}
           actions={{
             purchase: itemActions.purchase && (() => itemActions.purchase!(drawerItem)),
+            partnerStock: itemActions.partnerStock && ((mode: 'receive' | 'return') => itemActions.partnerStock!(drawerItem, mode)),
             transfer: itemActions.transfer && (() => itemActions.transfer!(drawerItem)),
             adjust: itemActions.adjust && (() => itemActions.adjust!(drawerItem)),
             edit: itemActions.edit && (() => itemActions.edit!(drawerItem)),
@@ -319,7 +323,9 @@ function InventoryWorkspace() {
           requestConfirm={setConfirm}
         />
       )}
-      {sheet?.kind === 'purchase' && <PurchaseForm items={scopedItems} initial={sheet.item} onClose={closeSheet} requestConfirm={setConfirm} />}
+      {/* Partner products are received from the partner, never purchased. */}
+      {sheet?.kind === 'purchase' && <PurchaseForm items={scopedItems.filter((i) => !i.partnerSupplierId)} initial={sheet.item} onClose={closeSheet} requestConfirm={setConfirm} />}
+      {sheet?.kind === 'partner' && <PartnerStockForm mode={sheet.mode} items={[sheet.item]} initial={sheet.item} onClose={closeSheet} requestConfirm={setConfirm} />}
       {sheet?.kind === 'transfer' && <TransferForm product={sheet.item} onClose={closeSheet} requestConfirm={setConfirm} />}
       {sheet?.kind === 'adjust' && <AdjustForm product={sheet.item} onClose={closeSheet} requestConfirm={setConfirm} />}
       {sheet?.kind === 'batch' && <BatchUpdateForm products={sheet.items} onClose={closeSheet} requestConfirm={setConfirm} />}

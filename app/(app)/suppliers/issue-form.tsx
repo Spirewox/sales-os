@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { useCreateSupplierIssue, useInventory } from '@/hooks/use-queries';
 import { SupplierIssueType, type Supplier, type SupplierIssue } from '@/types';
@@ -17,6 +18,7 @@ export function IssueFormSheet({ supplier, onClose }: Readonly<{ supplier: Suppl
   const [severity, setSeverity] = useState<SupplierIssue['severity']>('Medium');
   const [relatedItemId, setRelatedItemId] = useState('');
   const [description, setDescription] = useState('');
+  const [supplierNote, setSupplierNote] = useState('');
 
   const disabledReason = !description.trim() ? 'Describe the issue' : null;
 
@@ -28,9 +30,10 @@ export function IssueFormSheet({ supplier, onClose }: Readonly<{ supplier: Suppl
       severity,
       description: description.trim(),
       ...(relatedItemId ? { related_item_id: relatedItemId } : {}),
+      ...(supplierNote.trim() ? { supplier_note: supplierNote.trim() } : {}),
     }, {
       onSuccess: () => { toast.success('Issue logged.'); onClose(); },
-      onError: () => toast.error('Unable to log issue.'),
+      onError: (e) => toast.error(e.message || 'Unable to log issue.'),
     });
   };
 
@@ -67,6 +70,9 @@ export function IssueFormSheet({ supplier, onClose }: Readonly<{ supplier: Suppl
             className={cn(fieldClass, 'h-auto py-2')}
             data-autofocus
           />
+        </FormField>
+        <FormField label="Note for the supplier" htmlFor={`${id}-supplier-note`} hint="Optional. The only text the supplier sees in their portal; the description stays internal.">
+          <Textarea id={`${id}-supplier-note`} value={supplierNote} onChange={(e) => setSupplierNote(e.target.value)} rows={2} />
         </FormField>
         <FormField label="Related product" htmlFor={`${id}-item`} hint="Optional. Links the issue to a product so it can be traced.">
           <select id={`${id}-item`} value={relatedItemId} onChange={(e) => setRelatedItemId(e.target.value)} className={fieldClass}>

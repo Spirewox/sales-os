@@ -141,6 +141,7 @@ export function RecordSaleSheet({ form, onClose, agents, user, canCreateSale, hu
               </button>
             ))}
           </div>
+          {f.validationErrors.paymentMode && <p role="alert" className="text-xs text-destructive">{f.validationErrors.paymentMode}</p>}
         </fieldset>
         {f.paymentMode !== PaymentMode.FULL_CREDIT && (
           <fieldset className="space-y-1.5">

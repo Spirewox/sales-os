@@ -41,6 +41,14 @@ function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred', ti
   return fallback;
 }
 
+/** A 409: the record changed, or was already answered, since it was opened. */
+export const isConflict = (err: unknown) => !!err && typeof err === 'object' && (err as { status?: number }).status === 409;
+
+/** Keep the HTTP status on the error, so callers can tell a 401 (signed out) from other failures. */
+function withStatus(err: Error, source: AxiosError): Error & { status?: number } {
+  return Object.assign(err, { status: source.response?.status });
+}
+
 export const axiosGet = async (
   endpoint: string,
   withAuth?: boolean,
@@ -54,7 +62,7 @@ export const axiosGet = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error, error.message));
+      throw withStatus(new Error(axiosErrorMessage(error, error.message)), error);
     }
     throw error;
   }
@@ -74,7 +82,7 @@ export const axiosPost = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw withStatus(new Error(axiosErrorMessage(error)), error);
     }
     throw error;
   }
@@ -90,7 +98,7 @@ export const axiosPatch = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw withStatus(new Error(axiosErrorMessage(error)), error);
     }
     throw error;
   }
@@ -106,7 +114,7 @@ export const axiosPut = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw withStatus(new Error(axiosErrorMessage(error)), error);
     }
     throw error;
   }
@@ -118,7 +126,7 @@ export const axiosDelete = async (endpoint: string, withAuth?: boolean) => {
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw withStatus(new Error(axiosErrorMessage(error)), error);
     }
     throw error;
   }
@@ -138,7 +146,7 @@ export const axiosGetBlob = async (
     return res.data as ArrayBuffer;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw withStatus(new Error(axiosErrorMessage(error)), error);
     }
     throw error;
   }
@@ -158,7 +166,7 @@ export const axiosPostForm = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error, undefined, UPLOAD_TIMEOUT_MESSAGE));
+      throw withStatus(new Error(axiosErrorMessage(error, undefined, UPLOAD_TIMEOUT_MESSAGE)), error);
     }
     throw error;
   }

@@ -18,13 +18,13 @@ Not applicable: hand-rolled.
 ## Examples
 Default: `docs/system/examples/section-tabs/default.tsx`, kitchen sections synced to `?tab=`.
 
-Real uses, 9 call sites (`rg -n "<SectionTabs\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
+Real uses, 11 call sites (`rg -n "<SectionTabs\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
 - Analytics header: `app/(app)/analytics/page.tsx:96`, URL mode, default "sales".
 - Engagement header: `app/(app)/engagement/page.tsx:63`, URL mode, `inlineOnMobile`, a tab hidden by permission.
 - Engagement, interactions: `app/(app)/engagement/interactions.tsx:207`, URL mode on `param="view"`, warning counts.
 - Kitchen header: `app/(app)/kitchen/page.tsx:124`, URL mode, default "board".
 - Dashboard, needs attention card: `app/(app)/_dashboard/needs-attention.tsx:45`, controlled, danger, warning and neutral counts.
-- Inventory header: `app/(app)/inventory/page.tsx:236`, URL mode, warning count on Requests.
+- Inventory header: `app/(app)/inventory/page.tsx:239`, URL mode, warning count on Requests.
 - POS header: `app/(app)/pos/page.tsx:84`, controlled, so a tab change also clears the tab's filters.
 - Audit log header: `app/(app)/audit/page.tsx:189`, URL mode, default "all".
 

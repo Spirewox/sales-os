@@ -6,7 +6,12 @@ import { toast } from 'sonner';
 import { useCreateSupplier, useHubs, useUpdateSupplier } from '@/hooks/use-queries';
 import { PaymentTerms, SupplierBusinessType, type Supplier } from '@/types';
 import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
-import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
+import { FormField, FormSection, FormSheet, Segmented, fieldClass } from '@/components/app';
+import { usePermissions } from '@/hooks/use-permissions';
+import { Input } from '@/components/ui/input';
+import { SUPPLIER_TERMS_LABEL, supplierTermsLabel, type SupplierTerms } from '@/lib/partner-suppliers';
+import { NIGERIAN_BANKS, profileErrors, supplierBankBody } from '@/lib/supplier-profile';
+import { FilterSelect } from '@/components/filter-select';
 import { cn } from '@/lib/utils';
 import { StarRatingInput } from './star-rating';
 import { BUSINESS_TYPES, PAYMENT_TERMS, supplierPayload, toggleCategory } from './supplier-utils';
@@ -37,30 +42,43 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
       name: '', businessName: '', businessType: SupplierBusinessType.DISTRIBUTOR,
       hubId: defaultHub?.id, location: defaultHub?.name || '', address: '', contactPerson: '',
       phone: '', email: '', categories: [], paymentTerms: PaymentTerms.COD,
-      leadTimeDays: 3, rating: 3, notes: '',
+      leadTimeDays: 3, rating: 3, notes: '', terms: 'upfront',
     };
   });
   const patch = (p: Partial<Supplier>) => setForm((f) => ({ ...f, ...p }));
+  const { can } = usePermissions();
+  const canSetTerms = can('suppliers.manage_terms');
+  const terms: SupplierTerms = form.terms ?? 'upfront';
+  const termsChanged = isEdit && terms !== supplier!.terms;
+  // Bank details: only with "Edit supplier bank details". A change is emailed to the supplier and kept in a history.
+  const canEditBank = can('suppliers.edit_bank');
+  const [bank, setBank] = useState(() => ({ bankName: supplier?.bank?.bankName, accountNumber: supplier?.bank?.accountNumber, accountName: supplier?.bank?.accountName }));
+  const bankTouched = bank.bankName !== supplier?.bank?.bankName || bank.accountNumber !== supplier?.bank?.accountNumber || bank.accountName !== supplier?.bank?.accountName;
+  const bankErrors = profileErrors(bank);
+  const bankProblem = canEditBank && bankTouched && (bank.bankName || bank.accountNumber || bank.accountName)
+    ? bankErrors.bankName ?? bankErrors.accountNumber ?? bankErrors.accountName ?? null
+    : null;
 
   // Hubs may load after the sheet opens: fall back to the first active one.
   const hubId = form.hubId || hubs.find((h) => h.name === form.location)?.id || (isEdit ? undefined : activeHubs[0]?.id);
   const name = form.name?.trim() ?? '';
   const duplicate = !!name && existing.some((s) => s.id !== supplier?.id && s.name.toLowerCase() === name.toLowerCase());
-  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : null;
+  const disabledReason = !name ? 'Enter the supplier name' : !hubId ? 'Choose a location' : duplicate ? `A supplier named "${name}" already exists` : bankProblem;
   const pending = createSupplier.isPending || updateSupplier.isPending;
 
   const submit = () => {
     if (disabledReason || pending) return;
-    const body = supplierPayload(form, hubId);
+    // Terms go only from someone allowed to set them, so an edit by anyone else isn't refused for it.
+    const body = { ...supplierPayload(form, hubId, canSetTerms), ...(bankTouched ? supplierBankBody(bank, canEditBank) : {}) };
     if (supplier) {
       updateSupplier.mutate({ id: supplier.id, ...body }, {
         onSuccess: (updated) => { toast.success('Supplier updated.'); onSaved?.(updated); onClose(); },
-        onError: () => toast.error('Unable to update supplier.'),
+        onError: (err) => toast.error(err.message || 'Unable to update supplier.'),
       });
     } else {
       createSupplier.mutate(body, {
         onSuccess: () => { toast.success('Supplier added.'); onClose(); },
-        onError: () => toast.error('Unable to add supplier.'),
+        onError: (err) => toast.error(err.message || 'Unable to add supplier.'),
       });
     }
   };
@@ -100,6 +118,25 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
             </select>
           </FormField>
         </div>
+      </FormSection>
+
+      <FormSection title="How you work with them" description="Pay up front: we buy their stock. Partner: they stock our shelves and we keep a commission on what sells, agreed for each product.">
+        {canSetTerms ? (
+          <>
+            <Segmented
+              label="How you work with them"
+              value={terms}
+              onChange={(t) => patch({ terms: t })}
+              options={(['upfront', 'partner'] as const).map((t) => ({ id: t, label: SUPPLIER_TERMS_LABEL[t] }))}
+            />
+            {terms === 'partner' && (
+              <p className="text-xs text-muted-foreground">The commission rate is set on each of their products (15% or more), when you accept a product they offer or add one in Inventory.</p>
+            )}
+            {termsChanged && <p className="text-xs text-muted-foreground">Products already linked keep their type. New products follow the new terms.</p>}
+          </>
+        ) : (
+          <p className="text-sm">{supplierTermsLabel({ terms })}</p>
+        )}
       </FormSection>
 
       <FormSection title="Contact">
@@ -154,6 +191,34 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
           </div>
         </div>
       </FormSection>
+
+      <FormSection title="Registration" description="The supplier can also fill these in from their portal." optional defaultOpen={!!(supplier?.registrationNumber || supplier?.tin)}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="CAC registration number" htmlFor={`${id}-rc`}>
+            <Input id={`${id}-rc`} value={form.registrationNumber ?? ''} onChange={(e) => patch({ registrationNumber: e.target.value })} />
+          </FormField>
+          <FormField label="TIN" htmlFor={`${id}-tin`}>
+            <Input id={`${id}-tin`} value={form.tin ?? ''} onChange={(e) => patch({ tin: e.target.value })} />
+          </FormField>
+        </div>
+      </FormSection>
+
+      {canEditBank && (
+        <FormSection title="Bank details" description="Where Fudfarmer pays them. Suppliers usually enter these in their portal. A change is emailed to the supplier." optional defaultOpen={!!supplier?.bank}>
+          <FormField label="Bank" htmlFor={`${id}-bank`}>
+            <FilterSelect id={`${id}-bank`} value={bank.bankName || 'none'} onChange={(v) => setBank((b) => ({ ...b, bankName: v === 'none' ? undefined : v }))} options={[{ value: 'none', label: 'Choose the bank' }, ...NIGERIAN_BANKS.map((b) => ({ value: b, label: b }))]} />
+          </FormField>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Account number" htmlFor={`${id}-account`} hint="10 digits.">
+              <Input id={`${id}-account`} inputMode="numeric" autoComplete="off" value={bank.accountNumber ?? ''} onChange={(e) => setBank((b) => ({ ...b, accountNumber: e.target.value }))} />
+            </FormField>
+            <FormField label="Account name" htmlFor={`${id}-account-name`}>
+              <Input id={`${id}-account-name`} value={bank.accountName ?? ''} onChange={(e) => setBank((b) => ({ ...b, accountName: e.target.value }))} />
+            </FormField>
+          </div>
+          {bankProblem && <p role="alert" className="text-xs text-destructive">{bankProblem}</p>}
+        </FormSection>
+      )}
 
       <FormSection title="Notes" optional defaultOpen={isEdit && !!supplier?.notes}>
         <FormField label="Notes" htmlFor={`${id}-notes`}>

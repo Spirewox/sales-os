@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { partnerPayout, productMarginPct, shelfUnitPrice } from '@/lib/partner-suppliers';
+import { formatMoney } from '@/lib/format';
 import { toast } from 'sonner';
 import { InventoryItem, StockMovementType } from '@/types';
 import { useBatchStockUpdate } from '@/hooks/use-queries';
@@ -32,6 +34,10 @@ export function AdjustForm({ product, onClose, requestConfirm }: Readonly<{
   const delta = direction === 'add' ? qty : -qty;
   const stockAfter = roundQty2((product.currentStock || 0) + delta);
   const tooMuch = direction === 'remove' && qty > (product.currentStock || 0);
+  // Partner stock lost in our care is paid to the partner, at shelf price less commission.
+  const partnerLoss = product.partnerSupplierId && direction === 'remove' && qty > 0
+    ? partnerPayout({ listUnitPrice: shelfUnitPrice(product), quantity: qty, commissionPct: productMarginPct(product) })
+    : null;
 
   const submit = () => {
     if (!(qty > 0)) {
@@ -52,6 +58,7 @@ export function AdjustForm({ product, onClose, requestConfirm }: Readonly<{
         { label: 'Change', value: `${delta > 0 ? '+' : ''}${delta} ${product.unitOfMeasure}` },
         { label: 'Stock after', value: `${stockAfter} ${product.unitOfMeasure}` },
         { label: 'Reason', value: note },
+        ...(partnerLoss != null ? [{ label: `Owed to ${product.partnerSupplierName || 'the partner'}`, value: formatMoney(partnerLoss) }] : []),
       ],
       confirmLabel: 'Apply adjustment',
       run: () => {
@@ -104,6 +111,11 @@ export function AdjustForm({ product, onClose, requestConfirm }: Readonly<{
         <FormField label="Reason" htmlFor="adjust-reason" required>
           <FilterSelect id="adjust-reason" value={reason} onChange={(v) => setReason(v as (typeof REASONS)[number])} className={selectClass} options={REASONS.map((r) => ({ value: r, label: r }))} />
         </FormField>
+        {partnerLoss != null && (
+          <p className="text-xs text-muted-foreground">
+            This is partner stock. Removing it adds {formatMoney(partnerLoss)} to {product.partnerSupplierName || 'the partner'}&apos;s statement as a loss, unless it goes back to them with Return to partner.
+          </p>
+        )}
         <FormField label="Notes" htmlFor="adjust-notes">
           <input id="adjust-notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional details" className={fieldClass} />
         </FormField>

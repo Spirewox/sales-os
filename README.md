@@ -19,6 +19,9 @@ Open http://localhost:3000 (the in-app preview runs it on 3456: `npm run dev -- 
 - **Without one (mock mode):** leave it unset. `next dev` then answers every call from sample data in
   `lib/mock-api/`, so the whole app can be used and designed without a backend. Sign in with any email and password
   (the Company Admin), or an email starting `multi@` (a Hub Manager of three locations). Data resets on a full reload.
+- **Supplier portal:** suppliers sign in at http://localhost:3000/portal/login, apart from Sales OS. In mock mode an
+  email starting `partner@` signs in as Ade Farms (a partner) and `supplier@` as Atlantic Cold Stores (pay up front),
+  with any password. See [docs/features/supplier-portal.md](docs/features/supplier-portal.md).
 
 ## Check it
 
@@ -44,7 +47,8 @@ npm run lint
 
 | | |
 |---|---|
-| [docs/features](docs/features/README.md) | Features added in November 2026: data export, inventory archiving, customer contacts, multi-location managers, reports. Each page has what a person sees, the rules and the backend API contract. |
+| [docs/features](docs/features/README.md) | Features added since November 2026: data export, inventory archiving, customer contacts, multi-location managers, reports, partner suppliers, the supplier portal, supplier profiles, products suppliers offer. Each page has what a person sees, the rules and the backend API contract. |
+| [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-supplier-partners-design.md) | Designs, such as partner suppliers and the supplier portal |
 | [docs/restoration](docs/restoration/README.md) | Every KPI, chart, column and field of the old UI, and where it is now |
 | [docs/system](docs/system) and [public/system](public/system) | The design system: one page per component, and the rules |
 | [packages/ui](packages/ui/README.md) | The design system as an npm package, `@spirewox/ui`, published to GitHub Packages for use in other projects |

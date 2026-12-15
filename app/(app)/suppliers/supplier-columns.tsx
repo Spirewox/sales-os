@@ -5,6 +5,7 @@ import { Ban, CheckCircle2, ClipboardList, Edit3, PackagePlus, PanelRightOpen, P
 import { formatDate, formatMoney } from '@/lib/format';
 import { OverflowMenu, StatusBadge, type Column } from '@/components/app';
 import type { Supplier } from '@/types';
+import { supplierTermsLabel } from '@/lib/partner-suppliers';
 import { StarRating } from './star-rating';
 import type { SupplierRow } from './use-supplier-list';
 
@@ -53,6 +54,7 @@ export function supplierColumns(): Column<SupplierRow>[] {
           <span className="inline-flex flex-wrap items-center gap-1.5">
             <span className="truncate">{s.name}</span>
             {!s.isActive && <StatusBadge tone="neutral">Inactive</StatusBadge>}
+            {s.isActive && !s.profileComplete && <StatusBadge tone="warning">Profile incomplete</StatusBadge>}
           </span>
           <span className="truncate text-xs font-normal text-muted-foreground">
             <span className="font-mono">{s.code || '-'}</span>
@@ -79,7 +81,7 @@ export function supplierColumns(): Column<SupplierRow>[] {
       mobile: 'subtitle',
       cell: ({ supplier: s }) => (
         <span className="flex flex-col max-md:inline">
-          <span>{s.businessType || '-'}</span>
+          <span>{s.businessType || '-'}{s.terms === 'partner' && <span className="text-muted-foreground"> · {supplierTermsLabel(s)}</span>}</span>
           <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">{s.location || '-'}</span>
         </span>
       ),
@@ -128,7 +130,7 @@ export function SupplierRowMenu({ supplier: s, actions }: Readonly<{ supplier: S
       items={[
         { label: 'Open', icon: <PanelRightOpen />, onSelect: () => actions.open(s) },
         { label: 'Call', icon: <Phone />, onSelect: () => { window.location.href = `tel:${s.phone}`; }, hidden: !s.phone },
-        { label: 'Record purchase', icon: <PackagePlus />, onSelect: () => actions.purchase?.(s), hidden: !actions.purchase || !s.isActive },
+        { label: s.terms === 'partner' ? 'Receive stock' : 'Record purchase', icon: <PackagePlus />, onSelect: () => actions.purchase?.(s), hidden: !actions.purchase || !s.isActive },
         { label: 'Log issue', icon: <ClipboardList />, onSelect: () => actions.logIssue?.(s), hidden: !actions.logIssue },
         { label: 'Edit', icon: <Edit3 />, onSelect: () => actions.edit?.(s), hidden: !actions.edit },
         s.isActive

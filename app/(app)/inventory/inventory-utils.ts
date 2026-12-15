@@ -1,4 +1,5 @@
 import { InventoryItem, StockLog, StockMovementType } from '@/types';
+import { productMarginPct, stockValueSplit } from '@/lib/partner-suppliers';
 import { isVolumeUom, volumeEnteredQtyToStock, volumeUnitOptions } from '@/lib/volume-units';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
 
@@ -230,9 +231,9 @@ export function sellingPriceForMargin(item: { unitOfMeasure?: string; baseSellin
   return item.baseSellingPrice ?? 0;
 }
 
+/** Selling price less average cost over selling price; a partner product's margin is our commission. */
 export function marginPct(item: InventoryItem) {
-  const sell = sellingPriceForMargin(item);
-  return sell > 0 ? ((sell - item.avgUnitCost) / sell) * 100 : 0;
+  return productMarginPct(item);
 }
 
 export type StockState = 'In stock' | 'Low' | 'Out';
@@ -257,14 +258,12 @@ const UOM_SHORT: Record<string, string> = { Kg: 'kg', Units: 'units', Cartons: '
  * multiplied cartons by the per-kg price).
  */
 export function stockPosition(items: InventoryItem[]) {
-  let cost = 0;
-  let retail = 0;
+  // Cost and retail value count stock we own; partner stock is shown apart at shelf price.
+  const { cost, retail, partnerShelf } = stockValueSplit(items);
   const byUom = new Map<string, number>();
   const categories = new Set<string>();
   for (const i of items) {
     const onHand = Math.max(0, i.currentStock || 0);
-    cost += onHand * i.avgUnitCost;
-    retail += onHand * sellingPriceForMargin(i);
     const uom = i.unitOfMeasure || 'Units';
     byUom.set(uom, (byUom.get(uom) ?? 0) + onHand);
     categories.add(i.category);
@@ -274,7 +273,7 @@ export function stockPosition(items: InventoryItem[]) {
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1])
     .map(([u, n]) => ({ uom: UOM_SHORT[u] ?? u, qty: n }));
-  return { cost, retail, units, uomBreakdown, categoryCount: categories.size };
+  return { cost, retail, partnerShelf, units, uomBreakdown, categoryCount: categories.size };
 }
 
 export { downloadCsv } from '@/lib/csv';

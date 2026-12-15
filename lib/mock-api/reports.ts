@@ -138,13 +138,17 @@ const BUILDERS: Record<string, (db: Db, ctx: ReportContext) => ReportResult> = {
     const rows = db.products
       .filter((p) => p.is_active !== false && ctx.inScope(refId(p.hub)))
       .map((p) => ({
-        product: p.name, sku: p.sku, location: hubName.get(refId(p.hub) ?? '') ?? '', onHand: p.current_stock, unit: p.unit_of_measure,
-        avgCost: p.avg_unit_cost, value: money(p.current_stock * p.avg_unit_cost),
+        product: p.name, sku: p.sku, location: hubName.get(refId(p.hub) ?? '') ?? '',
+        // Partner stock is the partner's until it sells: no cost value, only its value at shelf price.
+        owner: p.partner_supplier_id ? p.partner_supplier_name ?? 'Partner' : 'FudFarmer',
+        onHand: p.current_stock, unit: p.unit_of_measure,
+        avgCost: p.partner_supplier_id ? 0 : p.avg_unit_cost, value: p.partner_supplier_id ? 0 : money(p.current_stock * p.avg_unit_cost),
+        shelfValue: money(Math.max(0, p.current_stock) * (p.unit_of_measure === 'Cartons' && p.carton_price ? p.carton_price : p.base_selling_price)),
       }))
       .sort((a, b) => b.value - a.value);
     return result(
-      [col('product', 'Product', 'text'), col('sku', 'SKU', 'text'), col('location', 'Location', 'text'), col('onHand', 'On hand', 'number'), col('unit', 'Unit', 'text'), col('avgCost', 'Avg cost', 'money'), col('value', 'Stock value', 'money')],
-      rows, ['value'], ctx.now,
+      [col('product', 'Product', 'text'), col('sku', 'SKU', 'text'), col('location', 'Location', 'text'), col('owner', 'Owner', 'text'), col('onHand', 'On hand', 'number'), col('unit', 'Unit', 'text'), col('avgCost', 'Avg cost', 'money'), col('value', 'Stock value', 'money'), col('shelfValue', 'Shelf value', 'money')],
+      rows, ['value', 'shelfValue'], ctx.now,
     );
   },
   'stock-movements': (db, ctx) => {
@@ -157,16 +161,18 @@ const BUILDERS: Record<string, (db: Db, ctx: ReportContext) => ReportResult> = {
         const after = list.filter((l) => new Date(String(l.date)) > ctx.periodEnd);
         const signed = (l: (typeof list)[number]) => (l.type === 'Sale' || l.type === 'Spoilage' ? -Math.abs(l.quantity) : l.quantity);
         const by = (t: string, sign?: 1 | -1) => sum(inPeriod.filter((l) => l.type === t && (!sign || Math.sign(l.quantity) === sign)).map((l) => Math.abs(l.quantity)));
+        const fromPartner = by('CONSIGNMENT_IN');
+        const toPartner = by('CONSIGNMENT_RETURN');
         const closing = (p?.current_stock ?? 0) - sum(after.map(signed));
         const net = sum(inPeriod.map(signed));
         return {
-          product: list[0].item_name, opening: closing - net, purchased: by('Purchase'), transferredIn: by('Transfer', 1), transferredOut: by('Transfer', -1),
+          product: list[0].item_name, opening: closing - net, purchased: by('Purchase'), fromPartner, toPartner, transferredIn: by('Transfer', 1), transferredOut: by('Transfer', -1),
           sold: by('Sale') + by('Spoilage'), adjusted: sum(inPeriod.filter((l) => l.type === 'Adjustment').map((l) => l.quantity)), closing,
         };
       })
-      .filter((r) => r.purchased || r.transferredIn || r.transferredOut || r.sold || r.adjusted);
+      .filter((r) => r.purchased || r.fromPartner || r.toPartner || r.transferredIn || r.transferredOut || r.sold || r.adjusted);
     return result(
-      [col('product', 'Product', 'text'), col('opening', 'Opening', 'number'), col('purchased', 'Purchased', 'number'), col('transferredIn', 'Transferred in', 'number'), col('transferredOut', 'Transferred out', 'number'), col('sold', 'Sold', 'number'), col('adjusted', 'Adjusted', 'number'), col('closing', 'Closing', 'number')],
+      [col('product', 'Product', 'text'), col('opening', 'Opening', 'number'), col('purchased', 'Purchased', 'number'), col('fromPartner', 'From partners', 'number'), col('toPartner', 'Back to partners', 'number'), col('transferredIn', 'Transferred in', 'number'), col('transferredOut', 'Transferred out', 'number'), col('sold', 'Sold', 'number'), col('adjusted', 'Adjusted', 'number'), col('closing', 'Closing', 'number')],
       rows, [], ctx.now,
     );
   },

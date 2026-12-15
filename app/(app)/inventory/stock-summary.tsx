@@ -47,7 +47,10 @@ export function StockPositionStrip({ items, loading }: Readonly<{ items: Invento
   const profit = pos.retail - pos.cost;
   const units = pos.uomBreakdown.slice(0, 3).map((u) => `${formatStockQuantity(u.qty, u.uom)} ${u.uom}`).join(', ');
   const cells: KpiCell[] = [
-    { label: 'Stock value (cost)', value: formatMoneyShort(pos.cost), detail: formatMoney(pos.cost) },
+    {
+      label: 'Stock value (cost)', value: formatMoneyShort(pos.cost),
+      detail: pos.partnerShelf > 0 ? `${formatMoney(pos.cost)}, plus ${formatMoneyShort(pos.partnerShelf)} partner stock at shelf price` : formatMoney(pos.cost),
+    },
     {
       label: 'Retail value', value: formatMoneyShort(pos.retail), hidden: !isAdmin,
       detail: `${formatMoneyShort(profit)} potential gross profit${pos.retail > 0 ? `, ${formatPercent((profit / pos.retail) * 100)}` : ''}`,

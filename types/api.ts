@@ -263,6 +263,12 @@ export interface ApiSaleItem {
   batch_number?: string;
   unit_cost?: number;
   unit_price?: number;
+  /** Partner lines: who is owed, at what rate, and how much (shelf price times quantity less commission). */
+  partner_supplier_id?: string;
+  commission_pct?: number;
+  partner_payout?: number;
+  /** A till sale that synced after being sold on credit without the partner's consent. */
+  credit_without_consent?: boolean;
 }
 
 export interface ApiSale {
@@ -280,6 +286,8 @@ export interface ApiSale {
   hub?: string;
   hub_name?: string;
   status: string;
+  /** When the sale was voided; a partner statement keeps its reversal in that month. */
+  voided_at?: string;
   product_details?: string;
   payment_terms?: string;
   notes?: string;
@@ -331,6 +339,17 @@ export interface ApiProduct {
   expense_value_amount?: number;
   expense_write_off_sale_id?: string;
   expense_allocated_to?: { sale_id: string; amount: number }[];
+  /** Set on a partner product: the partner who owns this stock. */
+  partner_supplier_id?: string;
+  partner_supplier_name?: string;
+  /** A partner product's own commission; blank uses the partner's. */
+  commission_pct?: number;
+  /** Read only: the partner's current rate, so screens can show the commission without loading suppliers. */
+  partner_commission_pct?: number;
+  /** The partner agreed this product may be sold on credit. */
+  allow_credit?: boolean;
+  /** An owned SKU to compare a partner product's price with. */
+  compare_with_sku?: string;
 }
 
 export interface ApiStockLog {
@@ -375,6 +394,31 @@ export interface ApiSupplier {
   total_spend?: number;
   createdAt?: string;
   added_by?: string | { _id?: string; full_name?: string };
+  /** How we work with them: buy up front (default) or partner (they stock our shelves, we take a commission). */
+  terms?: 'upfront' | 'partner';
+  /** Partners only: our commission on each sale, 15 to 100. */
+  commission_pct?: number;
+  /** Partners only: unpaid balance of Due and Part paid statements. */
+  owed?: number;
+  /** The supplier's own profile, completed when onboarded and editable from the portal. */
+  registration_number?: string;
+  tin?: string;
+  bank?: { bank_name: string; account_number: string; account_name: string; updated_at?: string; updated_by?: string };
+  /** Every bank change: who, when, and the last 4 digits before and after. */
+  bank_history?: { changed_at: string; changed_by: string; by_kind: 'supplier' | 'staff'; bank_name: string; old_last4?: string; new_last4: string }[];
+  profile_completed_at?: string;
+}
+
+/** A supplier's person with access to the supplier portal. */
+export interface ApiPortalUser {
+  _id: string;
+  name: string;
+  email: string;
+  supplier_id: string;
+  status: 'invited' | 'active' | 'removed';
+  invited_at: string;
+  used_at?: string;
+  last_sign_in_at?: string;
 }
 
 export interface ApiSupplierIssue {
@@ -387,6 +431,8 @@ export interface ApiSupplierIssue {
   date: string;
   status: string;
   resolution_note?: string;
+  /** The only issue text shown in the supplier portal. */
+  supplier_note?: string;
   resolved_date?: string;
   reported_by?: string | { _id?: string; full_name?: string };
   reported_by_name?: string;

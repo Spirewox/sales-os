@@ -97,7 +97,8 @@ export function useSupplierList(f: SupplierFilters, hubScope: HubScopeFilter) {
   );
 
   const staleCutoff = daysAgoDay(STALE_DAYS);
-  const isStale = (r: SupplierRow) => r.supplier.isActive && (!r.lastPurchase || r.lastPurchase < staleCutoff);
+  // Partners are never purchased from, so only suppliers we buy from can go quiet.
+  const isStale = (r: SupplierRow) => r.supplier.isActive && r.supplier.terms !== 'partner' && (!r.lastPurchase || r.lastPurchase < staleCutoff);
 
   // Everything except the KPI quick filter, so the KPIs don't change when one is clicked.
   const q = f.search.url.toLowerCase();
@@ -112,7 +113,8 @@ export function useSupplierList(f: SupplierFilters, hubScope: HubScopeFilter) {
       hubScope.matchesHub(s.location) &&
       (f.type === 'All' || s.businessType === f.type) &&
       (f.category === 'All' || !!s.categories?.includes(f.category as ProductCategory)) &&
-      (f.status === 'All' || (f.status === 'Active' ? s.isActive : !s.isActive))
+      (f.status === 'All' || (f.status === 'Active' ? s.isActive : !s.isActive)) &&
+      (f.terms === 'All' || s.terms === f.terms)
     );
   });
   const visible = base.filter((r) => (f.show === 'issues' ? (r.openIssues ?? 0) > 0 : f.show === 'stale' ? isStale(r) : true));
@@ -126,6 +128,7 @@ export function useSupplierList(f: SupplierFilters, hubScope: HubScopeFilter) {
     suppliersWithIssues: base.filter((r) => (r.openIssues ?? 0) > 0).length,
     stale: base.filter(isStale).length,
     active: base.filter((r) => r.supplier.isActive).length,
+    activeUpfront: base.filter((r) => r.supplier.isActive && r.supplier.terms !== 'partner').length,
   };
 
   // Supplier base, as the original page showed it: the API's totals for this location, and the
@@ -136,6 +139,9 @@ export function useSupplierList(f: SupplierFilters, hubScope: HubScopeFilter) {
     active: supplierList?.summary.active ?? 0,
     avgLead: withLead.length ? Math.round(withLead.reduce((a, s) => a + (s.leadTimeDays || 0), 0) / withLead.length) : null,
     withLead: withLead.length,
+    partners: suppliers.filter((s) => s.terms === 'partner').length,
+    /** Unpaid balance of every partner's Due and Part paid statements. */
+    owedToPartners: suppliers.reduce((a, s) => a + (s.owed ?? 0), 0),
   };
 
   // Top 5 by spend among the filtered suppliers (follows the period).

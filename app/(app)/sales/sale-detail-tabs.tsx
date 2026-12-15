@@ -226,11 +226,20 @@ function OverviewTab({
               <p><span className="text-muted-foreground">Weighed kg:</span> {sale.item.saleWeightKg}</p>
             )}
             <p><span className="text-muted-foreground">Category:</span> {sale.item?.category || '-'}</p>
+            {sale.item?.partnerSupplierId && (
+              <p>
+                <span className="text-muted-foreground">Partner product:</span> {fmt(sale.item.partnerPayout ?? 0)} owed to the partner
+                {sale.item.commissionPct != null && <span className="text-muted-foreground"> ({sale.item.commissionPct}% commission kept)</span>}
+              </p>
+            )}
+            {sale.item?.creditWithoutConsent && (
+              <p className="font-medium text-warning">Credit sale without partner consent. It synced from a till; follow up with the partner.</p>
+            )}
             {(sale.item?.unitCost != null || sale.item?.unitPrice != null) && (
               <>
                 {sale.item?.unitCost != null && (
                   <p>
-                    <span className="text-muted-foreground">Batch cost:</span>{' '}
+                    <span className="text-muted-foreground">{sale.item.partnerSupplierId ? 'Owed per unit:' : 'Batch cost:'}</span>{' '}
                     {fmt(sale.item.unitCost)}
                   </p>
                 )}

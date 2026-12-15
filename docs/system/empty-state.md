@@ -12,15 +12,15 @@ Not applicable: hand-rolled. The component is 10 lines of flex layout in `compon
 ## Examples
 Default: `docs/system/examples/empty-state/default.tsx`.
 
-Real uses, 71 call sites (`rg -n "<EmptyState\b" app components lib -g '!components/app/**'`). 25 of them sit in a DataTable `empty` slot, the rest in drawer panels, tabs and whole sections.
+Real uses, 86 call sites (`rg -n "<EmptyState\b" app components lib -g '!components/app/**'`). 33 of them sit in a DataTable `empty` slot, the rest in drawer panels, tabs and whole sections.
 
 - Analytics page, whole section, default size: no access `app/(app)/analytics/page.tsx:87`, needs the API `app/(app)/analytics/page.tsx:125`, load failed `app/(app)/analytics/page.tsx:158`
 - Kitchen analytics, whole tab, default size: `components/kitchen-analytics-tab.tsx:34`
 - Analytics Ask, compact first-run prompt: `app/(app)/analytics/explore-ask.tsx:128`
 - Analytics Locations head to head, compact: fewer than two locations `app/(app)/analytics/location-head-to-head.tsx:124`, no figures picked `app/(app)/analytics/location-head-to-head.tsx:197`
-- DataTable empty slots, compact, filtered or first-run: `app/(app)/customers/page.tsx:256`, `app/(app)/credits/page.tsx:218`, `app/(app)/sales/page.tsx:184`, `app/(app)/suppliers/page.tsx:246`, `app/(app)/inventory/stock-tab.tsx:254`, `app/(app)/inventory/movements-tab.tsx:162`, `app/(app)/inventory/requests-tab.tsx:180`, `app/(app)/settings/locations-section.tsx:144`, `app/(app)/settings/users-section.tsx:173`, `app/(app)/engagement/churn.tsx:194`, `app/(app)/engagement/enquiry-table.tsx:104`, `app/(app)/engagement/feedback-table.tsx:119`, `app/(app)/engagement/compensation-table.tsx:74`, `app/(app)/kitchen/jobs.tsx:189`, `app/(app)/kitchen/ingredients.tsx:135`, `app/(app)/kitchen/ingredients.tsx:137`, `app/(app)/kitchen/recipes.tsx:85`, `app/(app)/kitchen/recipes.tsx:87`, `app/(app)/pos/overview.tsx:86`, `app/(app)/pos/tills.tsx:82`, `app/(app)/pos/transactions.tsx:106`, `app/(app)/pos/shifts-reviews.tsx:67`, `app/(app)/pos/shifts-reviews.tsx:108`, `app/(app)/_dashboard/needs-attention.tsx:58`
-- Load failed inside a list: `app/(app)/engagement/churn.tsx:192`
-- Drawer and tab panels, compact: `app/(app)/inventory/product-drawer-panels.tsx:26`, `app/(app)/inventory/product-drawer-panels.tsx:65`, `app/(app)/inventory/product-drawer-panels.tsx:157`, `app/(app)/inventory/product-drawer-panels.tsx:215` (title only, no description), `app/(app)/inventory/product-drawer.tsx:188`, `app/(app)/customers/customer-credit-tab.tsx:55`, `components/credits/customer-credit-sheet.tsx:162`, `app/(app)/kitchen/recipes.tsx:227`, `app/(app)/kitchen/job-panel-tabs.tsx:285`, `app/(app)/kitchen/job-form-sections.tsx:175`, `app/(app)/_dashboard/top-customers.tsx:79`
+- DataTable empty slots, compact, filtered or first-run: `app/(app)/customers/page.tsx:256`, `app/(app)/credits/page.tsx:219`, `app/(app)/sales/page.tsx:234`, `app/(app)/suppliers/page.tsx:278`, `app/(app)/inventory/stock-tab.tsx:261`, `app/(app)/inventory/movements-tab.tsx:166`, `app/(app)/inventory/requests-tab.tsx:180`, `app/(app)/settings/locations-section.tsx:144`, `app/(app)/settings/users-section.tsx:173`, `app/(app)/engagement/churn.tsx:193`, `app/(app)/engagement/enquiry-table.tsx:104`, `app/(app)/engagement/feedback-table.tsx:119`, `app/(app)/engagement/compensation-table.tsx:74`, `app/(app)/kitchen/jobs.tsx:189`, `app/(app)/kitchen/ingredients.tsx:135`, `app/(app)/kitchen/ingredients.tsx:137`, `app/(app)/kitchen/recipes.tsx:85`, `app/(app)/kitchen/recipes.tsx:87`, `app/(app)/pos/overview.tsx:86`, `app/(app)/pos/tills.tsx:82`, `app/(app)/pos/transactions.tsx:106`, `app/(app)/pos/shifts-reviews.tsx:67`, `app/(app)/pos/shifts-reviews.tsx:108`, `app/(app)/_dashboard/needs-attention.tsx:58`
+- Load failed inside a list: `app/(app)/engagement/churn.tsx:191`
+- Drawer and tab panels, compact: `app/(app)/inventory/product-drawer-panels.tsx:26`, `app/(app)/inventory/product-drawer-panels.tsx:65`, `app/(app)/inventory/product-drawer-panels.tsx:157`, `app/(app)/inventory/product-drawer-panels.tsx:215` (title only, no description), `app/(app)/inventory/product-drawer.tsx:201`, `app/(app)/customers/customer-credit-tab.tsx:55`, `components/credits/customer-credit-sheet.tsx:162`, `app/(app)/kitchen/recipes.tsx:227`, `app/(app)/kitchen/job-panel-tabs.tsx:285`, `app/(app)/kitchen/job-form-sections.tsx:175`, `app/(app)/_dashboard/top-customers.tsx:79`
 - Settings without the API or the permission, compact inside a bordered card: `app/(app)/settings/roles-section.tsx:161`, `app/(app)/settings/roles-section.tsx:163`
 
 ### Example files
@@ -54,7 +54,7 @@ EmptyState renders the same parts in every case. Its states are the reasons a ca
 | Load failed | The caller's query failed | Read what to try; no retry action exists today | Title "Couldn’t load {thing}" or "Could not load {thing}", description "Check your connection and try again." | by hand |
 
 ### State precedence
-Not applicable: each call site passes one title and description for one reason, and the caller picks the reason before rendering, as in `app/(app)/engagement/churn.tsx:192` where load failed and filtered are separate branches.
+Not applicable: each call site passes one title and description for one reason, and the caller picks the reason before rendering, as in `app/(app)/engagement/churn.tsx:191` where load failed and filtered are separate branches.
 
 ### Motion
 Not applicable: no motion.
@@ -101,7 +101,7 @@ gen-docs writes the table from the types.
 - `rule/empty-state-icon-only`: When adding art, pass one lucide icon through `icon` instead of an illustration, an emoji or a tinted circle behind the icon, because the component draws the icon at 24px in `--muted-foreground` and the visual rules keep the brand palette out of state. Evidence: app 32/55 call sites pass a lucide icon and 0 pass an image or emoji, from the props of each `<EmptyState` tag. Check: review.
   - Don't: `<EmptyState title="No sales yet" icon={<div className="rounded-full bg-primary/10 p-3"><img src="/empty.svg" alt="" /></div>} />`
   - Do: `<EmptyState size="compact" title="No sales yet" icon={<Receipt />} description="Retail sales of this product appear here." />`
-- `rule/empty-state-whatsapp-contact`: When an empty state's action reaches a customer, set its `href` to `whatsAppHref(phone)` instead of a `tel:` call link, because customers are contacted by WhatsApp only in this product. Evidence: app 2/2 customer-contact actions in the row kit use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:210`, and 0 of 22 EmptyState actions place a call. Check: review.
+- `rule/empty-state-whatsapp-contact`: When an empty state's action reaches a customer, set its `href` to `whatsAppHref(phone)` instead of a `tel:` call link, because customers are contacted by WhatsApp only in this product. Evidence: app 2/2 customer-contact actions in the row kit use WhatsApp, `app/(app)/_dashboard/needs-attention.tsx:56` and `app/(app)/credits/page.tsx:211`, and 0 of 22 EmptyState actions place a call. Check: review.
   - Don't: `<EmptyState size="compact" title="Nothing owed" action={<a href={`tel:${phone}`}>Call customer</a>} />`
   - Do: `<EmptyState size="compact" title="Nothing owed" action={<a href={whatsAppHref(phone)} target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary hover:underline">WhatsApp</a>} />`
 

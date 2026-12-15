@@ -10,11 +10,16 @@ import type { SupplierActions } from './supplier-columns';
 import { SupplierDetailsTab } from './supplier-details-tab';
 import { SupplierIssuesTab, type ResolveState } from './supplier-issues-tab';
 import { SupplierPerformanceTab } from './supplier-performance-tab';
+import { PartnerProductsTab } from './partner-products-tab';
+import { SupplierOffers } from './supplier-offers';
 import { SupplierProductsTab } from './supplier-products-tab';
 import { SupplierPurchasesTab } from './supplier-purchases-tab';
+import { SupplierStatementsTab } from './supplier-statements-tab';
 import { logValue } from './supplier-utils';
+import { supplierTermsLabel } from '@/lib/partner-suppliers';
+import { partnerProducts } from '@/lib/partner-products';
 
-type DrawerTab = 'purchases' | 'issues' | 'products' | 'performance' | 'details';
+type DrawerTab = 'purchases' | 'statements' | 'issues' | 'products' | 'performance' | 'details';
 
 /** One supplier: Call, Record purchase and Log issue up top; Edit and Deactivate in `⋯`. Purchases first. */
 export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Readonly<{
@@ -38,25 +43,32 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
   const orders = purchaseData?.summary.orderCount || purchases.length;
   const last = purchases.reduce((m, l) => (l.date > m ? l.date : m), '');
   const openIssues = issues.filter((i) => i.status === 'Open').length;
-  const productCount = new Set(purchases.map((l) => l.itemId)).size;
+  const isPartner = s.terms === 'partner';
+  const partnerList = isPartner ? partnerProducts(s.id, inventory, purchases) : null;
+  const productCount = partnerList ? partnerList.rows.length + new Set(partnerList.bought.map((l) => l.itemId)).size : new Set(purchases.map((l) => l.itemId)).size;
 
   const stats: DrawerStat[] = [
-    { label: 'Total spend', value: spend > 0 ? formatMoney(spend) : '-' },
-    { label: 'Orders', value: purchasesLoading ? '…' : orders },
-    { label: 'Last purchase', value: purchasesLoading ? '…' : last ? formatDate(last, { day: 'numeric', month: 'short', year: '2-digit' }) : 'None' },
+    isPartner
+      ? { label: 'Owed now', value: formatMoney(s.owed ?? 0), tone: (s.owed ?? 0) > 0 ? 'warning' : 'default' }
+      : { label: 'Total spend', value: spend > 0 ? formatMoney(spend) : '-' },
+    { label: isPartner ? 'Deliveries' : 'Orders', value: purchasesLoading ? '…' : orders },
+    { label: isPartner ? 'Last delivery' : 'Last purchase', value: purchasesLoading ? '…' : last ? formatDate(last, { day: 'numeric', month: 'short', year: '2-digit' }) : 'None' },
     { label: 'Open issues', value: issuesLoading ? '…' : openIssues, tone: openIssues > 0 ? 'warning' : 'default' },
   ];
 
   const tabs: SectionTab<DrawerTab>[] = [
-    { id: 'purchases', label: 'Purchases', count: purchases.length },
+    { id: 'purchases', label: isPartner ? 'Deliveries' : 'Purchases', count: purchases.length },
+    // A supplier switched from partner to pay up front keeps its statements while partner sales are owed.
+    { id: 'statements', label: 'Statements', hidden: !isPartner && s.owed == null },
     { id: 'issues', label: 'Issues', count: openIssues, countTone: 'warning' },
     { id: 'products', label: 'Products', count: productCount },
     { id: 'performance', label: 'Performance' },
     { id: 'details', label: 'Details' },
   ];
 
+  // A partner's stock is received, not purchased; the page opens the right form.
   const purchaseButton = actions.purchase && s.isActive
-    ? <RowAction tone="primary" onClick={() => actions.purchase!(s)}><PackagePlus aria-hidden /> Record purchase</RowAction>
+    ? <RowAction tone="primary" onClick={() => actions.purchase!(s)}><PackagePlus aria-hidden /> {isPartner ? 'Receive stock' : 'Record purchase'}</RowAction>
     : undefined;
   const issueButton = actions.logIssue ? <RowAction onClick={() => actions.logIssue!(s)}><ClipboardList aria-hidden /> Log issue</RowAction> : undefined;
 
@@ -65,7 +77,7 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
       onClose={onClose}
       dismissible={!resolve.issueId}
       title={s.name}
-      subtitle={[s.code, s.businessName !== s.name ? s.businessName : null, s.businessType, s.location].filter(Boolean).join(' · ')}
+      subtitle={[s.code, s.businessName !== s.name ? s.businessName : null, s.businessType, s.location, isPartner ? supplierTermsLabel(s) : null].filter(Boolean).join(' · ')}
       status={!s.isActive ? <StatusBadge tone="neutral">Inactive</StatusBadge> : undefined}
       actions={
         <>
@@ -89,10 +101,12 @@ export function SupplierDrawer({ supplier: s, onClose, actions, canResolve }: Re
       tabs={{ items: tabs, value: tab, onChange: setTab }}
     >
       <SectionErrorBoundary label="Supplier details" resetKey={`${s.id}-${tab}`}>
-        {tab === 'purchases' && <SupplierPurchasesTab purchases={purchases} loading={purchasesLoading} inventory={inventory} agentName={agentName} action={purchaseButton} />}
+        {tab === 'purchases' && <SupplierPurchasesTab purchases={purchases} loading={purchasesLoading} inventory={inventory} agentName={agentName} action={purchaseButton} partner={isPartner} />}
+        {tab === 'statements' && (isPartner || s.owed != null) && <SupplierStatementsTab supplier={s} />}
         {tab === 'issues' && <SupplierIssuesTab issues={issues} loading={issuesLoading} inventory={inventory} canResolve={canResolve} resolve={resolve} setResolve={setResolve} action={issueButton} />}
-        {tab === 'products' && <SupplierProductsTab purchases={purchases} inventory={inventory} />}
-        {tab === 'performance' && (purchasesLoading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading purchases…</p> : <SupplierPerformanceTab purchases={purchases} />)}
+        {tab === 'products' && <SupplierOffers supplierId={s.id} />}
+        {tab === 'products' && (isPartner ? <PartnerProductsTab supplierId={s.id} inventory={inventory} deliveries={purchases} /> : <SupplierProductsTab purchases={purchases} inventory={inventory} />)}
+        {tab === 'performance' && (purchasesLoading ? <p role="status" className="py-6 text-center text-sm text-muted-foreground">Loading purchases…</p> : <SupplierPerformanceTab purchases={purchases} partner={isPartner} />)}
         {tab === 'details' && <SupplierDetailsTab supplier={s} />}
       </SectionErrorBoundary>
     </EntityDrawer>

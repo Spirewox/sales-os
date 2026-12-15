@@ -3,8 +3,31 @@
 
 Changes to the design system docs and tokens, newest first.
 
+## 2026-12-15
+
+- Repoint design system references after the review fixes (`25ffce0`)
+- Update the Button call site count (`41f50f8`)
+- Repoint design system references after the product reviews work (`1db8eaf`)
+
+## 2026-12-03
+
+- Set partner commission per product (`27c9e6c`)
+- Alert the old email on bank and contact changes, flag recent bank changes before paying, merge partial bank updates (`071b9f3`)
+- Show and edit supplier bank details (`f2744bd`)
+- Ask suppliers to complete their profile (`80b9485`)
+- Add the supplier portal screens (`fe46cd9`)
+- Add portal sign-in (`8e2e37a`)
+- Give suppliers portal access (`3aef239`)
+- Send supplier terms only with permission, apply partner rules to bulk stock updates, keep statement quantities exact, price payouts by sale unit (`a2d0542`)
+- Keep late-void reversals in the month they happen, carry negative months, keep statements for switched partners (`47bbefd`)
+- Keep partner stock out of stock value and show it beside it (`f7414d0`)
+- Add partner statements (`f9780ea`)
+- Stock partner products (`e6447d4`)
+- Onboard suppliers as partners (`d678026`)
+
 ## 2026-11-27
 
+- Let individual customers have other contacts (`f29063e`)
 - Document the November features (`6350bf2`)
 
 ## 2026-11-26

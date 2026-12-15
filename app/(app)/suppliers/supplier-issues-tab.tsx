@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Textarea } from '@/components/ui/textarea';
 import { CheckCircle2, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { useUpdateSupplierIssue } from '@/hooks/use-queries';
@@ -11,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 const SEVERITY_TONE = { High: 'danger', Medium: 'warning', Low: 'neutral' } as const;
 
-export type ResolveState = { issueId: string | null; note: string };
+export type ResolveState = { issueId: string | null; note: string; supplierNote?: string };
 
 /** Issues, open first. Open ones can be resolved inline with an optional note. */
 export function SupplierIssuesTab({ issues, loading, inventory, canResolve, resolve, setResolve, action }: Readonly<{
@@ -33,6 +34,7 @@ export function SupplierIssuesTab({ issues, loading, inventory, canResolve, reso
       issueId: issue.id,
       status: 'Resolved',
       ...(resolve.note.trim() ? { resolution_note: resolve.note.trim() } : {}),
+      ...(resolve.supplierNote?.trim() ? { supplier_note: resolve.supplierNote.trim() } : {}),
     }, {
       onSuccess: () => { setResolve({ issueId: null, note: '' }); toast.success('Issue resolved.'); },
       onError: () => toast.error('Unable to resolve issue.'),
@@ -67,6 +69,9 @@ export function SupplierIssuesTab({ issues, loading, inventory, canResolve, reso
                   <StatusBadge domain="work" status={issue.status} />
                 </div>
                 <p className="mt-1.5 text-sm">{issue.description}</p>
+                {issue.supplierNote && (
+                  <p className="mt-1.5 rounded-md bg-muted/40 px-2 py-1.5 text-xs"><span className="font-medium">For the supplier:</span> {issue.supplierNote}</p>
+                )}
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   <span>{formatDate(issue.date)}</span>
                   {issue.reportedByAgentName && <span>by {issue.reportedByAgentName}</span>}
@@ -83,7 +88,9 @@ export function SupplierIssuesTab({ issues, loading, inventory, canResolve, reso
                   resolving ? (
                     <div className="mt-2 space-y-2 border-t pt-2">
                       <label htmlFor={noteId} className="text-xs font-medium text-muted-foreground">Resolution note (optional)</label>
-                      <textarea id={noteId} value={resolve.note} onChange={(e) => setResolve({ issueId: issue.id, note: e.target.value })} rows={2} className={cn(fieldClass, 'h-auto py-2')} autoFocus />
+                      <textarea id={noteId} value={resolve.note} onChange={(e) => setResolve({ ...resolve, issueId: issue.id, note: e.target.value })} rows={2} className={cn(fieldClass, 'h-auto py-2')} autoFocus />
+                      <label htmlFor={`${noteId}-supplier`} className="text-xs font-medium text-muted-foreground">Note for the supplier (optional, shown in their portal)</label>
+                      <Textarea id={`${noteId}-supplier`} value={resolve.supplierNote ?? issue.supplierNote ?? ''} onChange={(e) => setResolve({ ...resolve, issueId: issue.id, supplierNote: e.target.value })} rows={2} />
                       <div className="flex justify-end gap-2">
                         <button type="button" onClick={() => setResolve({ issueId: null, note: '' })} className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted">Cancel</button>
                         <button type="button" onClick={() => handleResolve(issue)} disabled={updateIssue.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">

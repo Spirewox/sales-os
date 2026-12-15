@@ -3,6 +3,7 @@ import {
   type ProductCategory, type StockLog, type Supplier, type SupplierIssue,
 } from '@/types';
 import { lagosDay } from '@/lib/period';
+import { partnerSupplierBody } from '@/lib/partner-suppliers';
 
 export const BUSINESS_TYPES = Object.values(SupplierBusinessType);
 export const PAYMENT_TERMS = Object.values(PaymentTerms);
@@ -40,7 +41,7 @@ export const toggleCategory = (list: ProductCategory[] | undefined, cat: Product
   (list || []).includes(cat) ? (list || []).filter((c) => c !== cat) : [...(list || []), cat];
 
 /** API body for create and update. */
-export function supplierPayload(form: Partial<Supplier>, hubId: string | undefined) {
+export function supplierPayload(form: Partial<Supplier>, hubId: string | undefined, canSetTerms = true) {
   return {
     name: form.name?.trim(),
     business_name: form.businessName?.trim() || undefined,
@@ -55,6 +56,9 @@ export function supplierPayload(form: Partial<Supplier>, hubId: string | undefin
     lead_time_days: form.leadTimeDays,
     rating: form.rating,
     notes: form.notes?.trim() || undefined,
+    registration_number: form.registrationNumber?.trim() || undefined,
+    tin: form.tin?.trim() || undefined,
+    ...partnerSupplierBody(form.terms ?? 'upfront', canSetTerms),
   };
 }
 
