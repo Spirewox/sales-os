@@ -1,6 +1,6 @@
 # Supplier product proposals: design
 
-Date: 15 Dec 2026. Branch `ds/2026-11-23-harden`. Status: **waiting for approval**. Builds on
+Date: 15 Dec 2026. Branch `ds/2026-11-23-harden`. Status: approved 15 Dec 2026 ("Looks right, build it"). Builds on
 [supplier partners and the portal](2026-12-03-supplier-partners-design.md) and
 [supplier profiles](2026-12-03-supplier-profiles-design.md). Lines marked **(call)** are mine and were not individually
 confirmed.
