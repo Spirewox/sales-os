@@ -1,6 +1,6 @@
 # Features added in November and December 2026
 
-Branch `ds/2026-11-23-harden`, from `update`. Five features, built from the plans in
+Branch `ds/2026-11-23-harden`, from `update`. Features built from the plans in
 [`docs/superpowers/plans/`](../superpowers/plans/2026-11-26-README.md), then changed at the user's request
 while they were reviewed. These pages describe what was **built**. Where it differs from a plan, the page says so.
 
@@ -13,7 +13,8 @@ while they were reviewed. These pages describe what was **built**. Where it diff
 | Reports | Analytics → Reports: 9 ready-made reports, custom reports you build, save, edit and export, and Ask (Explore moved here) | [reports.md](reports.md) |
 | Partner suppliers (3 Dec) | Suppliers who stock our shelves and are paid monthly for what sold, less our commission: onboarding, partner stock, a credit rule, monthly statements | [partner-suppliers.md](partner-suppliers.md) |
 | Supplier profiles (3 Dec) | Suppliers complete their own profile, bank details included, on first portal sign-in and edit it later; a bank change applies straight away and is emailed to them | [supplier-profiles.md](supplier-profiles.md) |
-| Supplier portal (3 Dec) | A read-only login for every supplier at `/portal`: deliveries, products and price comparison, performance, issues, and statements for partners. Never our customers or profit | [supplier-portal.md](supplier-portal.md) |
+| Products suppliers offer (15 Dec) | Suppliers load products they want to supply; staff accept, reject or request changes. A partner's commission rate is agreed per product before it goes live | [supplier-products.md](supplier-products.md) |
+| Supplier portal (3 Dec) | A login for every supplier at `/portal`: deliveries, products and price comparison, performance, issues, and statements for partners. Never our customers or profit | [supplier-portal.md](supplier-portal.md) |
 
 ## What changed for people using the app
 
@@ -39,6 +40,9 @@ while they were reviewed. These pages describe what was **built**. Where it diff
   is emailed to the supplier and everyone with portal access, raises a staff notification and is kept in a history.
   Staff see the bank details (masked until shown), a **Profile incomplete** badge, and **Pay into** on Record
   payment.
+- **Suppliers offer products** (15 Dec) from **Products → Add product** in their portal. Staff answer in **Suppliers →
+  Product reviews**: accept (which creates the product, with no stock), reject with a reason, or request changes, with a
+  suggested commission rate for partners. The supplier edits and sends it back. Every answer is emailed.
 - **Analytics → Reports** is new, and **Analytics → Explore is gone**: its Ask is now a view of Reports, its
   Build a chart became the report builder (New report), and What if was removed.
 
@@ -53,6 +57,7 @@ real API needs these changes. Each page has the full contract.
 | Inventory archiving | `PATCH inventory/:id/archive` and `/restore`, `?status=` on `GET inventory`, 409 on stock changes to an archived product, `archive_sku` permission |
 | Customer contacts | `contacts` on every customer, business or individual, and `business_address` (list rows too), validation, search by contact |
 | Multi-location managers | `hub_ids` on users, `hubs` on `GET users`, `visible_hub_ids` scoping on every list and metric |
+| Products suppliers offer | `portal/product-proposals` and `product-proposals` with their decisions, versions on every save, the product created on acceptance, decision and rate change emails, one notification, one permission |
 | Supplier profiles | `registration_number`, `tin`, `bank`, `bank_history`, `profile_completed_at` on suppliers; `GET/PUT portal/profile`; `profileComplete` on `portal/me`; the bank change email and notification; one permission |
 | Supplier portal | Portal users and invites, a separate portal session, `portal/*` calls built from allow-lists, `supplier_note` on issues, one permission |
 | Partner suppliers | `terms` on suppliers, partner fields on products (commission is per product), `CONSIGNMENT_IN`/`CONSIGNMENT_RETURN` movements, payout on sale lines, the credit rule, statements and payments, two permissions |
@@ -76,7 +81,8 @@ Open http://localhost:3000 (or run `npm run dev -- -p 3456`, the port the in-app
     no Statements).
   - Invites made in Sales OS show their link on screen, since mock mode sends no email. Mama Tee Snacks has an
     expired invite, to see that state.
-- Mock data, saved reports included, resets on a full page reload.
+- Mock data, saved reports included, resets on a full page reload. Offered products are the exception: they last the day,
+  so a portal tab and a Sales OS tab on the same address share them.
 
 ## Checks
 

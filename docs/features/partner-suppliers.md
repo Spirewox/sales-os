@@ -16,7 +16,8 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
 ### Suppliers
 
 - **Add or edit a supplier:** *How you work with them*, either **Pay up front** or **Partner**. A partner has no rate
-  of its own: "Commission is set on each of their products (15% or more), when you add the product in Inventory."
+  of its own: "The commission rate is set
+  on each of their products (15% or more), when you accept a product they offer or add one in Inventory."
   Only people with *Set partner terms and commission* can change the terms; others see them read-only. Switching an
   existing supplier says "Products already linked keep their type. New products follow the new terms."
 - **List:** a partner's type reads "Producer · Partner". *More filters* → **Terms** (Pay up front, Partners), and
@@ -31,24 +32,27 @@ inside Sales OS. Stage 2, the supplier portal for both kinds, is [supplier-porta
   - **Receive stock** replaces Record purchase
   - the Purchases tab is **Deliveries**: stock received from and returned to the partner, valued at shelf price
   - a **Statements** tab
+  - **Products** lists every product they sell through us with its shelf price, commission rate and what they earn, plus
+    products they have offered (15 Dec; see [supplier-products.md](supplier-products.md))
   - Performance labels Gross profit **Commission earned** and Cost of goods **Owed to partner**
   - Details shows the terms
 
 ### Inventory
 
 - **Create SKU:** choosing a partner as the supplier makes it a partner product. **Partner terms** appear:
-  - **Commission (%)**, required, starting at 15 and never below it (changed 3 Dec: commission is agreed per
+  - **Commission rate (%)**, required, starting at 15 and never below it (changed 3 Dec: commission is agreed per
     product; until then a partner had one rate that a product could override)
   - **Partner allows credit sales**, off by default, turned on for the bulk products the partner agreed to sell on
     credit
   - **Compare with**, an owned product for the portal's price comparison
 
   The opening stock has no cost field. **Edit SKU** shows the same partner terms.
-- **Stock list:** a **Partner** badge on the product. Margin shows the commission, not 100%. The row action is
+- **Stock list:** a **Partner** badge on the product. Margin shows the commission rate, labelled
+  "commission", not 100%. The row action is
   **Receive**, and ⋯ has **Return to partner**.
 - **Product drawer:**
   - the subtitle adds "partner stock from Ade Farms"
-  - the stats are On hand, **Partner stock at shelf price** and **Commission**
+  - the stats are On hand, **Partner stock at shelf price** and **Commission rate**
   - **Receive from partner** replaces Purchase, and ⋯ has **Return to partner**
 - **Receive from partner:** quantity, delivered on, expiry and notes. There is no cost, and the review reads "Cost:
   None. Paid monthly when it sells".

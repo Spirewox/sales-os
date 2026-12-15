@@ -1,9 +1,11 @@
 # Supplier portal
 
-Every supplier, partner or pay up front, can be given a login to a read-only portal at `/portal`. It shows their
+Every supplier, partner or pay up front, can be given a login to a portal at `/portal`. It shows their
 deliveries, products (stock left and how their price compares), performance and issues. Partners also see their
 monthly statements. Nobody in the portal ever sees our customers, profit, costs or staff, or another supplier's
-data; the only other supplier shown is the name of whoever gives the lowest price on a product.
+data; the only other supplier shown is the name of whoever gives the lowest price on a product. Suppliers can change two
+things: their own profile ([supplier-profiles.md](supplier-profiles.md)) and the products they offer us
+([supplier-products.md](supplier-products.md), 15 Dec).
 
 Design: [2026-12-03-supplier-partners-design.md](../superpowers/specs/2026-12-03-supplier-partners-design.md), stage 2.
 Plan: [2026-12-03-supplier-portal.md](../superpowers/plans/2026-12-03-supplier-portal.md). Stage 1 is
@@ -44,8 +46,9 @@ New suppliers first complete their profile, bank details included, before the po
 - **Deliveries:** every delivery in the period, with the price we paid (pay up front) or the shelf price (partner),
   location, expiry and stock returned to them with its reason. Export.
 - **Products:**
-  - stock left, low stock, sell-through and last sold for each product; for partners, each product's commission
-    ("FIS-P10, 15% commission"), since commission is agreed per product
+  - **Products you've offered** and **Add product**, at the top; see [supplier-products.md](supplier-products.md)
+  - stock left, low stock, sell-through and last sold for each product; for partners, each product's shelf price and
+    commission rate, since the rate is agreed per product
   - **your price** (what we pay them per unit) against the lowest price another supplier gives us for the same
     product, laid out in the Your price column as:
     - the price, with a **Lower**, **Same** or **Higher** badge beside it
@@ -109,7 +112,7 @@ New suppliers first complete their profile, bank details included, before the po
 | `GET portal/me` | `{ user: { id, name, email }, supplier: { id, name, terms, profileComplete } }`; 401 once removed or the supplier is inactive. |
 | `GET portal/overview?date_from=&date_to=` | `PortalOverview` (`lib/portal-types.ts`). Partners also get `salesValue` and `earned`. |
 | `GET portal/deliveries?date_from=&date_to=` | `PortalDelivery[]`: purchases (pay up front, at the price we paid) or partner stock received and returned (at shelf price). |
-| `GET portal/products` | `PortalProduct[]`, with `comparison` (`own`, `lowestOther`, `lowestSupplier` name, `position`), `estimated`, and for partners `commissionPct`. |
+| `GET portal/products` | `PortalProduct[]`, with `comparison` (`own`, `lowestOther`, `lowestSupplier` name, `position`), `estimated`, and for partners `commissionPct` and `shelfPrice`. Products accepted from an offer appear after their first delivery. |
 | `GET portal/performance?date_from=&date_to=` | `PortalPerformance`; `salesValue` only for partners. |
 | `GET portal/issues` | `PortalIssue[]`, where `note` is `supplier_note`. |
 | `GET portal/statements`, `portal/statements/:yyyy-mm` | Partners only (404 otherwise). The stage 1 statement in Lagos days, with `saleId` replaced by a short reference (`S-` and the last 5 characters), no `flag`, loss notes as "Lost in our care", and payments as `{ id, paid, paidOn, reference, note? }`. |
