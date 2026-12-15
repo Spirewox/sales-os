@@ -8,7 +8,7 @@ import { PARTNER_MOVEMENT_LABEL } from '@/lib/partner-suppliers';
 /** "Purchase", "Received from partner". */
 const typeLabel = (t: string) => PARTNER_MOVEMENT_LABEL[t.toUpperCase()] ?? t.charAt(0) + t.slice(1).toLowerCase();
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
-import { useUrlState } from '@/hooks/use-url-state';
+import { useDebouncedUrlField, useUrlState } from '@/hooks/use-url-state';
 import { formatDate, formatMoney, formatCount } from '@/lib/format';
 import { inPeriod, parsePeriod, periodLabel, periodRange, periodToParams } from '@/lib/period';
 import { fetchStockLogs } from '@/hooks/use-queries';
@@ -36,12 +36,7 @@ export function MovementsTab({ hubScope, items, logs, loading, onOpenProduct }: 
   const rawType = get('type');
   const type = rawType && (Object.values(StockMovementType) as string[]).includes(rawType) ? (rawType as StockMovementType) : 'All';
   const urlSearch = get('mq') ?? '';
-  const [search, setSearch] = useState(urlSearch);
-  useEffect(() => {
-    if (search === urlSearch) return;
-    const t = setTimeout(() => set({ mq: search.trim() || null }), 300);
-    return () => clearTimeout(t);
-  }, [search, urlSearch, set]);
+  const [search, setSearch] = useDebouncedUrlField('mq', urlSearch, set);
 
   // One filter for the table and its export, so both hold the same movements.
   const selectLogs = useCallback((all: StockLog[]) => {

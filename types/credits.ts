@@ -6,7 +6,9 @@ export interface CreditPayment {
   id: string;
   date: string;
   amount: number;
-  method?: 'Cash' | 'Transfer' | 'POS';
+  method?: 'Cash' | 'Transfer' | 'POS' | 'Write-off';
+  /** 'write_off' when a balance under ₦1 was cleared without a payment. */
+  kind?: 'payment' | 'write_off';
   recordedBy?: string;
   recordedByName?: string;
   note?: string;
@@ -49,6 +51,8 @@ export interface SaleCreditRecord {
   extensionCount: number;
   flagged?: boolean;
   flagReason?: string;
+  /** The open review on this item; payments and changes are paused while set. */
+  reviewId?: string | null;
   payments: CreditPayment[];
   dueDateExtensions: DueDateExtension[];
 }

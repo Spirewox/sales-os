@@ -15,7 +15,7 @@ Foundation: `shadcn textarea (base-nova, base)`. Traps checked: `trap/color-only
 ## Examples
 Default: `docs/system/examples/textarea/default.tsx`.
 
-Real uses, 7 call sites: the notes of Receive from partner and Return to partner, `app/(app)/inventory/forms/partner-stock-form.tsx:101`, and the note on a partner payment, `app/(app)/suppliers/statement-payment-form.tsx:79`, and the note for the supplier on an issue, `app/(app)/suppliers/issue-form.tsx:75` and `app/(app)/suppliers/supplier-issues-tab.tsx:93`, each a labelled field joined by `htmlFor`. The app still draws 14 raw native textareas (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:225`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
+Real uses, 13 call sites: four in the flag and review forms (the flag details `components/credits/flag-credit-form.tsx:61` and `app/(app)/sales/flag-sale-form.tsx:72`, and the reviewer's notes `components/credits/credit-review-drawer.tsx:195` and `components/credits/credit-review-drawer.tsx:214`), the Ask question box `app/(app)/analytics/explore-ask.tsx:225`, which grows with the text, and Bola's question box `components/assistant/assistant.tsx:223`. The supplier forms add the notes of Receive from partner and Return to partner, `app/(app)/inventory/forms/partner-stock-form.tsx:101`, the note on a partner payment, `app/(app)/suppliers/statement-payment-form.tsx:79`, and the note for the supplier on an issue, `app/(app)/suppliers/issue-form.tsx:75` and `app/(app)/suppliers/supplier-issues-tab.tsx:93`, staff asking for changes to or rejecting an offered product, `app/(app)/suppliers/proposal-answer-form.tsx:54` and `app/(app)/suppliers/proposal-answer-form.tsx:87`, and a supplier's note on an offer, `app/portal/(app)/offer-form.tsx:161`, each a labelled field joined by `htmlFor`. Elsewhere the app draws 14 raw native textareas (`rg -n '<textarea' app components lib --glob '*.tsx'`), such as `app/(app)/kitchen/job-form-sections.tsx:168`, `app/(app)/engagement/enquiry-form.tsx:50` and `app/(app)/suppliers/supplier-form.tsx:225`. Each one rebuilds the field look from an input class plus its own height. Moving them onto Textarea is migration work, not part of this spec.
 
 ### Example files
 | File | Covers | Caption |
@@ -145,7 +145,7 @@ gen-docs writes the table from `React.ComponentProps<'textarea'>`. Textarea adds
 - A fixed set of answers. Use Select instead.
 
 ### Rules
-- Not applicable: Textarea has 4 call sites, so no rule has app evidence yet. The raw-textarea migration (G-04) brings the rest.
+- Not applicable: Textarea has 13 call sites, in the flag and review forms, the two question boxes and the supplier forms, and none has been turned into a rule yet. The raw-textarea migration (G-04) brings more.
 
 ### Content
 - Not applicable: Textarea renders no text of its own. The label and placeholder are the caller's, in sentence case, such as "Notes for the kitchen".

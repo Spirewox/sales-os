@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useInventory, useFeedback, useEnquiries, useCreditSummary } from '@/hooks/use-queries';
 import { useKitchenJobs } from '@/hooks/use-kitchen';
-import { useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { useAppHubScopeFilter } from '@/hooks/use-hub-scope';
 import { BrandLogo, BrandMark } from '@/components/brand';
 import { NotificationBell } from '@/contexts/crm-notifications-context';
 import { LocationSelect } from '@/components/app/location-select';
@@ -79,14 +79,14 @@ function RailTip({ label, show, children }: Readonly<{ label: string; show: bool
 export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProps>) {
   const pathname = usePathname();
   const { can } = usePermissions();
-  const { data: inventory } = useInventory();
+  const { data: inventory } = useInventory(undefined, { enabled: can('inventory.view') });
   const canViewInteractions = can('interactions.view');
   const { data: feedback } = useFeedback(undefined, { enabled: canViewInteractions });
   const { data: enquiries } = useEnquiries(undefined, { enabled: canViewInteractions });
-  const { data: creditSummary = [] } = useCreditSummary();
+  const { data: creditSummary = [] } = useCreditSummary(undefined, { enabled: can('credits.view') });
   // New jobs waiting to be accepted (limit 1: only the stage counts are needed).
   const { data: kitchenJobs } = useKitchenJobs({ stage: 'new', limit: 1 }, { enabled: can('kitchen.view'), live: true });
-  const hubScope = useHubScopeFilter();
+  const hubScope = useAppHubScopeFilter();
   const close = () => onMobileOpenChange(false);
   const { collapsed, toggle } = useNavCollapsed();
   // Rail styles apply from md up only; the phone drawer is always full width.
@@ -149,7 +149,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
       <aside
         aria-label="Main"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 transition-[transform,visibility,width] duration-200 md:visible md:relative md:z-auto md:translate-x-0 motion-reduce:transition-none',
+          'fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 transition-[transform,visibility,width] duration-200 md:visible md:relative md:z-30 md:translate-x-0 motion-reduce:transition-none',
           mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
           rail('md:w-[68px]'),
         )}
@@ -187,7 +187,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
           )}
 
           {/* Navigation */}
-          <nav aria-label="Primary" className={cn('flex-1 space-y-4 overflow-y-auto border-t border-sidebar-border px-3 py-3', rail('md:space-y-3 md:px-2'))}>
+          <nav aria-label="Primary" className={cn('scrollbar-none flex-1 space-y-4 overflow-y-auto border-t border-sidebar-border px-3 py-3', rail('md:space-y-3 md:px-2'))}>
             {NAV_GROUPS.map((group, gi) => {
               const items = group.items.filter(visible);
               if (items.length === 0) return null;

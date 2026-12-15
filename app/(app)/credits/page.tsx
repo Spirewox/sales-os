@@ -1,12 +1,12 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { CircleCheck, MessageCircle, Wallet } from 'lucide-react';
 import { useCreditSummary } from '@/hooks/use-queries';
 import { buildMetricsFromSummary } from '@/lib/credit-mappers';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useUrlState } from '@/hooks/use-url-state';
+import { useDebouncedUrlField, useUrlState } from '@/hooks/use-url-state';
 import type { CreditCustomerSummary } from '@/types/credits';
 import { formatCount, formatMoneyShort, plural } from '@/lib/format';
 import {
@@ -19,7 +19,9 @@ import { filterLabels } from '@/lib/export';
 import { CustomerCreditSheet } from '@/components/credits/customer-credit-sheet';
 import { GeneralRepaymentForm } from '@/components/credits/credit-forms';
 import { whatsAppHref } from '@/components/credits/credit-utils';
-import { creditColumns, isDueThisWeek, matchesFilter, type CreditFilter } from './credit-columns';
+import { creditColumns, isDueThisWeek, matchesFilter, reviewColumns, type CreditFilter } from './credit-columns';
+import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
+import { useCreditReviews } from '@/hooks/use-credit-reviews';
 
 const PAGE_SIZE = 20;
 const FILTERS: Record<CreditFilter, string> = { overdue: 'Overdue', week: 'Due this week', flagged: 'Flagged' };
@@ -46,14 +48,14 @@ function Credits() {
   const toggleFilter = (f: CreditFilter) => setFilter(filter === f ? null : f);
 
   const urlSearch = get('q') ?? '';
-  const [search, setSearch] = useState(urlSearch);
-  useEffect(() => {
-    if (search === urlSearch) return;
-    const t = setTimeout(() => set({ q: search.trim() || null }), 300);
-    return () => clearTimeout(t);
-  }, [search, urlSearch, set]);
+  const [search, setSearch] = useDebouncedUrlField('q', urlSearch, set);
 
   const customerId = get('customer');
+  // ?review=<id>: a flagged credit's review, opened from a notification or the list below.
+  const reviewId = get('review');
+  // Credit reviews only: flagged sales with no credit are listed on the Sales page.
+  const reviews = useCreditReviews({ status: 'open', kind: 'credit' }, { enabled: can('credits.view') });
+  const openReviews = reviews.data?.reviews ?? [];
   const [repayFor, setRepayFor] = useState<CreditCustomerSummary | null>(null);
 
   // Location scopes both the KPIs and the list, so the numbers and rows agree.
@@ -173,6 +175,25 @@ function Credits() {
         resultLabel={summary ? plural(rows.length, 'customer') : undefined}
       />
 
+      {openReviews.length > 0 && (
+        <section aria-labelledby="credits-review-heading" className="space-y-3">
+          <h2 id="credits-review-heading" className="text-base font-semibold">
+            Flagged for review <span className="font-normal text-muted-foreground">({openReviews.length})</span>
+          </h2>
+          <SectionErrorBoundary label="Flagged credits">
+            <DataTable
+              label="Flagged credits waiting for review"
+              columns={reviewColumns}
+              rows={openReviews}
+              getRowId={(r) => r.id}
+              onRowClick={(r) => set({ review: r.id })}
+              defaultSort={{ id: 'raised', dir: 'asc' }}
+              pageSize={10}
+            />
+          </SectionErrorBoundary>
+        </section>
+      )}
+
       <SectionErrorBoundary label="Credits list">
         <DataTable
           label="Customers with credit"
@@ -207,6 +228,7 @@ function Credits() {
       </SectionErrorBoundary>
 
       <CustomerCreditSheet customerId={customerId} summary={selectedSummary} onClose={() => set({ customer: null })} />
+      <CreditReviewDrawer reviewId={reviewId} onClose={() => set({ review: null })} />
 
       {repayFor && (
         <GeneralRepaymentForm

@@ -147,7 +147,7 @@ if (mi >= 0 && !(maxLines > 0)) { console.error(`check-spec: --max-lines needs a
 const args = argv.filter((a, i) => !a.startsWith("--") && !(ri >= 0 && i === ri + 1) && !(mi >= 0 && i === mi + 1));
 const STDIN = "<stdin>";
 const stdinText = args.includes("-") ? readFileSync(0, "utf8") : null;
-const readSpec = (f) => (f === STDIN ? stdinText : readFileSync(f, "utf8"));
+const readSpec = (f) => (f === STDIN ? stdinText : readFileSync(f, "utf8")).replace(/\r\n/g, "\n");
 // --root, else the git root of the first path argument, else of the current folder, else the current folder.
 function repoRoot(rootFlag, firstPath) {
   if (rootFlag) return resolve(rootFlag);
@@ -426,7 +426,7 @@ const indexed = new Set();
 if (existsSync(docsDir)) for (const e of readdirSync(docsDir).sort()) {
   if (!e.endsWith(".md") || e === "spec-template.md" || e === `${stdinSlug}.md`) continue;
   const abs = real(join(docsDir, e));
-  const text = readFileSync(abs, "utf8");
+  const text = readSpec(abs);
   const kind = /^## States\s*$/m.test(stripFenced(text)) ? "component" : "foundation";
   addDefs(abs, posix(relative(root, abs)), text, kind); indexed.add(abs);
 }

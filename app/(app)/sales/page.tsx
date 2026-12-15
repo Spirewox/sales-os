@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
-import { FileSpreadsheet, Plus, Receipt, Upload } from 'lucide-react';
+import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
 import type { Sale } from '@/types';
 import { formatCount, formatDate, formatMoney, formatMoneyShort, plural } from '@/lib/format';
 import { lagosDay, periodLabel } from '@/lib/period';
@@ -14,7 +14,35 @@ import { useSalesPage } from './use-sales-page';
 import { SalesFilterBar } from './sales-filter-bar';
 import { SaleDetailPanel } from './sale-detail-panel';
 import { RecordSaleSheet } from './add-sale-modal';
-import { SalesImportModal } from './sales-import-modal';
+import { SalesImportModal, SalesImportReceipt } from './sales-import-modal';
+import { SalesImportHistory } from './sales-import-history';
+import { useCreditReviews } from '@/hooks/use-credit-reviews';
+import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
+import type { CreditReview } from '@/lib/credit-reviews';
+
+/** Flagged sales (no credit) waiting for a reviewer. Flagged credit sales are listed on Credits. */
+const saleReviewColumns: Column<CreditReview>[] = [
+  {
+    id: 'customer', header: 'Customer', mobile: 'title',
+    cell: (r) => (
+      <span className="block min-w-0">
+        <span>{r.customerName}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{r.reasonLabel}</span>
+      </span>
+    ),
+  },
+  { id: 'amount', header: 'Sale amount', align: 'right', mobile: 'value', sortValue: (r) => r.saleAmount ?? 0, cell: (r) => <span className="font-semibold tabular-nums">{formatMoney(r.saleAmount ?? 0)}</span> },
+  { id: 'advised', header: 'Advised action', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => <span>{r.advised.label}{r.advised.customerName ? `: ${r.advised.customerName}` : ''}</span> },
+  {
+    id: 'raised', header: 'Raised', mobile: 'meta', sortValue: (r) => r.raisedAt,
+    cell: (r) => (
+      <span className="block whitespace-nowrap">
+        <span>{formatDate(r.raisedAt)}</span>
+        <span className="block text-xs text-muted-foreground">{r.raisedByName}</span>
+      </span>
+    ),
+  },
+];
 
 export default function SalesPage() {
   return (
@@ -74,6 +102,9 @@ function Sales() {
   const { can, filters, kpis, salesMeta, recordSale } = p;
   const canCreate = can('sales.create');
   const canImport = can('sales.import');
+  const saleReviews = useCreditReviews({ status: 'open', kind: 'sale' }, { enabled: can('sales.view') });
+  const openSaleReviews = saleReviews.data?.reviews ?? [];
+  const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
   const tableLoading = p.salesLoading || p.salesFetching;
   const columns = salesColumns(lagosDay());
   const period = periodLabel(filters.period).toLowerCase();
@@ -104,6 +135,7 @@ function Sales() {
             label="More sales actions"
             items={[
               { label: 'Import sales', icon: <Upload aria-hidden />, onSelect: () => importInputRef.current?.click(), hidden: !canImport },
+              { label: 'Import history', icon: <History aria-hidden />, onSelect: () => p.setShowImportHistory(true), hidden: !canImport },
               { label: p.downloadingTemplate ? 'Preparing template…' : 'Catalog sales template', icon: <FileSpreadsheet aria-hidden />, onSelect: () => p.handleDownloadTemplate('catalog'), hidden: !canImport, disabled: p.downloadingTemplate },
               { label: 'Custom product template', icon: <FileSpreadsheet aria-hidden />, onSelect: () => p.handleDownloadTemplate('custom'), hidden: !canImport, disabled: p.downloadingTemplate },
             ]}
@@ -164,6 +196,26 @@ function Sales() {
         resultLabel={tableLoading ? 'Loading sales…' : salesMeta.totalPages > 1 ? `${(salesMeta.page - 1) * salesMeta.limit + 1} to ${Math.min(salesMeta.page * salesMeta.limit, salesMeta.total)} of ${plural(salesMeta.total, 'sale')}` : plural(salesMeta.total, 'sale')}
       />
 
+      {openSaleReviews.length > 0 && (
+        <section aria-labelledby="sales-review-heading" className="space-y-3">
+          <h2 id="sales-review-heading" className="text-base font-semibold">
+            Flagged for review <span className="font-normal text-muted-foreground">({openSaleReviews.length})</span>
+          </h2>
+          <SectionErrorBoundary label="Flagged sales">
+            <DataTable
+              label="Flagged sales waiting for review"
+              columns={saleReviewColumns}
+              rows={openSaleReviews}
+              getRowId={(r) => r.id}
+              onRowClick={(r) => setReviewSaleId(r.saleId)}
+              defaultSort={{ id: 'raised', dir: 'asc' }}
+              pageSize={10}
+            />
+          </SectionErrorBoundary>
+        </section>
+      )}
+      <CreditReviewDrawer saleId={reviewSaleId} onClose={() => setReviewSaleId(null)} />
+
       <SectionErrorBoundary label="Sales">
         <DataTable
           label="Sales"
@@ -194,7 +246,7 @@ function Sales() {
 
       {/* Phones: Record sale stays in reach at the bottom of the screen. */}
       {canCreate && (
-        <div className="fixed inset-x-4 bottom-4 z-30 md:hidden">
+        <div data-bottom-bar className="fixed inset-x-4 bottom-4 z-30 md:hidden">
           <button type="button" onClick={() => p.setShowAddModal(true)} className="flex h-11 w-full items-center justify-center gap-1.5 rounded-md bg-primary text-sm font-medium text-primary-foreground shadow-lg">
             <Plus size={16} aria-hidden /> Record sale
           </button>
@@ -234,21 +286,18 @@ function Sales() {
         <RecordSaleSheet form={recordSale} onClose={p.closeRecordSale} agents={p.agents} user={p.user} canCreateSale={canCreate} hubName={p.hubScope.hubName} />
       )}
 
-      <SalesImportModal
-        show={p.showImportModal}
+      {p.importFile && <SalesImportModal
+        fileName={p.importFile}
         onClose={p.closeImportModal}
-        previewRows={p.importPreview}
-        summary={p.importSummary}
-        importing={p.importing}
+        preview={p.importPreview}
+        phase={p.importPhase}
         validating={p.validating}
-        showImportConfirm={p.showImportConfirm}
-        importProgress={p.importProgress}
-        importResult={p.importResult}
-        importError={p.importError}
+        canConfirm={p.canConfirmImport}
+        error={p.importError}
         onConfirm={p.handleImportConfirm}
-        onCancelConfirm={() => p.setShowImportConfirm(false)}
-        onDownloadTemplate={p.handleDownloadTemplate}
-      />
+      />}
+      {p.queuedImport && <SalesImportReceipt job={p.queuedImport} onClose={p.closeQueuedImport} />}
+      {canImport && p.showImportHistory && <SalesImportHistory onClose={() => p.setShowImportHistory(false)} />}
     </div>
   );
 }

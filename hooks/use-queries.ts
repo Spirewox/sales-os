@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData, useQueries } f
 import type { Statement, StatementPayment } from '@/lib/partner-suppliers';
 import { useLayoutEffect } from 'react';
 import { HAS_API, requireApi } from '@/lib/require-api';
-import { submitBulkJob, waitForBulkJob } from '@/lib/bulk-jobs';
+import { submitBulkJob, waitForBulkJob, downloadBulkExport, saveSalesWorkbook } from '@/lib/bulk-jobs';
 import { axiosGet, axiosPost, axiosPatch, axiosDelete, axiosGetBlob, axiosPostForm } from '@/lib/api';
 import { customerTypeToApi, customerCompanyNameForApi, customerPhoneForApi } from '@/lib/customer-helpers';
 import { mapApiUser } from '@/lib/utils';
@@ -655,14 +655,16 @@ export function useUpdateRole() {
       permissions,
       label,
       description,
+      hub_scope_ids,
     }: {
       id: string;
+      hub_scope_ids?: string[] | null;
       permissions?: { module: string; submodules: string[] }[];
       label?: string;
       description?: string;
     }) => {
       if (!HAS_API) throw new Error('Role updates require API connection');
-      return axiosPatch(`roles/${id}`, { permissions, label, description }, true);
+      return axiosPatch(`roles/${id}`, { permissions, label, description, hub_scope_ids }, true);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['roles'] });
@@ -714,6 +716,7 @@ export function useCreateAgent() {
       hub_id?: string;
       /** Every assigned location; hub_id is the primary among them. */
       hub_ids?: string[];
+      restricted_hub_ids?: string[] | null;
     }) => {
       requireApi();
       return axiosPost('users/create', dto, true);
@@ -734,6 +737,7 @@ export function useUpdateAgent() {
       role_id,
       hub_id,
       hub_ids,
+      restricted_hub_ids,
       is_active,
     }: {
       id: string;
@@ -744,12 +748,13 @@ export function useUpdateAgent() {
       role_id?: string;
       hub_id?: string;
       hub_ids?: string[];
+      restricted_hub_ids?: string[] | null;
       is_active?: boolean;
     }) => {
       requireApi();
       return axiosPatch(
         `users/${id}`,
-        { full_name, email, username, phone, role_id, hub_id, hub_ids, is_active },
+        { full_name, email, username, phone, role_id, hub_id, hub_ids, restricted_hub_ids, is_active },
         true,
       );
     },
@@ -924,6 +929,9 @@ export type EngagementCustomer = {
   recommendedAction: string;
   ltv: number;
   totalOrders: number;
+  /** Latest feedback, enquiry or compensation logged after the last purchase, if any. */
+  lastContactAt?: string | null;
+  lastContactKind?: 'feedback' | 'enquiry' | 'compensation' | null;
 };
 
 export function useCustomerEngagement(filters?: {
@@ -1333,7 +1341,7 @@ export function useVoidSale() {
   });
 }
 
-function invalidateSalesImportQueries(qc: ReturnType<typeof useQueryClient>) {
+export function invalidateSalesImportQueries(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['sales'] });
   qc.invalidateQueries({ queryKey: ['sales-summary'] });
   qc.invalidateQueries({ queryKey: ['customers'] });
@@ -1352,6 +1360,33 @@ function unwrapImportResponse<T>(response: ApiListResponse<T> | T): T {
 }
 
 export const SALES_IMPORT_TIMEOUT_MS = 120_000;
+
+export function useExportSales() {
+  return useMutation({
+    mutationFn: async (filters?: Omit<SalesQueryFilters, 'page' | 'limit'>) => {
+      const params: Record<string, string | number | boolean | undefined> = {
+        status: filters?.status,
+        date_from: filters?.date_from,
+        date_to: filters?.date_to,
+        date_field: filters?.date_field,
+        payment_mode: filters?.payment_mode,
+        hub_id: filters?.hub_id,
+        agent_id: filters?.agent_id,
+        customer_id: filters?.customer_id,
+        channel: filters?.channel,
+        categories: filters?.categories,
+        product_ids: filters?.product_ids,
+        search: filters?.search,
+        exclude_voided: filters?.exclude_voided,
+        sort_by: filters?.sort_by,
+        sort_dir: filters?.sort_dir,
+      };
+      const job = await submitBulkJob('sales-export', { ...params, request_id: crypto.randomUUID() });
+      if (job) return downloadBulkExport(await waitForBulkJob(job));
+      saveSalesWorkbook(await axiosGetBlob(`sales/export${buildQuery(params)}`, true));
+    },
+  });
+}
 
 export function useDownloadSalesImportTemplate() {
   return useMutation({
@@ -1430,33 +1465,6 @@ export async function confirmSalesImportChunk(args: {
   limit?: number;
 }): Promise<SalesImportChunkResult> {
   return confirmSalesImport({ validate_audit_id: args.validate_audit_id });
-}
-
-export async function runChunkedSalesImport(
-  validateAuditId: string,
-  total: number,
-  onProgress?: (progress: { processed: number; total: number; imported: number; failed: number }) => void,
-): Promise<SalesImportChunkResult> {
-  onProgress?.({ processed: 0, total, imported: 0, failed: 0 });
-  const queued = await submitBulkJob('sales-import', { validate_audit_id: validateAuditId });
-  if (queued) {
-    const job = await waitForBulkJob(queued, progress => onProgress?.({
-      processed: progress.processed, total: progress.total ?? total,
-      imported: progress.result?.imported ?? 0, failed: progress.result?.failed ?? 0,
-    }));
-    if (!job.result) throw new Error('The import result is unavailable.');
-    const { imported, failed } = job.result;
-    return { ...job.result, offset: 0, next_offset: total, total, done: true,
-      imported_so_far: imported, failed_so_far: failed, imported_in_chunk: imported, failed_in_chunk: failed };
-  }
-  const last = await confirmSalesImport({ validate_audit_id: validateAuditId });
-  onProgress?.({
-    processed: last.total ?? total,
-    total: last.total ?? total,
-    imported: last.imported_so_far ?? last.imported,
-    failed: last.failed_so_far ?? last.failed,
-  });
-  return last;
 }
 
 function invalidateInventoryImportQueries(qc: ReturnType<typeof useQueryClient>) {
@@ -2317,9 +2325,10 @@ export function useSaleCredits() {
   });
 }
 
-export function useCreditSummary(filters?: { search?: string; flagged?: boolean; hub_id?: string }) {
+export function useCreditSummary(filters?: { search?: string; flagged?: boolean; hub_id?: string }, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['creditSummary', filters],
+    enabled: options?.enabled ?? true,
     queryFn: async () => {
       if (!HAS_API) return [];
       const params = new URLSearchParams();
@@ -2452,6 +2461,19 @@ export function useExtendDueDate() {
     }) => {
       requireApi();
       const res = await axiosPatch(`credits/${creditId}/extend-due-date`, { new_due_date: newDueDate, reason }, true) as ApiListResponse<ApiCreditRecord>;
+      return mapCreditRecord(res.data);
+    },
+    onSuccess: () => invalidateCredits(qc),
+  });
+}
+
+/** Clears a balance under ₦1 on one credit without a payment (recorded as a write-off). */
+export function useWriteOffCredit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ creditId, note }: { creditId: string; note?: string }) => {
+      requireApi();
+      const res = await axiosPost(`credits/${creditId}/write-off`, { note }, true) as ApiListResponse<ApiCreditRecord>;
       return mapCreditRecord(res.data);
     },
     onSuccess: () => invalidateCredits(qc),
@@ -2801,9 +2823,10 @@ export function useDashboardSalesSummary(
   });
 }
 
-export function useDashboardRevenueByCategory(period: DashboardPeriod = 'all', scope?: DashboardScopeFilters) {
+export function useDashboardRevenueByCategory(period: DashboardPeriod = 'all', scope?: DashboardScopeFilters, opts?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['dashboardRevenueByCategory', period, scope],
+    enabled: opts?.enabled ?? true,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<DashboardCategoryRevenue> => {
       if (!HAS_API) return EMPTY_DASHBOARD_CATEGORY_REVENUE;

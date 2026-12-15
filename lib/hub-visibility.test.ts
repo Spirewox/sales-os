@@ -18,7 +18,7 @@ describe('visibleHubs', () => {
     assert.equal(visibleHubs(HUBS, { isGlobal: true, hubId: null }).length, 6);
   });
   it('falls back to hub plus children when visibleHubIds is empty', () => {
-    assert.deepEqual(ids(visibleHubs(HUBS, { isGlobal: false, hubId: 'hub_lagos', visibleHubIds: [] })), ['hub_lagos', 'rsp_lekki', 'rsp_yaba']);
+    assert.deepEqual(ids(visibleHubs(HUBS, { isGlobal: false, hubId: 'hub_lagos' })), ['hub_lagos', 'rsp_lekki', 'rsp_yaba']);
   });
   it('uses visibleHubIds when given', () => {
     assert.deepEqual(ids(visibleHubs(HUBS, { isGlobal: false, hubId: 'hub_ife', visibleHubIds: ['hub_ife', 'rsp_modakeke', 'hub_nasarawa'] })), ['hub_ife', 'rsp_modakeke', 'hub_nasarawa']);

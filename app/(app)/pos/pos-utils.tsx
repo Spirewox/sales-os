@@ -5,7 +5,7 @@ import { formatMoney } from '@/lib/format';
 import type { PosRow } from '@/lib/pos-rows';
 
 export type PosSection = 'transactions' | 'tills' | 'shifts' | 'reviews';
-export type PosTab = 'overview' | PosSection;
+export type PosTab = 'overview' | 'reconciliation' | PosSection;
 
 export type { PosRow } from '@/lib/pos-rows';
 export { rowMethod, rowReference } from '@/lib/pos-rows';

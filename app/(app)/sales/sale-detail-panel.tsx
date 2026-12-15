@@ -1,11 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Banknote, Edit3, Printer, Trash2 } from 'lucide-react';
+import { Banknote, Edit3, Flag, Printer, Trash2 } from 'lucide-react';
 import type { Sale, DeliveryStatus, Hub, StockLog } from '@/types';
 import type { Permission } from '@/lib/permissions';
 import { useCustomerCredits } from '@/hooks/use-queries';
+import { useSaleReview } from '@/hooks/use-credit-reviews';
+import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
+import { FlagSaleForm } from './flag-sale-form';
 import { formatDate, formatMoney } from '@/lib/format';
 import { lagosDay } from '@/lib/period';
 import { EntityDrawer, OverflowMenu, RowAction, StatusBadge } from '@/components/app';
@@ -41,7 +45,11 @@ export type SaleDetailPanelProps = Readonly<{
   batchPriceError?: string | null;
 }>;
 
-/** Sale drawer: amount and payment status up top, Record payment and Receipt, Edit and Void in the overflow. */
+/**
+ * Sale drawer: amount and payment status up top, Record payment and Receipt, Edit, Flag for review
+ * and Void in the overflow. Void is for company admins; everyone else flags the sale and a
+ * reviewer decides. While a review is open the sale cannot be edited or voided.
+ */
 export function SaleDetailPanel(props: SaleDetailPanelProps) {
   const { sale, detailTab, setDetailTab, isEditing, setIsEditing, showVoidConfirm, setShowVoidConfirm, onClose, onStartEditing, onSaveEdit, onVoidSale, savingEdit = false, voidingSale = false, can, customerSalesHistory } = props;
 
@@ -54,10 +62,17 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
   const status = salePaymentStatus(sale, { creditOwed, overdue: credit ? credit.status === 'Overdue' : undefined, today });
   const dueDate = credit?.dueDate || sale.dueDate;
 
+  const { data: reviewData } = useSaleReview(sale.id);
+  const review = reviewData?.review ?? null;
+  const underReview = !!review && (review.status === 'open' || review.status === 'applying');
+  const [flagging, setFlagging] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+
   const voided = sale.status === 'Voided';
   const locked = isLockedSale(sale);
-  const canEdit = !voided && !locked && can('sales.edit');
-  const canVoid = !voided && !locked && can('sales.void');
+  const canEdit = !voided && !locked && !underReview && can('sales.edit');
+  const canVoid = !voided && !locked && !underReview && props.isCompanyAdmin && can('sales.void');
+  const canFlag = !voided && !underReview && can('sales.view');
   const creditHref = `/credits?customer=${sale.customerId}`;
 
   const close = () => {
@@ -105,6 +120,7 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
           size="sm"
           items={[
             { label: 'Edit sale', icon: <Edit3 aria-hidden />, onSelect: onStartEditing, hidden: !canEdit },
+            { label: 'Flag for review', icon: <Flag aria-hidden />, onSelect: () => setFlagging(true), hidden: !canFlag },
             { label: 'Void sale', icon: <Trash2 aria-hidden />, destructive: true, onSelect: () => setShowVoidConfirm(true), hidden: !canVoid },
           ]}
         />
@@ -128,6 +144,24 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
       <div className="space-y-6">
         {locked && <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{lockedSaleMessage(sale)}</p>}
 
+        {underReview && review && (
+          <section aria-labelledby="sale-review-title" className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
+            <h3 id="sale-review-title" className="font-semibold">Flagged for review</h3>
+            <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>
+            <p className="text-muted-foreground">
+              Advised: {review.advised.label}{review.advised.customerName ? `: ${review.advised.customerName}` : ''}. Raised by {review.raisedByName} on {formatDate(review.raisedAt)}.
+              {' '}This sale cannot be edited or voided until a reviewer decides.
+            </p>
+            {(review.canDecide || review.raisedByMe) && (
+              review.kind === 'credit' ? (
+                <Link href={`/credits?review=${review.id}`} className="inline-block font-medium text-primary hover:underline">Open the review</Link>
+              ) : (
+                <RowAction onClick={() => setReviewing(true)}>Open the review</RowAction>
+              )
+            )}
+          </section>
+        )}
+
         {showVoidConfirm && canVoid && (
           <div role="alertdialog" aria-labelledby="void-sale-title" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4">
             <p id="void-sale-title" className="mb-3 text-sm font-medium text-destructive">Void this sale? This reverses customer stats and marks the sale as voided.</p>
@@ -147,6 +181,8 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
 
         <SaleDetailTabContent {...props} detailTab={isEditing ? 'overview' : detailTab} />
       </div>
+      {flagging && <FlagSaleForm sale={sale} credit={creditOwed != null ? { dueDate: credit?.dueDate } : null} onClose={() => setFlagging(false)} />}
+      {reviewing && <CreditReviewDrawer saleId={sale.id} onClose={() => setReviewing(false)} />}
     </EntityDrawer>
   );
 }

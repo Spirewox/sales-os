@@ -1,5 +1,6 @@
 import { Flag } from 'lucide-react';
-import type { Column } from '@/components/app';
+import { StatusBadge, type Column } from '@/components/app';
+import { REVIEW_STATUS_LABEL, type CreditReview } from '@/lib/credit-reviews';
 import type { CreditCustomerSummary } from '@/types/credits';
 import { daysLate, daysUntil, fmt, formatDate, lateLabel } from '@/components/credits/credit-utils';
 
@@ -101,5 +102,53 @@ export const creditColumns: Column<CreditCustomerSummary>[] = [
     hideBelow: 'lg',
     sortValue: (r) => r.lastPaymentDate ?? null,
     cell: (r) => (r.lastPaymentDate ? formatDate(r.lastPaymentDate) : <span className="text-muted-foreground">None</span>),
+  },
+];
+
+/** Flagged credits waiting for a reviewer. */
+export const reviewColumns: Column<CreditReview>[] = [
+  {
+    id: 'customer',
+    header: 'Customer',
+    mobile: 'title',
+    sortValue: (r) => r.customerName.toLowerCase(),
+    cell: (r) => (
+      <span className="block min-w-0">
+        <span>{r.customerName}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{r.reasonLabel}</span>
+      </span>
+    ),
+  },
+  {
+    id: 'owed',
+    header: 'Owed',
+    align: 'right',
+    mobile: 'value',
+    sortValue: (r) => r.amountOwed,
+    cell: (r) => <span className="font-semibold">{fmt(r.amountOwed)}</span>,
+  },
+  {
+    id: 'advised',
+    header: 'Advised action',
+    mobile: 'subtitle',
+    hideBelow: 'lg',
+    cell: (r) => <span>{r.advised.label}{r.advised.customerName ? `: ${r.advised.customerName}` : ''}</span>,
+  },
+  {
+    id: 'raised',
+    header: 'Raised',
+    mobile: 'meta',
+    sortValue: (r) => r.raisedAt,
+    cell: (r) => (
+      <span className="block whitespace-nowrap">
+        <span>{formatDate(r.raisedAt)}</span>
+        <span className="block text-xs text-muted-foreground">{r.raisedByName}</span>
+      </span>
+    ),
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    cell: (r) => <StatusBadge tone="warning">{r.canDecide ? 'Needs your review' : REVIEW_STATUS_LABEL[r.status]}</StatusBadge>,
   },
 ];

@@ -5,13 +5,15 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { MessageCircle, Receipt, User, Wallet } from 'lucide-react';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useCustomer, useCustomerCredits, useFlagCredit } from '@/hooks/use-queries';
+import { useCustomer, useCustomerCredits, useFlagCredit, useWriteOffCredit } from '@/hooks/use-queries';
 import type { CreditCustomerSummary, SaleCreditRecord } from '@/types/credits';
-import { EmptyState, EntityDrawer, OverflowMenu, StatusBadge } from '@/components/app';
+import { ConfirmDialog, EmptyState, EntityDrawer, OverflowMenu, StatusBadge } from '@/components/app';
 import { CreditSheetSkeleton } from '@/components/ui/loading-skeletons';
 import { CreditItemCard } from './credit-item-card';
 import { ExtendDueDateForm, GeneralRepaymentForm, RecordPaymentForm } from './credit-forms';
-import { fmt, formatDate, whatsAppHref } from './credit-utils';
+import { CreditReviewDrawer } from './credit-review-drawer';
+import { FlagCreditForm } from './flag-credit-form';
+import { creditProductLabel, fmt, fmtExact, formatDate, whatsAppHref } from './credit-utils';
 
 interface CustomerCreditSheetProps {
   /** Open when set. */
@@ -34,11 +36,15 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
   const { data: credits = [], isLoading } = useCustomerCredits(customerId);
   const { data: customer } = useCustomer(customerId);
   const flagCredit = useFlagCredit();
+  const writeOffCredit = useWriteOffCredit();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [paymentCredit, setPaymentCredit] = useState<SaleCreditRecord | null>(null);
   const [extendCredit, setExtendCredit] = useState<SaleCreditRecord | null>(null);
   const [showGeneralPayment, setShowGeneralPayment] = useState(false);
+  const [writeOffTarget, setWriteOffTarget] = useState<SaleCreditRecord | null>(null);
+  const [flagTarget, setFlagTarget] = useState<SaleCreditRecord | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
 
   const openItems = useMemo(
     () => credits.filter(isOpenCredit).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
@@ -63,12 +69,28 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
   const whatsapp = whatsAppHref(phone);
   const location = customer?.location || summary?.hubName;
 
+  // Flagging opens a review (reason and advised action). An old flag with no review behind it can only be removed.
   const handleFlag = async (credit: SaleCreditRecord) => {
+    if (!credit.flagged) {
+      setFlagTarget(credit);
+      return;
+    }
     try {
       await flagCredit.mutateAsync({ creditId: credit.id });
-      toast.success(credit.flagged ? 'Flag removed.' : 'Flagged for review.');
-    } catch {
-      toast.error('Could not update flag.');
+      toast.success('Flag removed.');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not remove the flag.');
+    }
+  };
+
+  const handleWriteOff = async () => {
+    if (!writeOffTarget) return;
+    try {
+      await writeOffCredit.mutateAsync({ creditId: writeOffTarget.id });
+      toast.success(`${fmtExact(writeOffTarget.amountOwed)} written off. The item is cleared.`);
+      setWriteOffTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not write off the balance.');
     }
   };
 
@@ -158,6 +180,9 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
                       onExtend={() => setExtendCredit(credit)}
                       onFlag={() => handleFlag(credit)}
                       flagging={flagCredit.isPending}
+                      onWriteOff={() => setWriteOffTarget(credit)}
+                      canFlag={can('credits.view')}
+                      onViewReview={credit.reviewId ? () => setReviewId(credit.reviewId ?? null) : undefined}
                     />
                   ))}
                 </ul>
@@ -191,7 +216,20 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
 
       {/* Forms sit above the drawer and are non-dismissible (Escape and backdrop do nothing). */}
       {paymentCredit && <RecordPaymentForm credit={paymentCredit} onClose={() => setPaymentCredit(null)} />}
+      {flagTarget && <FlagCreditForm credit={flagTarget} onClose={() => setFlagTarget(null)} />}
+      <CreditReviewDrawer reviewId={reviewId} onClose={() => setReviewId(null)} />
       {extendCredit && <ExtendDueDateForm credit={extendCredit} onClose={() => setExtendCredit(null)} />}
+      {writeOffTarget && (
+        <ConfirmDialog
+          title={`Write off ${fmtExact(writeOffTarget.amountOwed)}?`}
+          message={`This clears the ${fmtExact(writeOffTarget.amountOwed)} left on ${creditProductLabel(writeOffTarget)} without a payment and marks it cleared. The write-off is saved in the item's history and the audit trail under your name.`}
+          confirmLabel="Write off balance"
+          tone="default"
+          busy={writeOffCredit.isPending}
+          onCancel={() => setWriteOffTarget(null)}
+          onConfirm={handleWriteOff}
+        />
+      )}
       {showGeneralPayment && (
         <GeneralRepaymentForm
           customerId={customerId}

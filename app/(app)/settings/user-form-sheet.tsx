@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { useCreateAgent, useUpdateAgent } from '@/hooks/use-queries';
 import { HAS_API } from '@/lib/require-api';
@@ -54,8 +55,12 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
   const [hubIds, setHubIds] = useState<string[]>(start.chosen);
   const [primary, setPrimary] = useState<string | undefined>(start.primary);
   const [locationNote, setLocationNote] = useState<string | undefined>();
+  const [restriction, setRestriction] = useState<string[] | null>(initial.restrictedHubIds ?? null);
+  const [restrictionTouched, setRestrictionTouched] = useState(false);
   const changeRole = (role: string) => {
     patch({ role });
+    setRestriction(null);
+    setRestrictionTouched(true);
     // A cashier keeps one location: the primary.
     const next = locationsForRole(isPosRoleSelection(role), hubIds, primary);
     setHubIds(next.hubIds);
@@ -97,6 +102,7 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
           username: editingUser.username,
           phone: editingUser.phone || '',
           ...(roleId ? { role_id: roleId } : {}),
+          ...(restrictionTouched ? { restricted_hub_ids: restriction } : {}),
           ...(hubId === undefined ? {} : { hub_id: hubId, hub_ids: finalHubIds }),
         });
         toast.success('User saved.');
@@ -111,6 +117,7 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
           username: editingUser.username,
           phone: editingUser.phone || '',
           role_id: roleId,
+          restricted_hub_ids: restriction,
           hub_id: hubId,
           ...(hubId === undefined ? {} : { hub_ids: finalHubIds }),
         });
@@ -133,6 +140,10 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
     .map((r) => ({ value: roleLabel(r), label: roleLabel(r) }));
   const adminRole = isAdminRole(editingUser.role ?? '');
   const previewKey = resolveRoleId(apiRoles, editingUser.role ?? '') ?? '';
+  const selectedRole = apiRoles.find((role) => role._id === previewKey);
+  const roleAllowsAll = (rolePerms[previewKey] ?? []).includes('settings.view_all_hubs');
+  const canRestrict = canSwitchHubs && !adminRole && !isPosRoleSelection(editingUser.role) && (roleAllowsAll || !!selectedRole?.hub_scope_ids);
+  const restrictableIds = new Set(activeHubs.filter((hub) => roleAllowsAll || selectedRole?.hub_scope_ids?.includes(hub.id)).map((hub) => hub.id));
   const preview = PERMISSION_GROUPS.map((group) => {
     const groupPerms = group.permissions.map((p) => p.key);
     const count = countGroupPermissions(groupPerms, rolePerms[previewKey] || []);
@@ -140,7 +151,7 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
   }).filter((g) => g.count > 0);
   const draft = finalAssignment({ adminRole, isPosRole: isPosRoleSelection(editingUser.role), original: originalHubIds, chosen: hubIds, editable: editableHubIds, primary });
   const locationProblem = validateUserLocations({ isAdminRole: adminRole, isPosRole: isPosRoleSelection(editingUser.role), hubIds: draft.hubIds, primary: draft.primary });
-  const missing = !editingUser.name?.trim() ? 'Enter a name' : !editingUser.email?.trim() ? 'Enter an email' : locationProblem;
+  const missing = !editingUser.name?.trim() ? 'Enter a name' : !editingUser.email?.trim() ? 'Enter an email' : locationProblem ?? (restrictionTouched && restriction?.length === 0 ? 'Choose at least one location' : null);
 
   return (
     <FormSheet
@@ -202,6 +213,25 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
             )}
           </>
         ))}
+        {canRestrict && (
+          <div className="space-y-2">
+            <label htmlFor={`${formId}-restrict`} className="flex items-center gap-2 text-sm">
+              <Checkbox id={`${formId}-restrict`} checked={restriction !== null} onCheckedChange={(checked) => {
+                setRestrictionTouched(true);
+                setRestriction(checked ? [] : null);
+              }} />
+              Restrict which locations this user can access
+            </label>
+            {restriction === null ? (
+              <p className="text-xs text-muted-foreground">This user inherits the role’s hub access.</p>
+            ) : (
+              <LocationsPicker hubs={hubs} editableIds={restrictableIds} value={restriction} onChange={(ids) => {
+                setRestrictionTouched(true);
+                setRestriction(ids);
+              }} idPrefix={`${formId}-restriction`} />
+            )}
+          </div>
+        )}
         {isPosRoleSelection(editingUser.role) && (
           <p className="text-xs text-muted-foreground">This person signs in on the POS till with a 4-digit PIN. The PIN is emailed and is not a Sales-OS password.</p>
         )}

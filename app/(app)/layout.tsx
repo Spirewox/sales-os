@@ -2,11 +2,12 @@
 
 import { useAuth } from '@/contexts/auth-context';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { MobileTopBar, Sidebar } from '@/components/layout/sidebar';
 import { BrandLoader } from '@/components/brand';
 import { CrmNotificationsProvider } from '@/contexts/crm-notifications-context';
 import { HubContextProvider } from '@/contexts/hub-context';
+import { Assistant } from '@/components/assistant/assistant';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, user, loading } = useAuth();
@@ -39,6 +40,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <main className="min-w-0 flex-1 overflow-y-auto bg-background p-4 md:p-8 lg:p-10">{children}</main>
           </div>
         </div>
+        {/* Bola, the helper in the corner; reads the URL, so it waits for it. */}
+        <Suspense fallback={null}>
+          <Assistant />
+        </Suspense>
       </HubContextProvider>
     </CrmNotificationsProvider>
   );

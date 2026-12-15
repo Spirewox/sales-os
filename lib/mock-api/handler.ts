@@ -9,13 +9,16 @@ import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
 import { currentMockUser } from '@/lib/mock-auth';
 import { hubInScope } from './scope';
 import * as db from './data';
+import { createReviewStore } from './credit-reviews';
 import { kitchenJobList, kitchenJobs } from './kitchen-fixtures';
 import { archiveProduct, filterProducts, restoreProduct } from './products';
 import { customerSearchFields, saveCustomer } from './customers';
 import { filterUsers, saveUser } from './users';
 import { buildReport } from './reports';
 import { deleteSavedReport, saveReport, updateSavedReport } from './saved-reports';
-import { mockFieldValues, runMockExplore, type ExploreBody } from './explore';
+import { mockFieldValues, runMockExplore, type ExploreBody, type ExploreContext } from './explore';
+import { askInThread, createAskStore, getThread, listThreads, updateThread } from './ask';
+import { mockAssistantHelp } from './assistant';
 import { DATASETS } from '@/lib/explore';
 import type { SavedReport } from '@/lib/reports';
 import { checkProductCommission, checkSale, checkStockMove, partnerStatements, recordStatementPayment, saveSupplier } from './partners';
@@ -36,6 +39,11 @@ import { loadShared, saveShared } from './shared-store';
 
 /** Saved reports for this browser session (the signed-in persona's own). */
 const savedReports: SavedReport[] = [];
+/** Ask threads for this browser session, kept in memory until a reload. */
+const askStore = createAskStore();
+// Flagged-credit reviews, kept in memory with the sample credits.
+const creditReviews = createReviewStore(db.credits as never);
+const reviewer = () => { const u = currentMockUser(); return { id: u.id, name: u.name, role: u.role }; };
 
 const { NOW, DAY } = db;
 
@@ -533,7 +541,7 @@ const GET_ROUTES: Route[] = [
   })],
   [/^dashboard\/sales-summary$/, (_m, q) => dashboardSalesSummary(q)],
   [/^dashboard\/revenue-by-category$/, (_m, q) => revenueByCategory(q)],
-  [/^analytics\/overview$/, (_m, q) => ok(analyticsOverview(q))],
+  [/^analytics\/overview$/, (_m, q) => ok({ ...analyticsOverview(q), updated_at: new Date().toISOString() })],
   [/^analytics\/reports\/saved$/, () => ok(savedReports)],
   [/^analytics\/reports\/([^/]+)$/, (m, q) => ok(buildReport(m[1], db, { inRange: (d) => inRange(d, q), inScope: (h) => inScope(q, h), now: NOW, periodEnd: periodEnd(q) }))],
   [/^customers$/, (_m, q) => customerList(q)],
@@ -588,6 +596,8 @@ const GET_ROUTES: Route[] = [
   }],
   [/^suppliers\/([^/]+)$/, (m) => db.suppliers.find((s) => s._id === m[1]) ?? db.suppliers[0]],
   [/^credits\/summary$/, (_m, q) => creditSummary(q)],
+  [/^credit-reviews$/, (_m, q) => creditReviews.list(q, reviewer())],
+  [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
   [/^credits$/, (_m, q) => ok(db.credits.filter((c) => !q.get('customer_id') || c.customer_id === q.get('customer_id')))],
   [/^credits\/([^/]+)$/, (m) => ok(db.credits.find((c) => c.id === m[1]) ?? null)],
   [/^feedbacks$/, (_m, q) => ok(db.feedbacks.filter((f) => !q.get('status') || f.status === q.get('status')))],
@@ -599,6 +609,10 @@ const GET_ROUTES: Route[] = [
     const { rows: page, meta } = paginate(rows, q, 25);
     return ok({ items: page, pagination: meta, summary: { total: rows.length, bulk: 0, sales: rows.filter((l) => l.entity_type === 'Sale').length, inventory: 0, customers: rows.filter((l) => l.entity_type === 'Customer').length } });
   }],
+  [/^kitchen\/recipes$/, () => ok([
+    { _id: 'rec_noodles', name: 'Noodles', category: 'Mains', yield_qty: 40, yield_unit: 'Portion', lines: [], notes: '', archived: false, batch_cost: 52_000, cost_per_portion: 1_300, price_at_100_markup: 2_600 },
+    { _id: 'rec_akara', name: 'Akara and Custard', category: 'Breakfast', yield_qty: 60, yield_unit: 'scoops', lines: [], notes: '', archived: false, batch_cost: 30_000, cost_per_portion: 500, price_at_100_markup: 1_000 },
+  ])],
   [/^kitchen\/jobs$/, (_m, q) => kitchenJobList(q)],
   [/^kitchen\/jobs\/([^/]+)$/, (m) => ok(kitchenJobs().find((j) => j._id === m[1]) ?? null)],
   [/^kitchen\/jobs\/([^/]+)\/events$/, (m) => ok([{ _id: `ev-${m[1]}`, job: m[1], at: new Date().toISOString(), by: 'u-1', by_name: 'Ada', type: 'create', text: 'Job created', data: null }])],
@@ -732,6 +746,30 @@ function portalUsersRoute(method: string, path: string, body: unknown): { status
 function route(method: string, path: string, q: URLSearchParams, body: unknown): { status: number; data: unknown } {
   const portal = portalRoute(method, path, q, body) ?? portalUsersRoute(method, path, body) ?? offersRoute(method, path, q, body);
   if (portal) return portal;
+  // Ask: agent-shaped answers from the sample sales, and the persona's saved threads (no model called).
+  if (path === 'insights/ask' || path.startsWith('insights/ask/') || path === 'insights/assistant') {
+    const u = currentMockUser();
+    const asker = { id: u.id, name: u.name, permissions: u.permissions, isAdmin: u.roleName === 'company_admin' };
+    const notFound = { status: 404, data: { message: 'Thread not found' } };
+    // Bola: help and greetings without data; data questions go on to the Ask answer, in a saved thread.
+    if (method === 'post' && path === 'insights/assistant') {
+      const help = mockAssistantHelp(String((body as { question?: unknown } | null)?.question ?? ''), u.permissions);
+      if (help) return { status: 200, data: ok({ ...help, thread_id: '' }) };
+    }
+    if (method === 'post' && (path === 'insights/ask' || path === 'insights/assistant')) {
+      const b = (body ?? {}) as Record<string, unknown>;
+      const scope = new URLSearchParams(['hub_id', 'period', 'date_from', 'date_to'].flatMap((k) => (typeof b[k] === 'string' ? [[k, b[k] as string]] : [])));
+      const ctx: ExploreContext = { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h ?? undefined) };
+      return { status: 200, data: ok(askInThread(askStore, db, asker, b, ctx, new Date().toISOString())) };
+    }
+    if (method === 'get' && path === 'insights/ask/threads') {
+      const list = listThreads(askStore, asker, q);
+      return list ? { status: 200, data: ok(list) } : { status: 403, data: { message: 'Only a company admin can see everyone\'s questions' } };
+    }
+    const id = path.match(/^insights\/ask\/threads\/([^/]+)$/)?.[1];
+    if (id && method === 'get') { const t = getThread(askStore, asker, id); return t ? { status: 200, data: ok(t) } : notFound; }
+    if (id && method === 'patch') { const t = updateThread(askStore, asker, id, (body ?? {}) as { archived?: boolean; title?: string }); return t ? { status: 200, data: ok(t) } : notFound; }
+  }
   if (method === 'get') {
     for (const [re, fn] of GET_ROUTES) {
       const m = path.match(re);
@@ -741,15 +779,29 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     return { status: 200, data: ok([], { meta: { page: 1, limit: 20, total: 0, totalPages: 1, hasMore: false } }) };
   }
   if (path === 'auth/login') return { status: 200, data: ok({ ...currentMockUser() }) };
+  // Flagged-credit reviews: read one, raise, decide, withdraw.
+  if (path.startsWith('credit-reviews/') || path === 'credit-reviews') {
+    const one = path.match(/^credit-reviews\/([^/]+)$/);
+    if (method === 'get' && one) return creditReviews.get(one[1], reviewer());
+    if (method === 'post' && path === 'credit-reviews') return creditReviews.raise((body ?? {}) as never, reviewer());
+    const act = path.match(/^credit-reviews\/([^/]+)\/(decide|cancel)$/);
+    if (method === 'post' && act) return act[2] === 'decide' ? creditReviews.decide(act[1], (body ?? {}) as never, reviewer()) : creditReviews.cancel(act[1], reviewer());
+  }
   if (path === 'pos/live-ticket') return { status: 200, data: ok(null) };
   // Explore Build: the Sales dataset over the sample sales, for the period and location in the body.
-  if (method === 'post' && (path === 'insights/explore/query' || path === 'insights/explore/field-values')) {
-    const b = (body ?? {}) as ExploreBody & { field?: string } & Record<string, unknown>;
+  if (method === 'post' && (path === 'insights/explore/query' || path === 'insights/explore/query-many' || path === 'insights/explore/field-values')) {
+    const b = (body ?? {}) as ExploreBody & { field?: string; measures?: string[] } & Record<string, unknown>;
     const scope = new URLSearchParams(['hub_id', 'period', 'date_from', 'date_to'].flatMap((k) => (typeof b[k] === 'string' ? [[k, b[k] as string]] : [])));
-    if (path === 'insights/explore/field-values') return { status: 200, data: ok({ values: mockFieldValues(db, { dataset: b.dataset, field: b.field ?? '' }, { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h) }) }) };
-    const res = runMockExplore(db, b, { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h) });
+    const ctx: ExploreContext = { inRange: (d) => inRange(d, scope), inScope: (h) => inScope(scope, h ?? undefined) };
+    if (path === 'insights/explore/field-values') return { status: 200, data: ok({ values: mockFieldValues(db, { dataset: b.dataset, field: b.field ?? '' }, ctx) }) };
     const ds = DATASETS.find((d) => d.key === b.dataset);
-    return { status: 200, data: ok({ ...res, measureLabel: ds?.measures.find((m) => m.key === b.measure)?.label ?? '', groupLabel: ds?.fields.find((f) => f.key === b.groupBy)?.label ?? '' }) };
+    const answer = (measure: string) => ({
+      ...runMockExplore(db, { ...b, measure }, ctx),
+      measureLabel: ds?.measures.find((m) => m.key === measure)?.label ?? '',
+      groupLabel: ds?.fields.find((f) => f.key === b.groupBy)?.label ?? '',
+    });
+    if (path === 'insights/explore/query-many') return { status: 200, data: ok((b.measures ?? []).map(answer)) };
+    return { status: 200, data: ok(answer(b.measure)) };
   }
   // Saved reports: one person's Explore queries, kept by name until a reload.
   if (method === 'post' && path === 'analytics/reports/saved') {
@@ -869,8 +921,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
     try { body = JSON.parse(body); } catch { /* keep string */ }
   }
   const method = (config.method ?? 'get').toLowerCase();
-  // Small delay so loading states are visible but brief.
-  await new Promise((r) => setTimeout(r, 150 + Math.random() * 200));
+  // Small delay so loading states are visible but brief. Ask takes a little longer, like the agent.
+  await new Promise((r) => setTimeout(r, path === 'insights/ask' ? 1_500 : 150 + Math.random() * 200));
   const store = typeof localStorage === 'undefined' ? null : localStorage;
   if (store) loadShared(db, store, lagosDay());
   const res = route(method, path.replace(/\/$/, ''), q, body);

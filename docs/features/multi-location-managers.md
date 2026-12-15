@@ -1,14 +1,15 @@
 # Multi-location managers
 
-A user who isn't a Company Admin can be given several locations. They switch between those locations, or look at
-**All my locations** together, on every screen, the way an admin switches between all locations.
+Roles define which hubs their users can access. A user can switch between the locations available to them or view them together with **All my locations**.
 
 Plan: [2026-11-26-multi-location-managers.md](../superpowers/plans/2026-11-26-multi-location-managers.md). Built as planned.
 
 ## What a person sees
 
+- **Settings → Roles → Hub access** lets a company-wide role administrator choose **All hubs**, **Selected hubs**, or **Use user assignments**. Company Admin keeps company-wide access. Cashiers keep one location.
 - **Settings → Users → a user's form:**
   - **Locations**: a checklist of hubs, each followed by its RSPs, for roles that may hold several.
+  - When the role has a hub scope, the user inherits it by default. An optional restriction limits the user to a subset of that role’s locations.
   - **Primary location**: one of the chosen locations, "used for their till PIN and as the default in forms".
   - A **cashier** (POS role) keeps one **Location**: their till PIN is tied to it.
   - Locations the editor can't see are shown locked and kept as they are when the form is saved.
@@ -17,7 +18,7 @@ Plan: [2026-11-26-multi-location-managers.md](../superpowers/plans/2026-11-26-mu
   still sees **All locations**.
 - **"All my locations"** sends no `hub_id`; the server limits results to the user's visible locations. Every page that
   follows the location switcher works this way, Analytics and Reports included.
-- Approving and fulfilling stock requests is allowed at any of the user's visible locations.
+- Users with the appropriate permissions can approve and fulfil stock requests at their assigned or explicitly selected locations. Child RSPs inherited from a parent hub are available for reading.
 
 ## Rules
 
@@ -32,10 +33,12 @@ Plan: [2026-11-26-multi-location-managers.md](../superpowers/plans/2026-11-26-mu
 
 | Item | Shape and behaviour |
 |------|---------------------|
+| Role record | `hub_scope_ids` stores the selected location IDs. `settings.view_all_hubs` gives access to the whole company. Existing roles keep using user assignments until a role scope is configured. |
+| User restriction | `restricted_hub_ids` narrows eligible roles. An omitted or null restriction inherits the role’s hub access. |
 | User record | `hub_ids: string[]` (assigned, at least 1 for non-admin roles) and `hub_id` (primary, one of `hub_ids`). |
 | `POST users`, `PATCH users/:id` | Accept `hub_ids` and `hub_id`. 400 "Choose at least one location." when empty; 400 "The primary location must be one of the chosen locations."; 400 "A cashier works at one location." for a POS role with more than one. A caller may only add or remove locations in their own visible set (403); locations outside it that the save leaves unchanged must be accepted. |
 | `GET users` | Each user gains `hubs: { _id: string; hub_name: string }[]`. `hub_id=` matches users assigned to that hub. |
-| `GET auth/whoami` | `visible_hub_ids` = assigned hubs plus their child RSPs. `data_scope` stays `hub`. |
+| `GET auth/whoami` | `visible_hub_ids` reflects the effective role or user location scope, including active child RSPs where applicable. A restricted user has `data_scope: hub`. |
 | Every scoped list and metric | With no `hub_id`, limit to `visible_hub_ids`. With a `hub_id` outside it, 403. |
 
 ## Mock mode

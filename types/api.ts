@@ -115,6 +115,7 @@ export interface ApiCreditRecord {
   extension_count: number;
   flagged?: boolean;
   flag_reason?: string;
+  review_id?: string | null;
   payments: ApiCreditPayment[];
   due_date_extensions: ApiDueDateExtension[];
 }
@@ -441,6 +442,7 @@ export interface ApiSupplierIssue {
 
 export interface ApiAgentUser {
   _id: string;
+  restricted_hub_ids?: string[] | null;
   full_name: string;
   email: string;
   username?: string;
@@ -463,6 +465,7 @@ export interface ApiUsersListResponse {
 
 export interface ApiRole {
   _id: string;
+  hub_scope_ids?: string[] | null;
   name: string;
   label: string;
   description?: string;
@@ -524,6 +527,11 @@ export interface ApiAuditLog {
   entity_id?: string;
   details: string;
   category?: string;
+  inventory_update?: {
+    sku: string;
+    product_name: string;
+    changes: { field: string; before: string | number | boolean | null; after: string | number | boolean | null }[];
+  };
   bulk_upload?: {
     domain?: string;
     import_type?: string;
@@ -536,6 +544,7 @@ export interface ApiAuditLog {
     result_count?: number;
     rows_truncated?: boolean;
     results_truncated?: boolean;
+    import_progress?: { imported_so_far?: number; failed_so_far?: number };
   };
   hub?: string | { hub_name?: string };
 }
@@ -643,6 +652,8 @@ export interface DashboardMetricsData {
 }
 
 export interface AnalyticsOverviewData {
+  /** When the server worked these figures out (they may come from its cache). */
+  updated_at?: string;
   sales: {
     monthlyTrend: { key?: string; month: string; revenue: number; orders: number }[];
     weeklyTrend: { key?: string; month: string; revenue: number; orders: number }[];

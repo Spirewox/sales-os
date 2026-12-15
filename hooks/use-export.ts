@@ -19,6 +19,7 @@ export type UseExportOptions<T> = {
   /** The filters in force, in words (see filterLabels), printed at the top of the PDF. Read when the export runs. */
   filters?: string[] | (() => string[]);
   disabled?: boolean;
+  downloadXlsx?: () => Promise<void>;
   /** The filter the screen applies in the browser, run once every page is fetched. */
   select?: (rows: T[]) => T[];
   /** Rows per request, for APIs that cap it (default 200). */
@@ -46,7 +47,7 @@ const MIME: Record<ExportFormat, string> = {
  * Export the rows the list's filters match as Excel, CSV or PDF. `menu` is the visible Export
  * button for the filter bar's `trailing` slot.
  */
-export function useExport<T>({ module, title, noun, columns, filters, fetchPage, fetchCursor, select, pageSize, disabled }: UseExportOptions<T>) {
+export function useExport<T>({ module, title, noun, columns, filters, fetchPage, fetchCursor, select, pageSize, disabled, downloadXlsx }: UseExportOptions<T>) {
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
@@ -57,6 +58,11 @@ export function useExport<T>({ module, title, noun, columns, filters, fetchPage,
     const toastId = toast.loading(`Preparing ${noun.many}…`);
     void (async () => {
       try {
+        if (format === 'xlsx' && downloadXlsx) {
+          await downloadXlsx();
+          toast.success('Excel export downloaded.', { id: toastId });
+          return;
+        }
         const { rows, capped } = await collectExportRows({ fetchPage, fetchCursor, select, pageSize });
         const now = new Date();
         const name = exportFilename(module, now, format);

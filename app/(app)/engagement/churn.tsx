@@ -19,6 +19,7 @@ import { CustomerDetailPanel, CustomerDrawer } from '../customers/customer-detai
 import { hasPhone, recordSaleHref, whatsappHref } from '../customers/customer-links';
 import { LOYALTY_OPTIONS, activityLabel, churnColumns, type ChurnActivity } from './churn-columns';
 import { logFeedbackHref } from './interaction-utils';
+import { CONTACT_FILTER_OPTIONS, CONTACT_QUIET_DAYS, contactedRecently, matchesContactFilter, parseContactFilter, type ContactFilter } from '@/lib/churn-contact';
 
 // RowAction has no target prop yet; WhatsApp must open in a new tab so the app stays open.
 const ROW_LINK = 'inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-2.5 text-xs font-medium whitespace-nowrap transition-colors hover:bg-muted [&_svg]:size-3.5';
@@ -33,6 +34,9 @@ export default function Churn() {
   // ?activity= is linked from the customer drawer ("At Risk" / "Dormant").
   const activity = parseActivity(get('activity'));
   const setActivity = (a: ChurnActivity) => set({ activity: a === 'All' ? null : a });
+  // Contacted customers stay on the list but leave the default view for a while (lib/churn-contact).
+  const contact = parseContactFilter(get('contact'));
+  const setContact = (c: ContactFilter) => set({ contact: c === 'needs' ? null : c });
   const [loyalty, setLoyalty] = useState<string>('All');
   const [search, setSearch] = useState('');
   const [openCustomerId, setOpenCustomerId] = useState<string | null>(null);
@@ -60,12 +64,15 @@ export default function Churn() {
     atRisk: all.filter((r) => r.activity === 'At Risk').length,
     dormant: all.filter((r) => r.activity === 'Dormant').length,
     ltv: all.reduce((sum, r) => sum + (r.ltv || 0), 0),
+    contacted: all.filter((r) => contactedRecently(r)).length,
   }), [all]);
-  const rows = useMemo(
+  const beforeContact = useMemo(
     () => all.filter((r) => (activity === 'All' || r.activity === activity)
       && (!search.trim() || [r.name, r.company, r.phone, r.hub].some((f) => f?.toLowerCase().includes(search.trim().toLowerCase())))),
     [all, activity, search],
   );
+  const rows = useMemo(() => beforeContact.filter((r) => matchesContactFilter(r, contact)), [beforeContact, contact]);
+  const hiddenContacted = contact === 'needs' ? beforeContact.length - rows.length : 0;
 
   if (!can('customers.view')) {
     return <div className="p-8 text-sm text-muted-foreground">You do not have permission to view customer engagement.</div>;
@@ -78,12 +85,14 @@ export default function Churn() {
   const chips: FilterChip[] = [
     ...(search.trim() ? [{ key: 'q', label: `"${search.trim()}"`, onRemove: () => setSearch('') }] : []),
     ...(activity !== 'All' ? [{ key: 'activity', label: activityLabel(activity), onRemove: () => setActivity('All') }] : []),
+    ...(contact !== 'needs' ? [{ key: 'contact', label: CONTACT_FILTER_OPTIONS.find((o) => o.value === contact)!.label, onRemove: () => setContact('needs') }] : []),
     ...(loyalty !== 'All' ? [{ key: 'loyalty', label: loyalty, onRemove: () => setLoyalty('All') }] : []),
     ...(hubScope.canSwitchHubs && hubScope.filterHub !== 'All' ? [{ key: 'hub', label: hubScope.filterHub, onRemove: () => hubScope.setFilterHub('All') }] : []),
   ];
   const clearAll = () => {
     setSearch('');
     setActivity('All');
+    setContact('needs');
     setLoyalty('All');
     if (hubScope.canSwitchHubs) hubScope.setFilterHub('All');
   };
@@ -91,6 +100,7 @@ export default function Churn() {
   const resultLabel = loading ? 'Loading customers…' : (
     <>
       {plural(rows.length, 'customer')}
+      {hiddenContacted > 0 && <>, {formatCount(hiddenContacted)} contacted in the last {CONTACT_QUIET_DAYS} days not shown</>}
       {data?.summaryUpdatedAt && (
         <>, summary updated <time dateTime={data.summaryUpdatedAt}>{formatDateTime(data.summaryUpdatedAt)}</time>{data.summaryStale && ', updates pending'}</>
       )}
@@ -103,7 +113,7 @@ export default function Churn() {
         loading={loading}
         label="Churn figures"
         cells={[
-          { label: 'Off cadence', value: formatCount(all.length), detail: 'Buying later than usual', onClick: () => setActivity('All'), active: activity === 'All' },
+          { label: 'Off cadence', value: formatCount(all.length), detail: totals.contacted ? `Buying later than usual, ${formatCount(totals.contacted)} contacted recently` : 'Buying later than usual', onClick: () => setActivity('All'), active: activity === 'All' },
           { label: 'At risk', value: formatCount(totals.atRisk), tone: totals.atRisk > 0 ? 'warning' : 'default', detail: 'Past their usual gap', onClick: () => setActivity(activity === 'At Risk' ? 'All' : 'At Risk'), active: activity === 'At Risk' },
           { label: 'Dormant', value: formatCount(totals.dormant), tone: totals.dormant > 0 ? 'danger' : 'default', detail: 'Over 3 times their usual gap', onClick: () => setActivity(activity === 'Dormant' ? 'All' : 'Dormant'), active: activity === 'Dormant' },
           { label: 'Lifetime value at stake', value: formatMoneyShort(totals.ltv), detail: 'Total spent by these customers' },
@@ -121,6 +131,13 @@ export default function Churn() {
               onChange={(v) => setActivity(parseActivity(v))}
               className="h-9 w-auto min-w-36"
               options={[{ value: 'All', label: 'All activity' }, { value: 'At Risk', label: 'At risk' }, { value: 'Dormant', label: 'Dormant' }]}
+            />
+            <FilterSelect
+              ariaLabel="Contact"
+              value={contact}
+              onChange={(v) => setContact(parseContactFilter(v))}
+              className="h-9 w-auto min-w-40"
+              options={CONTACT_FILTER_OPTIONS}
             />
           </>
         )}
@@ -148,7 +165,7 @@ export default function Churn() {
         loading={isFetching && !data}
         onRowClick={openRow}
         defaultSort={{ id: 'daysSince', dir: 'desc' }}
-        resetPageKey={`${activity}|${loyalty}|${search}|${hubScope.filterHub}`}
+        resetPageKey={`${activity}|${contact}|${loyalty}|${search}|${hubScope.filterHub}`}
         rowActions={(r) => {
           const phone = hasPhone(r.phone) ? r.phone : null;
           return (
@@ -175,8 +192,10 @@ export default function Churn() {
         ) : (
           <EmptyState
             size="compact"
-            title="No off-cadence customers"
-            description={chips.length > 0 ? 'Nobody matches these filters.' : 'Every customer is buying on their usual cadence.'}
+            title={hiddenContacted > 0 ? 'No one needs contact' : 'No off-cadence customers'}
+            description={hiddenContacted > 0
+              ? `Everyone here was contacted in the last ${CONTACT_QUIET_DAYS} days. Pick Contacted recently to see them.`
+              : chips.length > 0 ? 'Nobody matches these filters.' : 'Every customer is buying on their usual cadence.'}
             action={chips.length > 0 ? <button type="button" onClick={clearAll} className="text-sm font-medium text-primary hover:underline">Clear filters</button> : undefined}
           />
         )}

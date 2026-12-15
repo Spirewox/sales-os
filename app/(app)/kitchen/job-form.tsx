@@ -11,7 +11,7 @@ import type { KitchenMode } from '@/lib/kitchen-costing';
 import { isEditableStage, MODE_LABELS, type KitchenJob, type KitchenJobInput, type KitchenLabourLine, type KitchenOverheadLine } from '@/lib/kitchen-types';
 import { btnGhost, btnSecondary } from './kitchen-ui';
 import { useJobCosting } from './use-job-costing';
-import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MenuFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
+import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MAX_PER_UNIT, MenuFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
 
 export type JobFormMode = 'new' | 'quick' | 'edit';
 
@@ -139,16 +139,22 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
     const rest: KitchenJobInput = { ...input };
     delete rest.hub_id;
     const out: KitchenJobInput = { ...rest, due_at: input.due_at || null };
+    // "Add labour" and "Add cost" start a blank row; one left blank is dropped, not sent (the API needs a role or name).
+    if (input.overheads) out.overheads = input.overheads.filter((o) => o.name?.trim());
+    if (input.labour) out.labour = input.labour.filter((l) => l.role?.trim());
     if (!canCosts) {
       // Without cost access the API keeps stored unit costs and rates; never send blanks over them.
-      out.overheads = input.overheads?.map((o) => ({ name: o.name, qty: o.qty, per: o.per }));
-      out.labour = input.labour?.map((l) => ({ role: l.role, people: l.people, days: l.days }));
+      out.overheads = out.overheads?.map((o) => ({ name: o.name, qty: o.qty, per: o.per }));
+      out.labour = out.labour?.map((l) => ({ role: l.role, people: l.people, days: l.days }));
     }
     if (quick) out.bill_lines = (input.bill_lines ?? []).filter((b) => b.desc.trim() && b.qty > 0);
     return mode === 'edit' ? out : { ...out, hub_id: hubId };
   };
 
-  const confirmBlocker = noOutlet
+  const tooMuch = !quick && (input.menu ?? []).some((m) => (m.per_unit ?? 0) > MAX_PER_UNIT);
+  const confirmBlocker = tooMuch
+    ? `Each dish can have up to ${MAX_PER_UNIT.toLocaleString('en-NG')} ${MODE_LABELS[input.mode ?? 'packs'].per}. Check the amounts.`
+    : noOutlet
     ? 'Add an outlet (Settings › Hubs) before taking kitchen jobs.'
     : !(ticket.total > 0) ? 'Add a menu or dishes with a price first.' : !input.customer_name?.trim() && !input.customer_id ? 'Add the customer first.' : null;
 
@@ -186,11 +192,11 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const secondary = (
     <span className="flex flex-wrap items-center gap-2">
       {mode === 'edit' ? (
-        isDraftish && <button type="button" className={btnSecondary} disabled={saving} onClick={() => void save('draft')}>Save changes</button>
+        isDraftish && <button type="button" className={btnSecondary} disabled={saving || tooMuch} onClick={() => void save('draft')}>Save changes</button>
       ) : (
         <>
-          <button type="button" className={btnGhost} disabled={saving || noOutlet} onClick={() => void save('draft')}>Save draft</button>
-          {!quick && <button type="button" className={btnSecondary} disabled={saving || noOutlet || !(ticket.total > 0)} onClick={() => void save('quote')}>Save as quote</button>}
+          <button type="button" className={btnGhost} disabled={saving || noOutlet || tooMuch} onClick={() => void save('draft')}>Save draft</button>
+          {!quick && <button type="button" className={btnSecondary} disabled={saving || noOutlet || tooMuch || !(ticket.total > 0)} onClick={() => void save('quote')}>Save as quote</button>}
         </>
       )}
     </span>

@@ -10,7 +10,7 @@ export type ScopeInput = { isGlobal: boolean; hubId: string | null; visibleHubId
 export function visibleHubs(hubs: Hub[], scope: ScopeInput): Hub[] {
   const active = hubs.filter((h) => h.isActive);
   if (scope.isGlobal) return active;
-  if (scope.visibleHubIds?.length) {
+  if (scope.visibleHubIds !== undefined) {
     const visible = new Set(scope.visibleHubIds);
     return active.filter((h) => visible.has(h.id));
   }

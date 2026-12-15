@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Bell, Lock, Mail, MonitorSmartphone } from 'lucide-react';
+import { Bell, CalendarDays, Lock, Mail, MonitorSmartphone } from 'lucide-react';
 import { axiosGet, axiosPatch } from '@/lib/api';
 import { disablePush, enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { PUSH_TEXT } from '@/contexts/crm-notifications-context';
 import { Switch } from '@/components/ui/switch';
 
-type Prefs = { email: 'off' | 'critical' | 'all'; push: boolean; muted: string[]; mutable_types: string[] };
+type Prefs = { email: 'off' | 'critical' | 'all'; push: boolean; muted: string[]; summaries: boolean; mutable_types: string[] };
 
 export const PREFS_KEY = ['crm-notification-prefs'];
 
@@ -23,6 +23,8 @@ function normalizePrefs(raw: unknown): Prefs {
     email: EMAIL_MODES.includes(r.email as Prefs['email']) ? (r.email as Prefs['email']) : 'off',
     push: r.push === true,
     muted: strings(r.muted),
+    // Summary emails are on unless turned off.
+    summaries: r.summaries !== false,
     mutable_types: strings(r.mutable_types),
   };
 }
@@ -34,6 +36,7 @@ const TYPES: Record<string, { label: string; hint: string }> = {
   quote_confirmed: { label: 'My quotes confirmed', hint: 'A quote you created was turned into an order.' },
   completed_with_balance: { label: 'Completed with money owed', hint: 'A job finished with part of the bill unpaid.' },
   bulk_job: { label: 'Imports and exports finished', hint: 'A file you uploaded or requested is ready.' },
+  credit_review: { label: 'Flagged credits', hint: 'A credit is flagged for review, or a flag you raised is decided.' },
 };
 
 function Row({ id, icon, label, hint, children }: { id: string; icon?: React.ReactNode; label: string; hint?: React.ReactNode; children: React.ReactNode }) {
@@ -121,6 +124,9 @@ export function AlertSettings() {
               <Switch checked={p.email === 'critical'} onCheckedChange={(v) => void save({ email: v ? 'critical' : 'all' })} aria-labelledby="al-email-urgent-label" aria-describedby="al-email-urgent-hint" />
             </Row>
           )}
+          <Row id="al-summaries" icon={<CalendarDays size={16} aria-hidden />} label="Daily and weekly summaries" hint="An email at 7am with the day before, and on Mondays with the week before. What it covers depends on your role.">
+            <Switch checked={p.summaries} onCheckedChange={(v) => void save({ summaries: v })} aria-labelledby="al-summaries-label" aria-describedby="al-summaries-hint" />
+          </Row>
         </div>
       </section>
 

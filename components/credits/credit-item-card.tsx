@@ -1,11 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarClock, ChevronDown, ExternalLink, Flag, Loader2, Wallet } from 'lucide-react';
+import { CalendarClock, ChevronDown, CircleSlash, ExternalLink, Flag, Loader2, Wallet } from 'lucide-react';
 import type { SaleCreditRecord } from '@/types/credits';
 import { StatusBadge } from '@/components/app';
+import { Button } from '@/components/ui/button';
+import { canWriteOffBalance } from '@/lib/credit-status';
 import { cn } from '@/lib/utils';
-import { creditProductLabel, creditTone, daysLate, fmt, formatDate, lateLabel } from './credit-utils';
+import { creditProductLabel, creditTone, daysLate, fmt, fmtExact, formatDate, lateLabel } from './credit-utils';
 
 type Props = {
   credit: SaleCreditRecord;
@@ -17,17 +19,28 @@ type Props = {
   onExtend: () => void;
   onFlag: () => void;
   flagging?: boolean;
+  /** Clears a balance under ₦1 without a payment. Shown only when the balance qualifies. */
+  onWriteOff?: () => void;
+  /** Can flag this item for review. */
+  canFlag?: boolean;
+  /** Opens the item's open review. */
+  onViewReview?: () => void;
 };
 
 const btn = 'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5';
 
 /** One credit item: summary row, inline Pay / Extend / Flag, and an expandable history. */
-export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false }: Readonly<Props>) {
+export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false, onWriteOff, canFlag = canRecordPayment, onViewReview }: Readonly<Props>) {
   const late = credit.status === 'Overdue' ? daysLate(credit.dueDate) : null;
   const paidSoFar = credit.originalAmount - credit.amountOwed;
-  const paidPct = credit.originalAmount > 0 ? Math.round((paidSoFar / credit.originalAmount) * 100) : 0;
+  const rawPct = credit.originalAmount > 0 ? Math.round((paidSoFar / credit.originalAmount) * 100) : 0;
+  // Never say 100% while something is still owed (₦0.10 left on ₦50,019 would round to 100%).
+  const paidPct = credit.amountOwed > 0 ? Math.min(rawPct, 99) : rawPct;
   const isOpen = credit.status !== 'Clear' && credit.status !== 'Voided';
   const detailsId = `credit-${credit.id}-details`;
+  // An open review pauses payments, write-offs and due-date changes until a reviewer decides.
+  const underReview = !!credit.reviewId;
+  const showWriteOff = isOpen && !underReview && canRecordPayment && !!onWriteOff && canWriteOffBalance(credit.status, credit.amountOwed);
 
   return (
     <li className={cn('overflow-hidden rounded-xl border bg-card', credit.status === 'Overdue' && 'border-destructive/40')}>
@@ -36,7 +49,8 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-sm font-medium">{creditProductLabel(credit)}</span>
             <StatusBadge tone={creditTone(credit.status)}>{credit.status}</StatusBadge>
-            {credit.flagged && <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Flagged</StatusBadge>}
+            {underReview ? <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Under review</StatusBadge>
+              : credit.flagged && <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Flagged</StatusBadge>}
             {credit.extensionCount > 0 && (
               <StatusBadge tone="neutral">{credit.extensionCount} extension{credit.extensionCount !== 1 ? 's' : ''}</StatusBadge>
             )}
@@ -51,26 +65,37 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className={cn('text-base font-semibold tabular-nums', !isOpen && 'text-primary')}>{isOpen ? fmt(credit.amountOwed) : 'Cleared'}</p>
+          <p className={cn('text-base font-semibold tabular-nums', !isOpen && 'text-primary')}>{isOpen ? fmtExact(credit.amountOwed) : 'Cleared'}</p>
           {isOpen && credit.originalAmount > 0 && <p className="text-xs tabular-nums text-muted-foreground">{paidPct}% collected</p>}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2">
-        {isOpen && canRecordPayment && (
+        {isOpen && underReview && <span className="text-xs text-muted-foreground">Payments paused while under review</span>}
+        {isOpen && !underReview && canRecordPayment && (
           <button type="button" onClick={onRecordPayment} className={cn(btn, 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10')}>
             <Wallet aria-hidden /> Pay
           </button>
         )}
-        {isOpen && canExtend && (
+        {showWriteOff && (
+          <Button variant="outline" onClick={onWriteOff} className="text-xs [&_svg]:size-3.5">
+            <CircleSlash aria-hidden /> Write off {fmtExact(credit.amountOwed)}
+          </Button>
+        )}
+        {isOpen && !underReview && canExtend && (
           <button type="button" onClick={onExtend} className={cn(btn, 'bg-background hover:bg-muted')}>
             <CalendarClock aria-hidden /> Extend
           </button>
         )}
-        {isOpen && canRecordPayment && (
-          <button type="button" onClick={onFlag} disabled={flagging} aria-pressed={!!credit.flagged} className={cn(btn, 'bg-background hover:bg-muted', credit.flagged && 'border-warning/50 text-warning')}>
+        {isOpen && underReview && onViewReview && (
+          <Button variant="outline" onClick={onViewReview} className="text-xs [&_svg]:size-3.5">
+            <Flag aria-hidden /> View review
+          </Button>
+        )}
+        {isOpen && !underReview && canFlag && (
+          <button type="button" onClick={onFlag} disabled={flagging} className={cn(btn, 'bg-background hover:bg-muted', credit.flagged && 'border-warning/50 text-warning')}>
             {flagging ? <Loader2 aria-hidden className="animate-spin" /> : <Flag aria-hidden />}
-            {credit.flagged ? 'Remove flag' : 'Flag'}
+            {credit.flagged ? 'Remove flag' : 'Flag for review'}
           </button>
         )}
         <button type="button" onClick={onToggle} aria-expanded={expanded} aria-controls={detailsId} className="ml-auto inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
@@ -106,9 +131,11 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
               <ul className="space-y-1.5">
                 {[...credit.payments].reverse().map((p) => (
                   <li key={p.id} className="rounded-md border bg-background p-2 text-xs">
-                    <p className="font-medium tabular-nums">{fmt(p.amount)}{p.method && ` via ${p.method}`}</p>
+                    <p className="font-medium tabular-nums">
+                      {p.kind === 'write_off' ? `${fmtExact(p.amount)} written off` : <>{fmtExact(p.amount)}{p.method && ` via ${p.method}`}</>}
+                    </p>
                     <p className="truncate tabular-nums text-muted-foreground">
-                      {formatDate(p.date)}{p.recordedByName ? `, ${p.recordedByName}` : ''}, balance {fmt(p.balanceAfter)}
+                      {formatDate(p.date)}{p.recordedByName ? `, ${p.recordedByName}` : ''}, balance {fmtExact(p.balanceAfter)}
                     </p>
                     {p.note && <p className="truncate text-muted-foreground italic">{p.note}</p>}
                   </li>

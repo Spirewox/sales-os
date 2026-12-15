@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CHART_TOOLTIP, formatAxisMoney, formatCount, formatMoney, formatMoneyShort } from '@/lib/format';
@@ -58,6 +58,73 @@ export function ResultChart({ rows, chart, measureLabel, measureKind, groupLabel
   );
 }
 
+/** Series colours in order; a fifth series and beyond share the "other" colour. */
+const SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)'];
+
+/**
+ * Columns with several series side by side (this period against the last, two locations) or
+ * stacked (a mix over time). Categories on the x axis, one coloured series each with a legend.
+ */
+export function MultiSeriesChart({ categories, series, stacked, measureKind }: Readonly<{ categories: string[]; series: { label: string; values: number[] }[]; stacked?: boolean; measureKind: ValueKind }>) {
+  if (categories.length === 0) return <p className="py-10 text-center text-sm text-muted-foreground">Nothing matches. Try fewer filters or a longer period.</p>;
+  const data = categories.slice(0, 12).map((label, i) => Object.fromEntries([['label', label], ...series.map((s, j) => [`s${j}`, s.values[i] ?? 0])]));
+  const tooltipFormat = (v: unknown) => fmtExact(Number(v), measureKind);
+  return (
+    <>
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Series">
+        {series.map((s, j) => (
+          <li key={s.label} className="inline-flex items-center gap-1.5">
+            <span aria-hidden className="size-2 rounded-full" style={{ background: SERIES[j] ?? 'var(--series-other)' }} />
+            {s.label}
+          </li>
+        ))}
+      </ul>
+      <div className="h-80">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="label" tick={AXIS_TICK} axisLine={false} tickLine={false} interval={0} angle={-30} textAnchor="end" height={64} />
+            <YAxis tick={AXIS_TICK} axisLine={false} tickLine={false} width={56} tickFormatter={(v) => fmtAxis(Number(v), measureKind)} />
+            <Tooltip {...CHART_TOOLTIP} cursor={BAR_CURSOR} formatter={tooltipFormat} />
+            {series.map((s, j) => (
+              <Bar key={s.label} dataKey={`s${j}`} name={s.label} fill={SERIES[j] ?? 'var(--series-other)'} stackId={stacked ? 'all' : undefined} radius={stacked ? undefined : [4, 4, 0, 0]} maxBarSize={stacked ? 32 : 18} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {categories.length > 12 && <p className="mt-2 text-center text-xs text-muted-foreground tabular-nums">Showing the first 12 of {categories.length}</p>}
+    </>
+  );
+}
+
+/** A percentage to one decimal place at most: "44%", "12.5%". */
+export const fmtPercent = (v: number) => `${Math.round(v * 10) / 10}%`;
+
+/** A plain table of labelled columns; figures right-aligned. */
+export function DataGrid({ columns, rows }: Readonly<{ columns: { label: string; kind: 'text' | ValueKind | 'percent' }[]; rows: (string | number)[][] }>) {
+  return (
+    <div className="overflow-x-auto rounded-md border">
+      <table className="w-full text-sm">
+        <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+          <tr>{columns.map((c) => <th key={c.label} scope="col" className={cn('px-4 py-2 font-medium', c.kind === 'text' ? 'text-left' : 'text-right')}>{c.label}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y">
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => {
+                const kind = columns[j]?.kind ?? 'text';
+                return kind === 'text'
+                  ? <td key={j} className="px-4 py-2 font-medium">{String(cell)}</td>
+                  : <td key={j} className="px-4 py-2 text-right tabular-nums">{kind === 'percent' ? fmtPercent(Number(cell)) : fmtExact(Number(cell), kind)}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function ResultTable({ rows, kind, label }: Readonly<{ rows: ResultRow[]; kind: ValueKind; label: string }>) {
   const total = rows.reduce((a, r) => a + r.value, 0);
   return (
@@ -109,9 +176,10 @@ export function TwoPane({ controls, results, className }: Readonly<{ controls: R
   );
 }
 
-export function Chip({ children, onClick, disabled }: Readonly<{ children: ReactNode; onClick: () => void; disabled?: boolean }>) {
+/** `active`: the chip for the item open now, such as a saved conversation; screen readers hear it too. */
+export function Chip({ children, onClick, disabled, active }: Readonly<{ children: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean }>) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="w-full rounded-md border bg-background px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50">
+    <button type="button" onClick={onClick} disabled={disabled} aria-current={active ? 'true' : undefined} className={cn('w-full rounded-md border px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50', active ? 'bg-muted' : 'bg-background')}>
       {children}
     </button>
   );
@@ -138,49 +206,5 @@ export function ExampleList({ title, featured, all, onPick, disabled }: Readonly
         </button>
       )}
     </section>
-  );
-}
-
-/* Recent questions: kept in this browser only (localStorage), at most 5. */
-const RECENT_KEY = 'fudfarmer_explore_recent';
-const RECENT_MAX = 5;
-const EMPTY: string[] = [];
-const listeners = new Set<() => void>();
-let recentCache: string[] | null = null;
-
-function readRecent(): string[] {
-  if (recentCache) return recentCache;
-  try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
-    recentCache = Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, RECENT_MAX) : [];
-  } catch {
-    recentCache = [];
-  }
-  return recentCache;
-}
-
-function writeRecent(next: string[]) {
-  recentCache = next;
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  } catch {
-    /* private mode or storage full: keep the in-memory list */
-  }
-  listeners.forEach((l) => l());
-}
-
-export function addRecentQuestion(question: string) {
-  const q = question.trim();
-  if (!q) return;
-  writeRecent([q, ...readRecent().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, RECENT_MAX));
-}
-
-export const clearRecentQuestions = () => writeRecent([]);
-
-export function useRecentQuestions(): string[] {
-  return useSyncExternalStore(
-    (cb) => { listeners.add(cb); return () => { listeners.delete(cb); }; },
-    readRecent,
-    () => EMPTY,
   );
 }

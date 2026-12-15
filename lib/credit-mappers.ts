@@ -7,6 +7,7 @@ import {
   CreditSummaryMetrics,
   SaleCreditRecord,
 } from '@/types/credits';
+import { effectiveCreditStatus, toKobo } from './credit-status';
 
 function toDateStr(value: string | Date | undefined | null): string {
   if (!value) return '';
@@ -34,6 +35,8 @@ export function mapCreditCustomerSummary(row: ApiCreditCustomerSummary): CreditC
 }
 
 export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
+  const amountOwed = toKobo(row.amount_owed);
+  const status = effectiveCreditStatus(row.status, amountOwed);
   const productName =
     row.sale?.item?.product_name ||
     row.sale?.product_details ||
@@ -60,21 +63,23 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
           paymentMode: 'Full Credit',
         },
     originalAmount: row.original_amount,
-    amountOwed: row.amount_owed,
+    amountOwed,
     dateIssued: toDateStr(row.date_issued),
     dueDate: toDateStr(row.due_date),
     lastPaymentDate: row.last_payment_date ? toDateStr(row.last_payment_date) : undefined,
-    status: row.status,
+    status,
     paymentTerms: row.payment_terms,
     extensionCount: row.extension_count ?? 0,
     flagged: row.flagged,
     flagReason: row.flag_reason,
+    reviewId: row.review_id ?? null,
     payments: (row.payments ?? []).map((p) => ({
       id: p.id,
       date: toDateStr(p.date),
       amount: p.amount,
       method: p.method as SaleCreditRecord['payments'][0]['method'],
       recordedByName: p.recorded_by_name,
+      kind: (p as { kind?: 'payment' | 'write_off' }).kind ?? 'payment',
       note: p.note,
       referenceId: p.reference_id,
       balanceAfter: p.balance_after,

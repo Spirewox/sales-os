@@ -5,6 +5,7 @@ Changes to the design system docs and tokens, newest first.
 
 ## 2026-12-15
 
+- Repoint design system references after the review fixes (`25ffce0`)
 - Update the Button call site count (`41f50f8`)
 - Repoint design system references after the product reviews work (`1db8eaf`)
 

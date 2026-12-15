@@ -152,4 +152,3 @@ export function saveFile(filename: string, data: BlobPart, type: string): void {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-

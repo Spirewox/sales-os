@@ -89,4 +89,3 @@ describe('buildReport', () => {
     assert.equal(row.closing, p.current_stock - after);
   });
 });
-

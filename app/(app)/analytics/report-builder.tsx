@@ -7,6 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ConfirmDialog, EmptyState } from '@/components/app';
 import { FilterSelect } from '@/components/filter-select';
 import type { InsightScopeParams } from '@/hooks/use-insights-api';
+import { usePermissions } from '@/hooks/use-permissions';
+import type { Permission } from '@/lib/permissions';
 import { useCustomReport } from '@/hooks/use-reports';
 import { DATASETS, type Filter } from '@/lib/explore';
 import { MAX_REPORT_COLUMNS, customReportName, reportDraftError, savedReportMeasures, type SavedReport } from '@/lib/reports';
@@ -14,6 +16,16 @@ import { CustomReportResults, useCustomReportExport } from './custom-report';
 import { ReportFilters } from './report-filters';
 import { CHART_KINDS, type ChartKind } from './explore-shared';
 import { SaveReportDialog } from './save-report-dialog';
+
+const datasetPermissions: Record<string, Permission> = {
+  sales: 'sales.view',
+  customers: 'customers.view',
+  inventory: 'inventory.view',
+  movements: 'inventory.view',
+  suppliers: 'suppliers.view',
+  issues: 'suppliers.view',
+  credits: 'credits.view',
+};
 
 type Meta = { rangeLabel: string; locationLabel: string };
 export type ReportSeed = { dataset: string; groupBy: string; measures: string[]; filters: Filter[] };
@@ -28,12 +40,18 @@ export function ReportBuilder({ scope, meta, initial, seed, onBack, onSaved }: R
   seed?: ReportSeed;
   onBack: () => void; onSaved: (report: SavedReport) => void;
 }>) {
+  const { can } = usePermissions();
+  const allowedDatasets = DATASETS.filter((entry) => can(datasetPermissions[entry.key]));
+  const defaultDataset = allowedDatasets[0] ?? DATASETS[0];
+  const initialAllowed = initial && allowedDatasets.some((entry) => entry.key === initial.dataset);
+  const seedAllowed = seed && allowedDatasets.some((entry) => entry.key === seed.dataset);
+
   // Where a new report starts: the seed, else Revenue and Orders by location.
-  const start = initial
+  const start = initialAllowed && initial
     ? { dataset: initial.dataset, groupBy: initial.groupBy, measures: savedReportMeasures(initial), filters: initial.filters, chart: initial.chart }
-    : seed
+    : seedAllowed && seed
       ? { dataset: seed.dataset, groupBy: seed.groupBy, measures: seed.measures, filters: seed.filters, chart: 'column' as ChartKind }
-      : { dataset: 'sales', groupBy: DATASETS[0].fields.find((f) => f.key === 'Location')?.key ?? DATASETS[0].fields[0].key, measures: DATASETS[0].measures.slice(0, 2).map((m) => m.key), filters: [] as Filter[], chart: 'column' as ChartKind };
+      : { dataset: defaultDataset.key, groupBy: defaultDataset.fields.find((f) => f.key === 'Location')?.key ?? defaultDataset.fields[0].key, measures: defaultDataset.measures.slice(0, 2).map((m) => m.key), filters: [] as Filter[], chart: 'column' as ChartKind };
   const ids = { data: useId(), group: useId(), chart: useId(), cols: useId() };
   const [dataset, setDataset] = useState(start.dataset);
   const ds = useMemo(() => DATASETS.find((d) => d.key === dataset) ?? DATASETS[0], [dataset]);
@@ -46,7 +64,7 @@ export function ReportBuilder({ scope, meta, initial, seed, onBack, onSaved }: R
 
   const draft = { dataset, groupBy, measures, filters, chart };
   const dirty = JSON.stringify(draft) !== JSON.stringify(start);
-  const problem = reportDraftError(draft);
+  const problem = allowedDatasets.some((entry) => entry.key === dataset) ? reportDraftError(draft) : 'Ask an administrator for access to a reporting dataset.';
   const report = useCustomReport({ dataset, groupBy, filters, measures }, scope, { enabled: !problem });
 
   // New data: start again from its first breakdown and column.
@@ -72,7 +90,7 @@ export function ReportBuilder({ scope, meta, initial, seed, onBack, onSaved }: R
     <section aria-label="Report settings" className="space-y-4 rounded-xl border bg-card p-4">
       <div className="space-y-1">
         <label htmlFor={ids.data} className="text-xs text-muted-foreground">Data</label>
-        <FilterSelect id={ids.data} value={dataset} onChange={pickDataset} options={DATASETS.map((d) => ({ value: d.key, label: d.label }))} />
+        <FilterSelect id={ids.data} value={dataset} onChange={pickDataset} options={allowedDatasets.map((d) => ({ value: d.key, label: d.label }))} />
         <p className="text-xs text-muted-foreground">{ds.desc}</p>
       </div>
       <div className="space-y-1">
