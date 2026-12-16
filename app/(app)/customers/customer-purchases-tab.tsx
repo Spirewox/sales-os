@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { EmptyState, StatusBadge, usePagedList } from '@/components/app';
 import type { PurchaseAnalytics } from './customer-analytics';
 import { saleHref } from './customer-links';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 const REC_TONE = {
   good: 'border-primary/20 bg-primary/5',
@@ -60,7 +61,7 @@ export function CustomerPurchasesTab({ sales, analytics, topProducts, loading, r
               <li key={p.itemName} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <span className="min-w-0 truncate font-medium">{p.itemName}</span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {p.qty}{p.uom ? ` ${p.uom}` : ''}, <span className="font-medium text-foreground">{formatMoney(p.revenue)}</span>
+                  {formatStockQuantity(p.qty, p.uom)}{p.uom ? ` ${p.uom}` : ''}, <span className="font-medium text-foreground">{formatMoney(p.revenue)}</span>
                 </span>
               </li>
             ))}

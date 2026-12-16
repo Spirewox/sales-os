@@ -22,13 +22,13 @@ Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:214`, search, period, `more` from `CustomerMoreFilters`, count.
-- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:60`, search, count, trailing.
+- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:61`, search, count, trailing.
 - Suppliers: `app/(app)/suppliers/page.tsx:183`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:119`, search, filters, chips, Clear all.
 - Engagement, churn: `app/(app)/engagement/churn.tsx:124`, search, filters, one field in `more`.
 - Settings, users: `app/(app)/settings/users-section.tsx:133`, search, one field in `more`, chips.
 - Engagement, compensation: `app/(app)/engagement/compensation-table.tsx:48`, search, chips, count, trailing.
-- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:130`, search, period, type filter.
+- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:131`, search, period, type filter.
 - Dashboard: `app/(app)/_dashboard/dashboard-content.tsx:113`, filters only (location and period).
 - Inventory, requests: `app/(app)/inventory/requests-tab.tsx:151`, filters, chips, count.
 - Engagement, enquiries: `app/(app)/engagement/enquiry-table.tsx:73`, search, filters, chips, count, trailing.
