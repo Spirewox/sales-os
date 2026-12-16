@@ -17,7 +17,7 @@ Foundation: `hand-rolled`, on the team's `ModalDialog` (`components/ui/modal-dia
 ## Examples
 Default: `docs/system/examples/entity-drawer/default.tsx`.
 
-Real uses, 19 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
+Real uses, 21 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
 - Customers, customer drawer, opened from a list row, md, with stats and tabs: `app/(app)/customers/customer-detail-panel.tsx:107`
 - Credits, customer credit sheet, lg: `components/credits/customer-credit-sheet.tsx:107`
 - Credits, flagged credit review, md, with a loading shell titled "Loading review…" or "Review unavailable": `components/credits/credit-review-drawer.tsx:78`, `components/credits/credit-review-drawer.tsx:57`
