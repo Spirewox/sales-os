@@ -4,7 +4,7 @@
  * Writes succeed but are not persisted, reloads show the original sample data.
  */
 import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import type { ApiSale, AnalyticsOverviewData, ApiCustomer } from '@/types/api';
+import type { ApiSale, AnalyticsOverviewData, ApiCustomer, ApiAgentUser } from '@/types/api';
 import { currentMockUser } from '@/lib/mock-auth';
 import { hubInScope } from './scope';
 import * as db from './data';
@@ -13,7 +13,7 @@ import { createPaymentReviewStore, mockReceiptPhoto } from './payment-reviews';
 import { kitchenJobList, kitchenJobs } from './kitchen-fixtures';
 import { archiveProduct, filterProducts, restoreProduct } from './products';
 import { customerSearchFields, saveCustomer } from './customers';
-import { filterUsers, saveUser } from './users';
+import { createdUserExtras, filterUsers, saveUser } from './users';
 import { buildReport } from './reports';
 import { deleteSavedReport, saveReport, updateSavedReport } from './saved-reports';
 import { mockFieldValues, runMockExplore, type ExploreBody, type ExploreContext } from './explore';
@@ -705,8 +705,12 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   if (userEdit || (method === 'post' && path === 'users/create')) {
     const hubRefs = db.hubs.map((h) => ({ _id: h._id, hub_name: h.hub_name }));
     const isPos = (roleId: string) => roleId === 'role_cashier';
-    const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, (body ?? {}) as Parameters<typeof saveUser>[3], isPos);
-    return { status: saved.status, data: saved.status === 200 ? ok(saved.data) : saved.data };
+    const userBody = (body ?? {}) as Parameters<typeof saveUser>[3];
+    const saved = saveUser(db.users, hubRefs, userEdit ? userEdit[1] : null, userBody, isPos);
+    if (saved.status !== 200) return { status: saved.status, data: saved.data };
+    // A new hub manager's till PIN comes back once, as from the backend.
+    const extras = userEdit ? {} : createdUserExtras(saved.data as ApiAgentUser, userBody.role_id === 'role_hub');
+    return { status: 200, data: ok(saved.data, extras) };
   }
   // Saving a customer keeps it, contacts included, in memory until a reload.
   if (method === 'post' && path === 'customers') {
