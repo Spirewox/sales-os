@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactElement } from 're
 import { useTheme } from 'next-themes';
 import { Menu } from '@base-ui/react/menu';
 import { Tooltip } from '@base-ui/react/tooltip';
-import { Bell, Check, ChevronsUpDown, LogOut, MapPin, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Sun, User, X } from 'lucide-react';
+import { Bell, Check, ChevronsUpDown, LogOut, MapPin, Menu as MenuIcon, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Snowflake, Sun, User, X } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useInventory, useFeedback, useEnquiries, useCreditSummary } from '@/hooks/use-queries';
@@ -16,6 +16,7 @@ import { BrandLogo, BrandMark } from '@/components/brand';
 import { NotificationBell } from '@/contexts/crm-notifications-context';
 import { LocationSelect } from '@/components/app/location-select';
 import { cn } from '@/lib/utils';
+import { SidebarGarland, useFestive, useFestiveActive } from '@/components/seasonal/festive';
 import { NAV_GROUPS, isActivePath, titleForPath, type NavItem } from './nav-config';
 
 const NAV_BADGE = 'ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums';
@@ -91,6 +92,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
   const { collapsed, toggle } = useNavCollapsed();
   // Rail styles apply from md up only; the phone drawer is always full width.
   const rail = (classes: string) => (collapsed ? classes : '');
+  const festive = useFestiveActive();
 
   // Close the phone menu with Escape (the layout closes it on navigation).
   useEffect(() => {
@@ -157,7 +159,8 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
         <Tooltip.Provider delay={150}>
         <div className="flex h-full flex-col border-r border-sidebar-border bg-sidebar">
           {/* Brand + bell */}
-          <div className={cn('flex items-center justify-between gap-2 py-4 pr-3 pl-5', rail('md:flex-col md:justify-start md:gap-3 md:px-0'))}>
+          <div className={cn('relative flex items-center justify-between gap-2 py-4 pr-3 pl-5', rail('md:flex-col md:justify-start md:gap-3 md:px-0'))}>
+            {festive && <SidebarGarland className={cn('absolute top-0 right-14', rail('md:hidden'))} />}
             <BrandLogo variant="color" width={140} className={cn('dark:hidden', rail('md:hidden'))} />
             <BrandLogo variant="white" width={140} className={cn('hidden dark:block', rail('md:hidden dark:md:hidden'))} />
             {collapsed && <BrandMark size={28} className="hidden md:block" />}
@@ -255,6 +258,7 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
 function UserMenu({ onNavigate, collapsed }: Readonly<{ onNavigate: () => void; collapsed: boolean }>) {
   const { user, logout } = useAuth();
   const { theme = 'system', setTheme } = useTheme();
+  const festive = useFestive();
   if (!user) return null;
   const item = 'flex cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none select-none data-[highlighted]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground';
   const themes = [
@@ -302,6 +306,12 @@ function UserMenu({ onNavigate, collapsed }: Readonly<{ onNavigate: () => void; 
                   ))}
                 </Menu.RadioGroup>
               </Menu.Group>
+              {festive.inSeason && (
+                <Menu.CheckboxItem className={item} checked={festive.enabled} onCheckedChange={festive.setEnabled} closeOnClick={false}>
+                  <Snowflake aria-hidden /> <span className="flex-1">Christmas effects</span>
+                  <Menu.CheckboxItemIndicator><Check className="text-primary!" aria-hidden /></Menu.CheckboxItemIndicator>
+                </Menu.CheckboxItem>
+              )}
               <Menu.Separator className="my-1 h-px bg-border" />
               <Menu.Item className={cn(item, 'text-destructive data-[highlighted]:bg-destructive/10 [&_svg]:text-destructive')} onClick={logout}>
                 <LogOut aria-hidden /> Log out

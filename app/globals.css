@@ -291,6 +291,35 @@
 .auth-bloom path:nth-child(11) { animation-delay: 900ms; }
 .auth-bloom path:nth-child(12) { animation-delay: 960ms; }
 
+/* Christmas effects (components/seasonal). Fairy lights twinkle, baubles sway, the reindeer
+   gallop. Only opacity and transform move. All of it stops under reduced motion. */
+@keyframes festive-twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes festive-sway {
+  from { transform: rotate(-7deg); }
+  to { transform: rotate(7deg); }
+}
+@keyframes festive-gallop {
+  from { transform: rotate(24deg); }
+  to { transform: rotate(-26deg); }
+}
+.festive-twinkle {
+  will-change: opacity;
+  animation: festive-twinkle 3.4s ease-in-out infinite both;
+}
+.festive-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: festive-sway 4.6s ease-in-out infinite alternate both;
+}
+.festive-leg {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: festive-gallop 0.42s ease-in-out infinite alternate both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brand-loader-petal {
     animation: none !important;
@@ -306,7 +335,10 @@
   .auth-turn-slow,
   .auth-turn,
   .auth-sway,
-  .auth-bloom path {
+  .auth-bloom path,
+  .festive-twinkle,
+  .festive-sway,
+  .festive-leg {
     animation: none !important;
   }
 }
