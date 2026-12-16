@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { SantaHat, useFestiveActive } from '@/components/seasonal/festive';
 import { BolaCanvas } from './bola-canvas';
 import type { BolaMood } from './bola-model';
 
@@ -76,6 +77,7 @@ function AssistantCorner({ onHide }: Readonly<{ onHide: () => void }>) {
   const search = useSearchParams();
   const hubScope = useHubScopeFilter();
   const lift = useBottomBarLift();
+  const festive = useFestiveActive();
   const ask = useAssistant();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -172,11 +174,12 @@ function AssistantCorner({ onHide }: Readonly<{ onHide: () => void }>) {
           size="icon-lg"
           aria-label="Ask Bola, your Sales OS helper"
           aria-expanded={open}
-          className="h-24 w-20"
+          className="relative h-24 w-20"
           onClick={openChat}
           onMouseEnter={() => { if (mood === 'idle' || mood === 'sleeping') flash('wave', 1800); }}
         >
           <BolaCanvas mood={shown} className="h-24 w-20" />
+          {festive && <SantaHat className="absolute -top-7.5 left-5 size-10" />}
         </Button>
       </div>
 
