@@ -9,6 +9,7 @@ import { currentMockUser } from '@/lib/mock-auth';
 import { hubInScope } from './scope';
 import * as db from './data';
 import { createReviewStore } from './credit-reviews';
+import { createPaymentReviewStore, mockReceiptPhoto } from './payment-reviews';
 import { kitchenJobList, kitchenJobs } from './kitchen-fixtures';
 import { archiveProduct, filterProducts, restoreProduct } from './products';
 import { customerSearchFields, saveCustomer } from './customers';
@@ -27,6 +28,7 @@ const savedReports: SavedReport[] = [];
 const askStore = createAskStore();
 // Flagged-credit reviews, kept in memory with the sample credits.
 const creditReviews = createReviewStore(db.credits as never);
+const paymentReviews = createPaymentReviewStore(db.hubs[0] ? { id: db.hubs[0]._id, name: db.hubs[0].hub_name } : undefined);
 const reviewer = () => { const u = currentMockUser(); return { id: u.id, name: u.name, role: u.role }; };
 
 const { NOW, DAY } = db;
@@ -562,6 +564,8 @@ const GET_ROUTES: Route[] = [
   }],
   [/^suppliers\/([^/]+)$/, (m) => db.suppliers.find((s) => s._id === m[1]) ?? db.suppliers[0]],
   [/^credits\/summary$/, (_m, q) => creditSummary(q)],
+  [/^payment-reviews$/, (_m, q) => paymentReviews.list(q)],
+  [/^payment-reviews\/([^/]+)$/, (m) => paymentReviews.get(m[1], reviewer()).data],
   [/^credit-reviews$/, (_m, q) => creditReviews.list(q, reviewer())],
   [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
   [/^credits$/, (_m, q) => ok(db.credits.filter((c) => !q.get('customer_id') || c.customer_id === q.get('customer_id')))],
@@ -654,6 +658,9 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
     return { status: 200, data: ok([], { meta: { page: 1, limit: 20, total: 0, totalPages: 1, hasMore: false } }) };
   }
   if (path === 'auth/login') return { status: 200, data: ok({ ...currentMockUser() }) };
+  // Till payments sent for review: decide (one is read in GET_ROUTES, the photo in mockAdapter).
+  const paymentDecision = path.match(/^payment-reviews\/([^/]+)\/decision$/);
+  if (method === 'post' && paymentDecision) return paymentReviews.decide(paymentDecision[1], (body ?? {}) as never, reviewer());
   // Flagged-credit reviews: read one, raise, decide, withdraw.
   if (path.startsWith('credit-reviews/') || path === 'credit-reviews') {
     const one = path.match(/^credit-reviews\/([^/]+)$/);
@@ -742,7 +749,7 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   await new Promise((r) => setTimeout(r, path === 'insights/ask' ? 1_500 : 150 + Math.random() * 200));
   const res = route(method, path.replace(/\/$/, ''), q, body);
   if (config.responseType === 'blob' || config.responseType === 'arraybuffer') {
-    res.data = new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
+    res.data = /^payment-reviews\/[^/]+\/submissions\/[^/]+\/photo$/.test(path) ? mockReceiptPhoto() : new Blob(['Mock export, no backend connected.'], { type: 'text/plain' });
   }
   if (process.env.NODE_ENV === 'development') console.debug(`[mock-api] ${method.toUpperCase()} /${raw}`);
   const response = { data: res.data, status: res.status, statusText: res.status < 400 ? 'OK' : 'Error', headers: {}, config, request: {} } as AxiosResponse;

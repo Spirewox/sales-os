@@ -16,7 +16,7 @@ Foundation: `@base-ui/react Popover` for the "More filters" panel, the rest hand
 ## Examples
 Default: `docs/system/examples/filter-bar/default.tsx`, search for ingredients with one inline status filter and "24 ingredients".
 
-Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
+Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
 - Credits, customers owing: `app/(app)/credits/page.tsx:168`, search, filters, chips, Clear all, result count.
 - Sales list, through the sales wrapper: `app/(app)/sales/sales-filter-bar.tsx:24`, search, period, five fields in `more`.
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
