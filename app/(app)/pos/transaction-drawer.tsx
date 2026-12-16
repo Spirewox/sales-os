@@ -2,6 +2,7 @@
 
 import { EntityDrawer } from '@/components/app';
 import { OperationStatus, formatKobo, posTime, rowMethod, rowReference, type PosRow } from './pos-utils';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 /** One POS transaction: summary, receipt lines and payment details. */
 export function TransactionDrawer({ row, hubName, tillLabel, onClose }: Readonly<{ row: PosRow; hubName: string; tillLabel: string; onClose: () => void }>) {
@@ -27,7 +28,7 @@ export function TransactionDrawer({ row, hubName, tillLabel, onClose }: Readonly
             <ul className="divide-y rounded-lg border">
               {lines.map((line, index) => (
                 <li key={`${line.name}-${index}`} className="flex items-start justify-between gap-3 px-3 py-2 text-sm">
-                  <span className="min-w-0 break-words"><span className="tabular-nums text-muted-foreground">{line.qty} ×</span> {line.name}</span>
+                  <span className="min-w-0 break-words"><span className="tabular-nums text-muted-foreground">{formatStockQuantity(line.qty)} ×</span> {line.name}</span>
                   <span className="shrink-0 font-medium tabular-nums">{formatKobo(line.lineTotal)}</span>
                 </li>
               ))}

@@ -11,6 +11,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import { isCartonsUom } from '../inventory-utils';
 import { selectClass } from './form-bits';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 /** Request stock from another hub or RSP. The parent hub is suggested but not required. */
 export function RequestForm({ onClose }: Readonly<{ onClose: () => void }>) {
@@ -133,7 +134,7 @@ export function RequestForm({ onClose }: Readonly<{ onClose: () => void }>) {
             onChange={(v) => selectProduct(v === 'none' ? '' : v)}
             options={[
               { value: 'none', label: fulfillingHub ? 'Choose product' : 'Choose a location first' },
-              ...fulfillingInventory.map((p) => ({ value: p.id, label: `${p.name}, ${p.currentStock} ${p.unitOfMeasure}` })),
+              ...fulfillingInventory.map((p) => ({ value: p.id, label: `${p.name}, ${formatStockQuantity(p.currentStock, p.unitOfMeasure)} ${p.unitOfMeasure}` })),
             ]}
           />
         </FormField>

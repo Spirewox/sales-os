@@ -11,6 +11,7 @@ import { useAddKitchenNote, useKitchenJobEvents, useKitchenJobs, useRecordKitche
 import { cn } from '@/lib/utils';
 import { formatDue, KITCHEN_PAYMENT_METHODS, MODE_LABELS, naira, pct, type KitchenJob, type KitchenPaymentMethod } from '@/lib/kitchen-types';
 import { btnSecondary, ErrorPanel, inputClass, labelClass, MoneyInput, StageBadge } from './kitchen-ui';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -54,7 +55,7 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
             {job.bill_lines.map((b, i) => (
               <tr key={i}>
                 <td className="px-4 py-2">{b.desc}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{b.qty} × {naira(b.unit_price)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatStockQuantity(b.qty)} × {naira(b.unit_price)}</td>
                 <td className="px-4 py-2 text-right font-medium tabular-nums">{naira(b.qty * b.unit_price)}</td>
               </tr>
             ))}

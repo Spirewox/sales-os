@@ -9,6 +9,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useArchiveKitchenRecipe, useKitchenIngredients, useKitchenRecipe, useKitchenRecipes, useKitchenSettings, useSaveKitchenRecipe } from '@/hooks/use-kitchen';
 import { naira, type KitchenRecipe } from '@/lib/kitchen-types';
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, ErrorPanel, Field, inputClass, NumberInput, RowField } from './kitchen-ui';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filter: 'no_price' | 'stale') => void }) {
   const { can } = usePermissions();
@@ -160,7 +161,7 @@ function RecipeView({ recipe, canCosts, onClose }: { recipe: KitchenRecipe; canC
                 <li key={i} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span>{nameOf(l.ingredient)}</span>
                   <span className="text-right tabular-nums">
-                    {l.qty} {ing?.unit}
+                    {formatStockQuantity(l.qty, ing?.unit)} {ing?.unit}
                     {canCosts && <span className="block text-xs text-muted-foreground">{cost == null ? 'No price' : naira(cost)}</span>}
                   </span>
                 </li>
