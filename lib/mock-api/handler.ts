@@ -458,7 +458,7 @@ function inventorySalesMetrics(q: URLSearchParams) {
 }
 
 // Alert preferences are kept in memory so toggles round-trip like the real API.
-const alertPrefs = { email: 'critical', push: false, muted: ['quote_confirmed'] as string[], mutable_types: ['job_confirmed', 'not_accepted', 'due_soon', 'quote_confirmed', 'completed_with_balance', 'bulk_job'] };
+const alertPrefs = { email: 'critical', push: false, muted: ['quote_confirmed'] as string[], mutable_types: ['job_confirmed', 'not_accepted', 'due_soon', 'quote_confirmed', 'completed_with_balance', 'low_stock', 'bulk_job'] };
 
 // POS operations (transactions, tills, shifts, payment review) built from POS-channel sales.
 // Cursor pagination like the real API: ?before=<cursor> returns the next 20 rows.

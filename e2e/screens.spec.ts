@@ -11,7 +11,7 @@ test.describe.configure({ mode: 'serial' });
 const WIDTHS = [390, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 
-type Screen = { name: string; user: string; path: string; phase?: 2; open?: (page: Page) => Promise<void> };
+type Screen = { name: string; user: string; path: string; phase?: 2 | 4; open?: (page: Page) => Promise<void> };
 const ALL_SCREENS: Screen[] = [
   { name: 'locations', user: USERS.admin, path: '/settings?tab=locations' },
   {
@@ -68,9 +68,19 @@ const ALL_SCREENS: Screen[] = [
     phase: 2, name: 'kitchen-request', user: USERS.cook, path: '/inventory?tab=requests',
     open: async (page) => { await page.getByRole('button', { name: 'New request' }).click(); },
   },
+  // Phase 4: low-stock alerts (the bell needs the alert kitchen-alerts.spec.ts makes).
+  {
+    phase: 4, name: 'low-stock-alert', user: USERS.cook, path: '/inventory',
+    open: async (page) => { await page.getByRole('button', { name: /^Notifications/ }).filter({ visible: true }).first().click(); },
+  },
+  {
+    phase: 4, name: 'low-stock-rule', user: USERS.admin, path: '/kitchen?tab=settings',
+    open: async (page) => { await page.getByText('When a Kitchen item drops below its minimum stock level').scrollIntoViewIfNeeded(); },
+  },
 ];
-/** E2E_SCREENS_PHASE=2 checks only Phase 2's screens (they need no journey data). */
-const SCREENS = process.env.E2E_SCREENS_PHASE === '2' ? ALL_SCREENS.filter((x) => x.phase === 2) : ALL_SCREENS;
+/** E2E_SCREENS_PHASE=2 (or 4) checks only that phase's screens. */
+const PHASE = Number(process.env.E2E_SCREENS_PHASE) || 0;
+const SCREENS = PHASE ? ALL_SCREENS.filter((x) => x.phase === PHASE) : ALL_SCREENS;
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {

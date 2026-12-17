@@ -253,7 +253,7 @@ export interface KitchenDefaults {
   credit_days: number;
 }
 
-export type KitchenAlertType = 'job_confirmed' | 'not_accepted' | 'due_soon' | 'overdue' | 'quote_confirmed' | 'completed_with_balance';
+export type KitchenAlertType = 'job_confirmed' | 'not_accepted' | 'due_soon' | 'overdue' | 'quote_confirmed' | 'completed_with_balance' | 'low_stock';
 export interface KitchenAlertRecipient {
   kind: 'kitchen_staff' | 'kitchen_managers' | 'outlet_admins' | 'outlet_role' | 'company_role' | 'user' | 'creator' | 'quote_author';
   role?: string;

@@ -21,6 +21,7 @@ const ALERT_LABELS: Record<KitchenAlertType, { label: string; when: string }> = 
   overdue: { label: 'Overdue', when: 'At the due time' },
   quote_confirmed: { label: 'Quote confirmed', when: 'When a quote becomes an order' },
   completed_with_balance: { label: 'Completed with balance owing', when: 'When the job is completed' },
+  low_stock: { label: 'Low stock', when: 'When a Kitchen item drops below its minimum stock level' },
 };
 const RECIPIENT_LABELS: Record<KitchenAlertRecipient['kind'], string> = {
   kitchen_staff: 'Kitchen staff at the Kitchen',
