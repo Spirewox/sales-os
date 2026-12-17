@@ -13,13 +13,15 @@ import {
   dueState,
   MODE_LABELS,
   naira,
+  shortfallOf,
   STAGE_LABELS,
   waitingMinutes,
   type KitchenJob,
   type KitchenRecipe,
   type KitchenStage,
+  type KitchenStockShortfall,
 } from '@/lib/kitchen-types';
-import { btnPrimary, btnSecondary, ErrorPanel, PaymentBadge } from './kitchen-ui';
+import { btnPrimary, btnSecondary, ErrorPanel, PaymentBadge, ShortfallDialog } from './kitchen-ui';
 
 type Focus = 'overdue' | 'soon' | null;
 
@@ -100,6 +102,8 @@ export function KitchenBoard({
   // still reports `from`, so a refetch that lands early can't snap the card back, and stale entries are harmless.
   const [pending, setPending] = useState<Map<string, { from: KitchenStage; to: KitchenStage }>>(() => new Map());
   const [landed, setLanded] = useState<string | null>(null);
+  // A refused "Start cooking": what the job is short of.
+  const [short, setShort] = useState<{ code: string; shortfall: KitchenStockShortfall[] } | null>(null);
   // Pointer drag: the card lifts into a floating copy that follows the pointer.
   const [drag, setDrag] = useState<{ job: KitchenJob; to: KitchenStage; rect: DOMRect } | null>(null);
   const [over, setOver] = useState<KitchenStage | null>(null);
@@ -164,7 +168,9 @@ export function KitchenBoard({
             n.delete(job._id);
             return n;
           });
-          toast.error(e.message);
+          const shortfall = shortfallOf(e);
+          if (shortfall) setShort({ code: job.code, shortfall });
+          else toast.error(e.message);
         },
       },
     );
@@ -335,6 +341,7 @@ export function KitchenBoard({
 
   return (
     <div className="space-y-4">
+      {short && <ShortfallDialog code={short.code} shortfall={short.shortfall} onClose={() => setShort(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {hubScope ? <LocationSelect scope={hubScope} /> : <span />}
         {onEnterDisplay && (

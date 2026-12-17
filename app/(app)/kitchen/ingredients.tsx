@@ -170,15 +170,13 @@ function IngredientDialog({ ingredient, onClose }: { ingredient: KitchenIngredie
     unit: ingredient?.unit ?? ('kg' as KitchenIngredient['unit']),
     pack_price: ingredient?.pack_price ?? 0,
     source: ingredient?.source ?? '',
-    from_fudfarmer_stock: ingredient?.from_fudfarmer_stock ?? false,
-    retail_per_unit: ingredient?.retail_per_unit ?? null,
   });
   const unitCost = form.pack_qty > 0 && form.pack_price > 0 ? form.pack_price / form.pack_qty : null;
   const history = [...(ingredient?.price_history ?? [])].reverse();
 
   const submit = () =>
     save.mutate(
-      { id: ingredient?._id, input: { ...form, retail_per_unit: form.from_fudfarmer_stock ? form.retail_per_unit : null } },
+      { id: ingredient?._id, input: form },
       { onSuccess: () => { toast.success(ingredient ? 'Ingredient saved' : 'Ingredient added'); onClose(); }, onError: (err) => toast.error(err.message) },
     );
 
@@ -213,17 +211,6 @@ function IngredientDialog({ ingredient, onClose }: { ingredient: KitchenIngredie
           <Field label="Pack price" htmlFor="i-price" hint={unitCost != null ? `${naira(unitCost)} per ${form.unit}` : 'Set a price to cost recipes'}><MoneyInput id="i-price" value={form.pack_price} onChange={(v) => setForm({ ...form, pack_price: v })} /></Field>
           <Field label="Price source" htmlFor="i-src" hint="e.g. Price Tracker, Mile 12 market"><input id="i-src" className={inputClass} value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} maxLength={120} /></Field>
         </div>
-      </FormSection>
-      <FormSection title="Own stock" optional defaultOpen={form.from_fudfarmer_stock} description="For protein that comes from Fudfarmer's own stock.">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" checked={form.from_fudfarmer_stock} onChange={(e) => setForm({ ...form, from_fudfarmer_stock: e.target.checked })} />
-          Comes from Fudfarmer&apos;s own stock (protein)
-        </label>
-        {form.from_fudfarmer_stock && (
-          <Field label={`Fudfarmer retail price per ${form.unit}`} htmlFor="i-retail" hint="Used instead of purchase cost when Settings › protein costing is set to retail." className="max-w-xs">
-            <MoneyInput id="i-retail" value={form.retail_per_unit} onChange={(v) => setForm({ ...form, retail_per_unit: v || null })} />
-          </Field>
-        )}
       </FormSection>
       {!!history.length && (
         <section className="space-y-2">

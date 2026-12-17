@@ -93,7 +93,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
               value={batchData.type}
               className={selectClass}
               onChange={(v) => setBatchData({ ...batchData, type: v as StockMovementType })}
-              options={Object.values(StockMovementType).map((t) => ({ value: t, label: t }))}
+              options={Object.values(StockMovementType).filter((t) => t !== StockMovementType.KITCHEN_USE).map((t) => ({ value: t, label: t }))}
             />
           </FormField>
           <FormField label="Notes" htmlFor="batch-notes">

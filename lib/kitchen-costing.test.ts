@@ -23,7 +23,6 @@ const settings = (over: Partial<CostingSettings> = {}): CostingSettings => ({
   round_to: 0,
   buffer_pct: 0,
   service_charge_pct: 10,
-  protein_basis: 'cost',
   min_profit_job: 0,
   ...over,
 });
@@ -183,7 +182,10 @@ describe('kitchen costing — engine details', () => {
   const catalog: CostingCatalog = {
     ingredients: {
       rice: { id: 'rice', name: 'Rice', pack_qty: 50, pack_price: 80000, unit: 'kg' },
-      chicken: { id: 'chicken', name: 'Chicken', pack_qty: 10, pack_price: 40000, unit: 'kg', from_fudfarmer_stock: true, retail_per_unit: 5000 },
+      chicken: { id: 'chicken', name: 'Chicken', pack_qty: 10, pack_price: 40000, unit: 'kg' },
+      pack: { id: 'pack', name: 'Takeaway pack', pack_qty: 1, pack_price: 50, unit: 'pc' },
+      foil: { id: 'foil', name: 'Foil roll', pack_qty: 1, pack_price: 300, unit: 'pc' },
+      bowl: { id: 'bowl', name: 'Bowl', pack_qty: 1, pack_price: 0, unit: 'pc' },
       salt: { id: 'salt', name: 'Salt', pack_qty: 1, pack_price: 0, unit: 'kg' },
     },
     recipes: {
@@ -193,17 +195,30 @@ describe('kitchen costing — engine details', () => {
   };
 
   it('costs only the quantity used and flags unpriced ingredients', () => {
-    assert.equal(unitCost(catalog.ingredients.rice, 'cost'), 1600);
-    const rc = recipeCost(catalog.recipes.jollof, catalog.ingredients, 'cost');
+    assert.equal(unitCost(catalog.ingredients.rice), 1600);
+    const rc = recipeCost(catalog.recipes.jollof, catalog.ingredients);
     assert.equal(rc.total, 16000);
     assert.equal(rc.per_portion, 160);
     assert.deepEqual(rc.missing, ['Salt']);
   });
 
-  it('uses retail price for Fudfarmer stock when protein_basis is retail', () => {
-    assert.equal(unitCost(catalog.ingredients.chicken, 'cost'), 4000);
-    assert.equal(unitCost(catalog.ingredients.chicken, 'retail'), 5000);
-    assert.equal(unitCost(catalog.ingredients.rice, 'retail'), 1600);
+  it('costs Fud Farmer goods at their stock cost (no retail option)', () => {
+    assert.equal(unitCost(catalog.ingredients.chicken), 4000);
+  });
+
+  it('costs packaging lines per pack or once per job, and flags unpriced packaging', () => {
+    const r = computeCosting(
+      job({ count: 100, menu: [], packaging: [{ ingredient: 'pack', qty: 1, per: 'unit' }, { ingredient: 'foil', qty: 2, per: 'job' }, { ingredient: 'bowl', qty: 1, per: 'job' }] }),
+      catalog,
+      settings(),
+      noRunning(),
+    );
+    // 100 packs at ₦50, plus 2 foil rolls at ₦300.
+    assert.equal(r.packaging, 5600);
+    assert.deepEqual(r.packaging_rows, [5000, 600, 0]);
+    assert.equal(r.cost, 5600);
+    assert.equal(r.shopping_list.find((s) => s.ingredient === 'pack')!.qty, 100);
+    assert.deepEqual(r.warnings.find((w) => w.code === 'unpriced_packaging')!.items, ['Bowl']);
   });
 
   it('applies the cooking buffer and builds the shopping list', () => {

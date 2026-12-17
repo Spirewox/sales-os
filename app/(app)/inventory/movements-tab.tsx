@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRightLeft, History } from 'lucide-react';
-import { InventoryItem, StockLog, StockMovementType } from '@/types';
+import { InventoryItem, movementTypeLabel, StockLog, StockMovementType } from '@/types';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { useDebouncedUrlField, useUrlState } from '@/hooks/use-url-state';
 import { formatDate, formatMoney, formatCount } from '@/lib/format';
@@ -86,7 +86,7 @@ export function MovementsTab({ hubScope, items, logs, loading, onOpenProduct }: 
       cell: (l) => <span>{l.itemName}{l.batchNumber && <span className="block text-xs font-normal text-muted-foreground">Batch {l.batchNumber}</span>}</span>,
       sortValue: (l) => l.itemName,
     },
-    { id: 'type', header: 'Type', mobile: 'subtitle', cell: (l) => <StatusBadge tone="neutral">{l.type.charAt(0) + l.type.slice(1).toLowerCase()}</StatusBadge>, sortValue: (l) => l.type },
+    { id: 'type', header: 'Type', mobile: 'subtitle', cell: (l) => <StatusBadge tone="neutral">{movementTypeLabel(l.type)}</StatusBadge>, sortValue: (l) => l.type },
     {
       id: 'qty', header: 'Qty', align: 'right', mobile: 'value',
       cell: (l) => <span className="font-medium">{l.quantity > 0 ? '+' : ''}{l.quantity}</span>,
@@ -111,7 +111,7 @@ export function MovementsTab({ hubScope, items, logs, loading, onOpenProduct }: 
 
   const chips: FilterChip[] = [
     ...(period.preset !== '30d' ? [{ key: 'period', label: periodLabel(period), onRemove: () => set(periodToParams({ preset: '30d' })) }] : []),
-    ...(type !== 'All' ? [{ key: 'type', label: `Type: ${type.toLowerCase()}`, onRemove: () => set({ type: null }) }] : []),
+    ...(type !== 'All' ? [{ key: 'type', label: `Type: ${movementTypeLabel(type).toLowerCase()}`, onRemove: () => set({ type: null }) }] : []),
     ...(urlSearch ? [{ key: 'mq', label: `"${urlSearch}"`, onRemove: () => { setSearch(''); set({ mq: null }); } }] : []),
   ];
   const clearAll = () => { setSearch(''); set({ mq: null, type: null, period: null, from: null, to: null }); };
@@ -138,7 +138,7 @@ export function MovementsTab({ hubScope, items, logs, loading, onOpenProduct }: 
               value={type}
               onChange={(v) => set({ type: v === 'All' ? null : v })}
               className="h-9 w-auto min-w-36 data-[size=default]:h-9"
-              options={[{ value: 'All', label: 'All types' }, ...Object.values(StockMovementType).map((t) => ({ value: t, label: t.charAt(0) + t.slice(1).toLowerCase() }))]}
+              options={[{ value: 'All', label: 'All types' }, ...Object.values(StockMovementType).map((t) => ({ value: t, label: movementTypeLabel(t) }))]}
             />
           </>
         }

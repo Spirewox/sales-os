@@ -21,8 +21,8 @@ Foundation: `shadcn button (base-nova, base)`, on `@base-ui/react/button`. Traps
 ## Examples
 Default: `docs/system/examples/button/default.tsx`.
 
-Real uses, 62 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
-- Sales detail drawer, the migration's first screens: Save changes `app/(app)/sales/sale-detail-panel.tsx:89`, the void confirm `app/(app)/sales/sale-detail-panel.tsx:169` (`destructive-solid`) and the tab's save `app/(app)/sales/sale-detail-tabs.tsx:60`, all `size="control"` with `loading` in place of SubmitButton.
+Real uses, 69 call sites (`rg -n "<Button(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/ui/**'`):
+- Sales detail drawer, the migration's first screens: Save changes `app/(app)/sales/sale-detail-panel.tsx:89`, the void confirm `app/(app)/sales/sale-detail-panel.tsx:169` (`destructive-solid`) and the tab's save `app/(app)/sales/sale-detail-tabs.tsx:61`, all `size="control"` with `loading` in place of SubmitButton.
 - Credits drawer, Write off on a credit item that owes under ₦1: `components/credits/credit-item-card.tsx:81` (`outline`, default size, matching the item's 32px Pay and Extend buttons).
 - Credits, flagged credit reviews: View review on an item under review `components/credits/credit-item-card.tsx:91` (`outline`, default size, beside Write off), and the review drawer's Approve, Approve another action and Reject `components/credits/credit-review-drawer.tsx:78`, `components/credits/credit-review-drawer.tsx:87`, `components/credits/credit-review-drawer.tsx:88` (`size="control"`; Approve `default`, the other two `outline`).
 - Customer profile, a contact's WhatsApp: `app/(app)/customers/customer-overview-tab.tsx:149` (`outline`, `sm`, rendered as a link with `nativeButton={false}`).
@@ -380,7 +380,7 @@ export default function ButtonAsLink() {
 | `size?` | `"default" \| "xs" \| "sm" \| "lg" \| "control" \| "icon" \| "icon-xs" \| "icon-sm" \| "icon-lg"` | `"default"` |  |
 | `variant?` | `"default" \| "outline" \| "secondary" \| "ghost" \| "destructive" \| "destructive-solid" \| "link"` | `"default"` |  |
 
-Also accepts: @base-ui/react props (className, focusableWhenDisabled, nativeButton, render); native element attributes from React's types.
+Also accepts: .pnpm props (290).
 
 gen-docs writes the table from `ButtonPrimitive.Props` and `VariantProps<typeof buttonVariants>`.
 - `variant`: defaults to `default`.
@@ -410,12 +410,12 @@ gen-docs writes the table from `ButtonPrimitive.Props` and `VariantProps<typeof 
   - Do: `<Button size="icon" variant="ghost" aria-label="Close"><X aria-hidden /></Button>`
 
 ### Content
-- `rule/button-label-verb-first`: When a Button holds text, write it in sentence case starting with a verb and naming the object, such as "Record payment", instead of Title Case or a bare noun such as "Payment", because the label is the action's accessible name and the app's action labels already read this way. Evidence: app 3/3 text actions in the customer drawer header start with a verb in sentence case, "Record sale", "Record payment", "Log interaction", `app/(app)/customers/customer-detail-panel.tsx:115`. Check: review.
+- `rule/button-label-verb-first`: When a Button holds text, write it in sentence case starting with a verb and naming the object, such as "Record payment", instead of Title Case or a bare noun such as "Payment", because the label is the action's accessible name and the app's action labels already read this way. Evidence: app 3/3 text actions in the customer drawer header start with a verb in sentence case, "Record sale", "Record payment", "Log interaction", `app/(app)/customers/customer-detail-panel.tsx:118`. Check: review.
   - Don't: `<Button>Record Payment</Button>`
   - Do: `<Button>Record payment</Button>`
 
 ### Anti-slop
-- `rule/button-destructive-variant`: When the action deletes, voids or cancels, use `variant="destructive"` instead of palette classes such as `className="bg-red-600 text-white"`, because palette classes skip the `--destructive` token and its dark-mode value. Evidence: app 2/2 destructive submits in drawers name a destructive variant, `app/(app)/kitchen/job-panel.tsx:163`, `app/(app)/sales/sale-detail-panel.tsx:135`. Check: review, plus `rg -n "bg-red-" app components lib`.
+- `rule/button-destructive-variant`: When the action deletes, voids or cancels, use `variant="destructive"` instead of palette classes such as `className="bg-red-600 text-white"`, because palette classes skip the `--destructive` token and its dark-mode value. Evidence: app 2/2 destructive submits in drawers name a destructive variant, `app/(app)/kitchen/job-panel.tsx:172`, `app/(app)/sales/sale-detail-panel.tsx:135`. Check: review, plus `rg -n "bg-red-" app components lib`.
   - Don't: `<Button className="bg-red-600 text-white">Void sale</Button>`
   - Do: `<Button variant="destructive">Void sale</Button>`
 

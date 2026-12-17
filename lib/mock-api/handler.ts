@@ -585,7 +585,7 @@ const GET_ROUTES: Route[] = [
   [/^kitchen\/settings$/, () => ok({
     defaults: {
       markup_packs: 150, markup_buffet: 120, markup_trays: 140, food_cost_pct: 35, round_to: 500, buffer_pct: 10,
-      service_charge_pct: 0, protein_basis: 'cost', min_profit_job: 20_000, ack_minutes: 30, due_soon_minutes: 120,
+      service_charge_pct: 0, min_profit_job: 20_000, ack_minutes: 30, due_soon_minutes: 120,
       quote_expiry_days: 7, escalate_after_reminders: 2, post_sales_on_complete: true, credit_days: 14,
     },
     alert_rules: [],

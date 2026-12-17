@@ -150,6 +150,14 @@ export enum StockMovementType {
   ADJUSTMENT = 'ADJUSTMENT',
   TRANSFER = 'TRANSFER',
   RETURN = 'RETURN',
+  /** Stock a Kitchen job used when cooking started; the reference is the job. */
+  KITCHEN_USE = 'KITCHEN_USE',
+}
+
+/** How a movement type reads on screen: "Purchase", "Kitchen use". */
+export function movementTypeLabel(type: StockMovementType | string): string {
+  if (type === StockMovementType.KITCHEN_USE) return 'Kitchen use';
+  return type.charAt(0) + type.slice(1).toLowerCase();
 }
 
 export type AuditChange = { field: string; before: string | number | boolean | null; after: string | number | boolean | null };

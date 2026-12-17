@@ -3,8 +3,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, ChefHat, Plus, Trash2, UserPlus } from 'lucide-react';
-import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes, type KitchenOption } from '@/hooks/use-kitchen';
-import { DateTimeField, EmptyState } from '@/components/app';
+import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes, useKitchenStockItems, type KitchenOption } from '@/hooks/use-kitchen';
+import { DateTimeField, EmptyState, FilterSelect } from '@/components/app';
+import { Button } from '@/components/ui/button';
 import type { KitchenMode, PricingMethod } from '@/lib/kitchen-costing';
 import { cn } from '@/lib/utils';
 import { KITCHEN_CHANNELS, MODE_LABELS, naira, pct, type KitchenBillLine, type KitchenJobInput } from '@/lib/kitchen-types';
@@ -269,6 +270,56 @@ export function DishesFields({ input, set, canCosts }: { input: KitchenJobInput;
 
 const lineRow = 'grid grid-cols-2 gap-2 rounded-md border p-3 sm:items-end sm:border-0 sm:p-0';
 
+/** The category Kitchen-only packaging is kept under (units/kitchen-categories.ts on the API). */
+export const PACKAGING_CATEGORY = 'Packaging';
+
+/**
+ * Packaging from the Kitchen's stock (packs, bowls, foil): used up when cooking starts, with the
+ * recipes' ingredients. Quantities are in each item's stock unit.
+ */
+export function PackagingFields({ input, set, kitchenId }: { input: KitchenJobInput; set: SetInput; kitchenId?: string }) {
+  const stock = useKitchenStockItems(kitchenId);
+  const lines = input.packaging ?? [];
+  const per = MODE_LABELS[input.mode ?? 'packs'].per;
+  const items = stock.data ?? [];
+  // Packaging first, then anything else the Kitchen stocks.
+  const options = [...items.filter((i) => i.category === PACKAGING_CATEGORY), ...items.filter((i) => i.category !== PACKAGING_CATEGORY)];
+  const setLine = (i: number, patch: Partial<(typeof lines)[number]>) => set({ packaging: lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  if (!kitchenId) return <p className="text-sm text-muted-foreground">Choose the Kitchen first: packaging comes from its stock.</p>;
+  if (stock.isSuccess && !items.length) {
+    return <EmptyState size="compact" title="No stock at this Kitchen yet" description="Packaging comes from the Kitchen's stock. Add packs, bowls or foil in Inventory first." />;
+  }
+  return (
+    <div className="space-y-2">
+      {lines.map((l, i) => {
+        const item = items.find((x) => x.id === l.item);
+        const name = item?.name ?? l.name ?? '';
+        return (
+          <div key={i} className="grid grid-cols-2 gap-2 rounded-md border p-3 sm:flex sm:items-end sm:border-0 sm:p-0">
+            <RowField index={i} stacked noun="Packaging" label="Item" htmlFor={`pk-${i}`} className="col-span-2 sm:min-w-0 sm:flex-1">
+              <FilterSelect
+                id={`pk-${i}`}
+                value={l.item}
+                onChange={(v) => setLine(i, { item: v })}
+                options={[
+                  ...(l.item ? [] : [{ value: '', label: 'Choose an item' }]),
+                  ...options.map((o) => ({ value: o.id, label: `${o.name} (${o.current_stock.toLocaleString('en-NG')} ${o.unit} on hand)` })),
+                ]}
+              />
+            </RowField>
+            <RowField index={i} stacked noun="Packaging" label={item ? `Qty (${item.unit})` : 'Qty'} htmlFor={`pkq-${i}`} className="sm:w-24"><NumberInput id={`pkq-${i}`} value={l.qty} step={0.5} onChange={(v) => setLine(i, { qty: v })} /></RowField>
+            <RowField index={i} stacked noun="Packaging" label="Used" htmlFor={`pkp-${i}`} className="sm:w-32">
+              <FilterSelect id={`pkp-${i}`} value={l.per} onChange={(v) => setLine(i, { per: v as 'unit' | 'job' })} options={[{ value: 'unit', label: per }, { value: 'job', label: 'per job' }]} />
+            </RowField>
+            <Button type="button" variant="ghost" size="icon" className="justify-self-end" aria-label={`Remove packaging ${i + 1}${name ? `, ${name}` : ''}`} onClick={() => set({ packaging: lines.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+          </div>
+        );
+      })}
+      <Button type="button" variant="outline" disabled={!options.length} onClick={() => set({ packaging: [...lines, { item: options[0]?.id ?? '', qty: 1, per: 'unit' }] })}><Plus aria-hidden /> Add packaging</Button>
+    </div>
+  );
+}
+
 export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetInput }) {
   const overheads = input.overheads ?? [];
   const labour = input.labour ?? [];
@@ -280,7 +331,7 @@ export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetIn
   return (
     <>
       <div className="space-y-2">
-        <h4 className="text-sm font-medium">Packaging and job costs</h4>
+        <h4 className="text-sm font-medium">Job costs</h4>
         {overheads.map((o, i) => (
           <div key={i} className={cn(lineRow, 'sm:grid-cols-[1fr_5rem_7rem_8rem_auto]')}>
             <RowField index={i} stacked noun="Cost" label="Item" htmlFor={`oh-${i}`} className="col-span-2 sm:col-span-1"><input id={`oh-${i}`} className={inputClass} value={o.name} onChange={(e) => setOh(i, { name: e.target.value })} /></RowField>

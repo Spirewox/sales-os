@@ -136,12 +136,6 @@ function DefaultsCard({ defaults, canEdit, hubId }: { defaults: KitchenDefaults;
             </Field>
           ))}
           <Field label="Minimum profit per job (warning)" htmlFor="d-min"><MoneyInput id="d-min" value={d.min_profit_job} onChange={(v) => setD({ ...d, min_profit_job: v })} /></Field>
-          <Field label="Cost proteins from our stock at" htmlFor="d-protein">
-            <select id="d-protein" className={inputClass} value={d.protein_basis} onChange={(e) => setD({ ...d, protein_basis: e.target.value as 'cost' | 'retail' })}>
-              <option value="cost">Purchase cost</option>
-              <option value="retail">Fudfarmer retail price</option>
-            </select>
-          </Field>
           <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
             <input type="checkbox" checked={d.post_sales_on_complete} onChange={(e) => setD({ ...d, post_sales_on_complete: e.target.checked })} />
             Post a Sale when a job is completed (unpaid balances go to Credits)
@@ -152,7 +146,6 @@ function DefaultsCard({ defaults, canEdit, hubId }: { defaults: KitchenDefaults;
         <dl className="divide-y">
           {fields.map(([k, label, suffix]) => <ReadValue key={k} label={label} value={suffix === '₦' ? naira(defaults[k] as number) : `${defaults[k]}%`} />)}
           <ReadValue label="Minimum profit per job" value={defaults.min_profit_job ? naira(defaults.min_profit_job) : 'Off'} />
-          <ReadValue label="Proteins from our stock" value={defaults.protein_basis === 'retail' ? 'Retail price' : 'Purchase cost'} />
           <ReadValue label="Completed jobs post a Sale" value={defaults.post_sales_on_complete ? 'Yes' : 'No'} />
           <ReadValue label="Unpaid balance due after" value={`${defaults.credit_days} days`} />
         </dl>

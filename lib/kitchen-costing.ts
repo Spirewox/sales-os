@@ -13,7 +13,6 @@ export type KitchenMode = 'packs' | 'buffet' | 'trays' | 'chef';
 export type PricingMethod = 'markup' | 'food_cost' | 'test_price';
 export type OverheadPer = 'unit' | 'job';
 export type RunningCostBasis = 'portion' | 'day';
-export type ProteinBasis = 'cost' | 'retail';
 
 export const KITCHEN_MODES: KitchenMode[] = ['packs', 'buffet', 'trays', 'chef'];
 export const PRICING_METHODS: PricingMethod[] = ['markup', 'food_cost', 'test_price'];
@@ -25,9 +24,6 @@ export interface CostingIngredient {
   pack_qty: number;
   pack_price: number;
   unit?: string;
-  from_fudfarmer_stock?: boolean;
-  /** Fudfarmer retail price per `unit`, used when protein_basis is "retail". */
-  retail_per_unit?: number | null;
 }
 
 export interface CostingRecipeLine {
@@ -56,7 +52,6 @@ export interface CostingSettings {
   /** Cooking buffer added to ingredient quantities, as a percentage. */
   buffer_pct: number;
   service_charge_pct: number;
-  protein_basis: ProteinBasis;
   /** Warn when a job's profit is below this figure (0 = off). */
   min_profit_job: number;
 }
@@ -94,6 +89,14 @@ export interface CostingOverhead {
   per: OverheadPer;
 }
 
+/** A packaging item from stock: `qty` in its stock unit, for each pack/guest/tray ("unit") or once ("job"). */
+export interface CostingPackaging {
+  /** Key into the catalog's ingredients (the stock item). */
+  ingredient: string;
+  qty: number;
+  per: OverheadPer;
+}
+
 export interface CostingLabour {
   role: string;
   people: number;
@@ -107,6 +110,8 @@ export interface CostingJob {
   count: number;
   menu: CostingMenuLine[];
   overheads: CostingOverhead[];
+  /** Packaging lines, used up from stock when cooking starts. */
+  packaging?: CostingPackaging[];
   labour: CostingLabour[];
   include_running_costs: boolean;
   /** Kitchen days charged when running costs are shared per day. */
@@ -127,6 +132,7 @@ export type CostingWarningCode =
   | 'unpriced_ingredients'
   | 'unknown_recipes'
   | 'unpriced_overheads'
+  | 'unpriced_packaging'
   | 'unpriced_labour'
   | 'running_costs_unset'
   | 'below_min_profit'
@@ -175,6 +181,8 @@ export interface CostingResult {
   /** Food cost charged to the job (0 for private chef). */
   food_charged: number;
   overheads: number;
+  /** Packaging lines from stock, at average cost. */
+  packaging: number;
   labour: number;
   utilities: number;
   staff: number;
@@ -193,6 +201,7 @@ export interface CostingResult {
   options: PricingOption[];
   menu: CostingMenuResult[];
   overhead_rows: number[];
+  packaging_rows: number[];
   labour_rows: number[];
   running_cost_rows: { label: string; amount: number }[];
   shopping_list: ShoppingListItem[];
@@ -239,14 +248,8 @@ export function roundUp(v: number, step: number): number {
 }
 
 /** Cost per ingredient unit (kg, L, piece...). Null when the ingredient has no usable price. */
-export function unitCost(
-  ing: CostingIngredient | undefined | null,
-  proteinBasis: ProteinBasis,
-): number | null {
+export function unitCost(ing: CostingIngredient | undefined | null): number | null {
   if (!ing) return null;
-  if (proteinBasis === 'retail' && ing.from_fudfarmer_stock && num(ing.retail_per_unit) > 0) {
-    return num(ing.retail_per_unit);
-  }
   const price = num(ing.pack_price);
   const qty = num(ing.pack_qty);
   if (!(price > 0) || !(qty > 0)) return null;
@@ -265,13 +268,12 @@ export interface RecipeCostResult {
 export function recipeCost(
   recipe: CostingRecipe | undefined | null,
   ingredients: Record<string, CostingIngredient>,
-  proteinBasis: ProteinBasis,
 ): RecipeCostResult {
   let total = 0;
   const missing: string[] = [];
   for (const line of recipe?.lines ?? []) {
     const ing = ingredients[line.ingredient];
-    const uc = unitCost(ing, proteinBasis);
+    const uc = unitCost(ing);
     if (uc == null) {
       if (num(line.qty) > 0) missing.push(ing?.name ?? 'Unknown item');
       continue;
@@ -321,7 +323,6 @@ export function computeCosting(
   const chef = mode === 'chef';
   const N = Math.max(0, num(job.count));
   const buffer = num(settings.buffer_pct) / 100;
-  const basis = settings.protein_basis === 'retail' ? 'retail' : 'cost';
 
   const warnings: CostingWarning[] = [];
   const missing = new Set<string>();
@@ -336,7 +337,7 @@ export function computeCosting(
       unknownRecipes.push(line.recipe);
       continue;
     }
-    const rc = recipeCost(recipe, catalog.ingredients, basis);
+    const rc = recipeCost(recipe, catalog.ingredients);
     rc.missing.forEach((m) => missing.add(m));
     const portions = N * num(line.per_unit);
     const y = num(recipe.yield_qty);
@@ -363,6 +364,20 @@ export function computeCosting(
     overheads += c;
     return round2(c);
   });
+  let packaging = 0;
+  const unpricedPack: string[] = [];
+  const packagingRows = (job.packaging ?? []).map((p) => {
+    const ing = catalog.ingredients[p.ingredient];
+    const qty = p.per === 'unit' ? num(p.qty) * N : num(p.qty);
+    if (qty > 0) shop[p.ingredient] = (shop[p.ingredient] ?? 0) + qty;
+    const uc = unitCost(ing);
+    if (uc == null) {
+      if (qty > 0) unpricedPack.push(ing?.name ?? 'Unknown item');
+      return 0;
+    }
+    packaging += qty * uc;
+    return round2(qty * uc);
+  });
   let labour = 0;
   const labourRows = (job.labour ?? []).map((x) => {
     const c = num(x.people) * num(x.days) * num(x.rate);
@@ -384,7 +399,7 @@ export function computeCosting(
     }));
   if (useRunning && staff > 0) runningRows.push({ label: 'Kitchen salaries', amount: round2(staff) });
 
-  const cost = foodCharged + overheads + labour + utilities + staff;
+  const cost = foodCharged + overheads + packaging + labour + utilities + staff;
   const costPer = N > 0 ? cost / N : 0;
   const foodPer = N > 0 ? foodCharged / N : 0;
 
@@ -445,6 +460,8 @@ export function computeCosting(
   const unpricedOver = (job.overheads ?? []).filter((o) => num(o.qty) > 0 && !(num(o.unit_cost) > 0)).map((o) => o.name);
   if (unpricedOver.length)
     warnings.push({ code: 'unpriced_overheads', message: 'Some packaging or job costs have no price.', items: unpricedOver });
+  if (unpricedPack.length)
+    warnings.push({ code: 'unpriced_packaging', message: 'Some packaging has no cost at this Kitchen.', items: unpricedPack });
   const unpricedLab = (job.labour ?? []).filter((x) => num(x.people) > 0 && !(num(x.rate) > 0)).map((x) => x.role);
   if (unpricedLab.length)
     warnings.push({ code: 'unpriced_labour', message: 'Some labour has no rate.', items: unpricedLab });
@@ -460,7 +477,7 @@ export function computeCosting(
   const shoppingList: ShoppingListItem[] = Object.entries(shop)
     .map(([id, qty]) => {
       const ing = catalog.ingredients[id];
-      const uc = unitCost(ing, basis);
+      const uc = unitCost(ing);
       const packQty = num(ing?.pack_qty);
       const packs = packQty > 0 ? Math.ceil(qty / packQty - 1e-9) : null;
       return {
@@ -481,6 +498,7 @@ export function computeCosting(
     food: round2(food),
     food_charged: round2(foodCharged),
     overheads: round2(overheads),
+    packaging: round2(packaging),
     labour: round2(labour),
     utilities: round2(utilities),
     staff: round2(staff),
@@ -499,6 +517,7 @@ export function computeCosting(
     options,
     menu,
     overhead_rows: overheadRows,
+    packaging_rows: packagingRows,
     labour_rows: labourRows,
     running_cost_rows: runningRows,
     shopping_list: shoppingList,
