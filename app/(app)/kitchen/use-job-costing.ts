@@ -22,7 +22,7 @@ export function catalogFrom(recipes: KitchenRecipe[], ingredients: { _id: string
     recipes: Object.fromEntries(
       recipes.map((r) => [
         String(r._id),
-        { id: String(r._id), name: r.name, yield_qty: r.yield_qty, yield_unit: r.yield_unit, lines: r.lines.map((l) => ({ ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient._id, qty: l.qty })) },
+        { id: String(r._id), name: r.name, yield_qty: r.yield_qty, yield_unit: r.yield_unit, lines: r.lines.filter((l) => l.ingredient).map((l) => ({ ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient!._id, qty: l.qty })) },
       ]),
     ),
   };
@@ -37,10 +37,14 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
   const ingredients = useKitchenIngredients({}, { enabled: opts.canCosts });
   const settings = useKitchenSettings(opts.hubId, { enabled: opts.canCosts });
   const preview = useKitchenPreview();
+  // Recipes on Kitchen stock are costed from the Kitchen's stock on the server, so the browser engine
+  // (which knows only the old price list) is used only while every recipe is still on that list.
+  const stockCosted = !!recipes.data?.some((r) => r.lines.some((l) => !l.ingredient));
+  const browserCosting = opts.canCosts && !stockCosted;
   const [serverResult, setServerResult] = useState<{ costing: Partial<CostingResult>; total: number; bill: KitchenBillLine[] } | null>(null);
 
   const local = useMemo(() => {
-    if (!opts.canCosts || !recipes.data || !ingredients.data || !settings.data?.running_costs) return null;
+    if (!browserCosting || !recipes.data || !ingredients.data || !settings.data?.running_costs) return null;
     const d = settings.data.defaults;
     const costingSettings: CostingSettings = {
       markup_packs: d.markup_packs,
@@ -73,12 +77,12 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
     );
     const bill = previewBillLines(input, result);
     return { costing: result, bill, total: Math.round(bill.reduce((s, b) => s + b.qty * b.unit_price, 0) * 100) / 100 };
-  }, [opts.canCosts, recipes.data, ingredients.data, settings.data, input]);
+  }, [browserCosting, recipes.data, ingredients.data, settings.data, input]);
 
   const key = JSON.stringify({ ...input, hub_id: opts.hubId });
   const { mutate } = preview;
   useEffect(() => {
-    if (local || opts.canCosts) return;
+    if (local || browserCosting || (opts.canCosts && !recipes.data)) return;
     const t = setTimeout(() => {
       mutate(
         { ...JSON.parse(key) },
@@ -86,7 +90,7 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
       );
     }, 400);
     return () => clearTimeout(t);
-  }, [key, local, opts.canCosts, mutate]);
+  }, [key, local, browserCosting, opts.canCosts, recipes.data, mutate]);
 
   if (local) return { costing: local.costing as Partial<CostingResult>, bill: local.bill, total: local.total, loading: false, source: 'local' as const };
   return {

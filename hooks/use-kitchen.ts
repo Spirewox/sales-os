@@ -14,6 +14,7 @@ import type {
   KitchenPreview,
   KitchenRecipe,
   KitchenSettingsView,
+  KitchenStockItem,
 } from '@/lib/kitchen-types';
 
 /** Board refetch interval; live `kitchen.board` events also invalidate it. */
@@ -24,8 +25,9 @@ export const kitchenKeys = {
   jobs: (filters: object) => ['kitchen', 'jobs', filters] as const,
   job: (id: string) => ['kitchen', 'job', id] as const,
   events: (id: string) => ['kitchen', 'job', id, 'events'] as const,
-  recipes: (q?: string) => ['kitchen', 'recipes', q ?? ''] as const,
-  recipe: (id: string) => ['kitchen', 'recipe', id] as const,
+  recipes: (q?: string, kitchenId?: string) => ['kitchen', 'recipes', q ?? '', kitchenId ?? ''] as const,
+  recipe: (id: string, kitchenId?: string) => ['kitchen', 'recipe', id, kitchenId ?? ''] as const,
+  stockItems: (kitchenId: string) => ['kitchen', 'stock-items', kitchenId] as const,
   ingredients: (filters: object) => ['kitchen', 'ingredients', filters] as const,
   settings: (hubId?: string) => ['kitchen', 'settings', hubId ?? ''] as const,
   customers: (q: string) => ['kitchen', 'customers', q] as const,
@@ -143,20 +145,40 @@ export function useArchiveKitchenJob() {
 
 // ---- catalog ------------------------------------------------------------------
 
-export function useKitchenRecipes(q?: string, opts: { enabled?: boolean } = {}) {
+/** Recipes costed at a Kitchen (kitchenId), or at the first Kitchen when none is given. */
+export function useKitchenRecipes(q?: string, opts: { enabled?: boolean; kitchenId?: string } = {}) {
   return useQuery({
-    queryKey: kitchenKeys.recipes(q),
-    queryFn: async () => ((await axiosGet(`kitchen/recipes${qs({ q })}`, true)) as { data: KitchenRecipe[] }).data,
+    queryKey: kitchenKeys.recipes(q, opts.kitchenId),
+    queryFn: async () => ((await axiosGet(`kitchen/recipes${qs({ q, kitchen_id: opts.kitchenId })}`, true)) as { data: KitchenRecipe[] }).data,
     enabled: opts.enabled ?? true,
     staleTime: 60_000,
   });
 }
 
-export function useKitchenRecipe(id: string | null) {
+export function useKitchenRecipe(id: string | null, kitchenId?: string) {
   return useQuery({
-    queryKey: kitchenKeys.recipe(id ?? ''),
-    queryFn: async () => ((await axiosGet(`kitchen/recipes/${id}`, true)) as { data: KitchenRecipe }).data,
+    queryKey: kitchenKeys.recipe(id ?? '', kitchenId),
+    queryFn: async () => ((await axiosGet(`kitchen/recipes/${id}${qs({ kitchen_id: kitchenId })}`, true)) as { data: KitchenRecipe }).data,
     enabled: !!id,
+  });
+}
+
+/** What a Kitchen stocks, for recipe lines. Costs only come back with kitchen.view_costs. */
+export function useKitchenStockItems(kitchenId: string | undefined, opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: kitchenKeys.stockItems(kitchenId ?? ''),
+    queryFn: async () => ((await axiosGet(`kitchen/stock-items${qs({ kitchen_id: kitchenId })}`, true)) as { data: KitchenStockItem[] }).data,
+    enabled: !!kitchenId && opts.enabled !== false,
+    staleTime: 30_000,
+  });
+}
+
+/** True once the ingredient migration has run: the old price list is read-only. */
+export function useIngredientListRetired() {
+  return useQuery({
+    queryKey: ['kitchen', 'ingredients', 'retired'],
+    queryFn: async () => ((await axiosGet('kitchen/ingredients/status', true)) as { data: { retired: boolean } }).data.retired,
+    staleTime: 60_000,
   });
 }
 
@@ -182,7 +204,8 @@ function useCatalogMutation<TVars>(fn: (vars: TVars) => Promise<unknown>) {
 }
 
 type IngredientInput = Omit<Partial<KitchenIngredient>, '_id' | 'unit_cost' | 'price_history' | 'archived'>;
-type RecipeInput = { name?: string; category?: string; yield_qty?: number; yield_unit?: string; notes?: string; lines?: { ingredient: string; qty: number }[] };
+export type RecipeLineInput = { ingredient?: string; item_name?: string; item_category?: string; unit?: string; qty: number };
+type RecipeInput = { name?: string; category?: string; yield_qty?: number; yield_unit?: string; notes?: string; lines?: RecipeLineInput[] };
 
 export const useSaveKitchenIngredient = () =>
   useCatalogMutation(({ id, input }: { id?: string; input: IngredientInput }) =>

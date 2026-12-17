@@ -2106,10 +2106,51 @@ export function useReconcileProductStock() {
   });
 }
 
+/**
+ * One stock movement per item. The API takes { movements: StockMoveDto[] }; the forms build
+ * { type, notes, updates }, which the API refused with a 400 before this mapped it.
+ */
+/** An Outlet a request can go to: every active Outlet, whatever locations the user works at. */
+export interface RequestSource { id: string; name: string; locationType: string; code?: string; parentHubId: string | null }
+/** What an Outlet stocks, for a request line (no costs or prices). */
+export interface RequestSourceProduct {
+  id: string; name: string; sku: string; category: string; unitOfMeasure: string; currentStock: number;
+  cartonWeight?: number; sizeQty?: number; sizeUnit?: string;
+}
+
+export function useRequestSources(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['inventory-request-sources'],
+    enabled: HAS_API && (options?.enabled ?? true),
+    staleTime: 60_000,
+    queryFn: async (): Promise<RequestSource[]> => {
+      const res = (await axiosGet('inventory/requests/sources', true)) as { data: { id: string; name: string; location_type: string; code: string | null; parent_hub: string | null }[] };
+      return res.data.map((h) => ({ id: h.id, name: h.name, locationType: h.location_type, code: h.code ?? undefined, parentHubId: h.parent_hub }));
+    },
+  });
+}
+
+export function useRequestSourceProducts(hubId: string | undefined) {
+  return useQuery({
+    queryKey: ['inventory-request-source-products', hubId],
+    enabled: HAS_API && !!hubId,
+    queryFn: async (): Promise<RequestSourceProduct[]> => {
+      const res = (await axiosGet(`inventory/requests/sources/${hubId}/products`, true)) as {
+        data: { id: string; name: string; sku: string; category: string; unit_of_measure: string; current_stock: number; carton_weight: number | null; size_qty: number | null; size_unit: string | null }[];
+      };
+      return res.data.map((p) => ({
+        id: p.id, name: p.name, sku: p.sku, category: p.category, unitOfMeasure: p.unit_of_measure, currentStock: p.current_stock,
+        cartonWeight: p.carton_weight ?? undefined, sizeQty: p.size_qty ?? undefined, sizeUnit: p.size_unit ?? undefined,
+      }));
+    },
+  });
+}
+
 export function useBatchStockUpdate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (dto: object) => axiosPost('inventory/batch', dto, true),
+    mutationFn: async ({ type, notes, updates }: { type: string; notes?: string; updates: { item_id: string; quantity: number; [key: string]: unknown }[] }) =>
+      axiosPost('inventory/batch', { movements: updates.map((u) => ({ ...u, type, notes })) }, true),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['stockLogs'] });
       qc.invalidateQueries({ queryKey: ['inventory'] });

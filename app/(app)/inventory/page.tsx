@@ -28,6 +28,8 @@ import { TransferForm } from './forms/transfer-form';
 import { AdjustForm } from './forms/adjust-form';
 import { BatchUpdateForm } from './forms/batch-update-form';
 import { CreateSkuForm } from './forms/create-sku-form';
+import { KitchenItemForm } from './forms/kitchen-item-form';
+import { hasOutlet, kitchensOnly } from '@/lib/location-kinds';
 import { EditSkuForm } from './forms/edit-sku-form';
 import { RequestForm } from './forms/request-form';
 
@@ -35,6 +37,7 @@ type InventoryTab = 'stock' | 'movements' | 'requests';
 
 type Sheet =
   | { kind: 'create' }
+  | { kind: 'kitchen-item' }
   | { kind: 'edit'; item: InventoryItem }
   | { kind: 'purchase'; item: InventoryItem | null }
   | { kind: 'transfer'; item: InventoryItem }
@@ -227,7 +230,8 @@ function InventoryWorkspace() {
           <OverflowMenu
             label="More inventory actions"
             items={[
-              { label: 'Create SKU', icon: <Plus />, onSelect: () => setSheet({ kind: 'create' }), hidden: !can('inventory.create') },
+              { label: 'Create SKU', icon: <Plus />, onSelect: () => setSheet({ kind: 'create' }), hidden: !can('inventory.create') || !hasOutlet(hubScope.activeHubs) },
+              { label: 'Add Kitchen item', icon: <Plus />, onSelect: () => setSheet({ kind: 'kitchen-item' }), hidden: !can('inventory.create') || kitchensOnly(hubScope.activeHubs).length === 0 },
               { label: 'Import movements', icon: <Upload />, onSelect: () => importInputRef.current?.click(), hidden: !can('inventory.import') },
               { label: 'Download import template', icon: <FileSpreadsheet />, onSelect: handleDownloadInventoryTemplate, hidden: !can('inventory.import') },
             ]}
@@ -309,6 +313,7 @@ function InventoryWorkspace() {
       })()}
 
       {sheet?.kind === 'create' && <CreateSkuForm hubScope={hubScope} onClose={closeSheet} requestConfirm={setConfirm} />}
+      {sheet?.kind === 'kitchen-item' && <KitchenItemForm hubScope={hubScope} onClose={closeSheet} requestConfirm={setConfirm} />}
       {sheet?.kind === 'edit' && (
         <EditSkuForm
           original={sheet.item}

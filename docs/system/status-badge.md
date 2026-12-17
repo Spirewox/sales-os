@@ -12,7 +12,7 @@ Not applicable: hand-rolled. A `span` with five tone classes and the `STATUS_TON
 ## Examples
 Default: `docs/system/examples/status-badge/default.tsx`.
 
-Real uses, 117 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
+Real uses, 122 call sites (`rg -n "<StatusBadge\b" app components lib -g '!components/app/**'` lists the matching lines. The check counts tags).
 - Credits, flagged credit reviews, warning for a pause and good for an approval: Under review on an item `components/credits/credit-item-card.tsx:52`, the review's status `components/credits/credit-review-drawer.tsx:83`, Needs your review in the list `app/(app)/credits/credit-columns.tsx:152`
 
 - Sales list and sale panel, payment domain: `app/(app)/sales/page.tsx:92`, `app/(app)/sales/sale-detail-panel.tsx:106`, `app/(app)/customers/customer-purchases-tab.tsx:90`, `app/(app)/_dashboard/needs-attention.tsx:108`

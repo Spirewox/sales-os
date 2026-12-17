@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { USERS, signIn } from './helpers';
 
 /**
- * The screens Phase 1 changed, at phone and desktop widths in both themes: nothing may run off the
+ * The screens Phases 1 and 2 changed, at phone and desktop widths in both themes: nothing may run off the
  * side of the page. Screenshots land in test-results/screens for a person to look over.
  * Runs after the journeys (file order), so the board has the jobs they created.
  */
@@ -11,8 +11,8 @@ test.describe.configure({ mode: 'serial' });
 const WIDTHS = [390, 1280] as const;
 const THEMES = ['light', 'dark'] as const;
 
-type Screen = { name: string; user: string; path: string; open?: (page: Page) => Promise<void> };
-const SCREENS: Screen[] = [
+type Screen = { name: string; user: string; path: string; phase?: 2; open?: (page: Page) => Promise<void> };
+const ALL_SCREENS: Screen[] = [
   { name: 'locations', user: USERS.admin, path: '/settings?tab=locations' },
   {
     name: 'kitchen-drawer', user: USERS.admin, path: '/settings?tab=locations',
@@ -43,7 +43,34 @@ const SCREENS: Screen[] = [
   },
   { name: 'credits-at-kitchen', user: USERS.mercy, path: '/credits' },
   { name: 'pos-overview', user: USERS.admin, path: '/pos' },
+  // Phase 2: Kitchen stock.
+  { phase: 2, name: 'units', user: USERS.admin, path: '/settings?tab=units' },
+  {
+    phase: 2, name: 'add-unit', user: USERS.admin, path: '/settings?tab=units',
+    open: async (page) => { await page.getByRole('button', { name: 'Add unit' }).click(); },
+  },
+  {
+    phase: 2, name: 'recipe-on-stock', user: USERS.admin, path: '/kitchen?tab=recipes',
+    open: async (page) => { await page.getByText('Jollof rice').filter({ visible: true }).first().click(); },
+  },
+  { phase: 2, name: 'ingredients-read-only', user: USERS.admin, path: '/kitchen?tab=ingredients' },
+  { phase: 2, name: 'kitchen-stock', user: USERS.cook, path: '/inventory' },
+  {
+    phase: 2, name: 'add-kitchen-item', user: USERS.cook, path: '/inventory',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'More inventory actions' }).click();
+      await page.getByRole('menuitem', { name: 'Add Kitchen item' }).click();
+      await page.locator('#kitem-unit').click();
+      await page.getByRole('option', { name: /^pack$/ }).click();
+    },
+  },
+  {
+    phase: 2, name: 'kitchen-request', user: USERS.cook, path: '/inventory?tab=requests',
+    open: async (page) => { await page.getByRole('button', { name: 'New request' }).click(); },
+  },
 ];
+/** E2E_SCREENS_PHASE=2 checks only Phase 2's screens (they need no journey data). */
+const SCREENS = process.env.E2E_SCREENS_PHASE === '2' ? ALL_SCREENS.filter((x) => x.phase === 2) : ALL_SCREENS;
 
 for (const theme of THEMES) {
   for (const width of WIDTHS) {

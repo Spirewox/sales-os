@@ -171,13 +171,53 @@ export interface KitchenIngredient {
   archived: boolean;
 }
 
+export interface KitchenRecipeLine {
+  ingredient?: string | { _id: string; name: string; unit: string; pack_qty: number; pack_price: number } | null;
+  item_name?: string;
+  item_category?: string;
+  unit?: string;
+  qty: number;
+}
+
+export interface KitchenCostedLine {
+  name: string;
+  stock_qty: number;
+  stock_unit: string;
+  /** False when the Kitchen has no such item, or it can't be measured in the recipe's unit. */
+  stocked: boolean;
+  unit_cost?: number | null;
+  cost?: number | null;
+}
+
+/** An item in a Kitchen's stock, for recipe lines (GET kitchen/stock-items). */
+export interface KitchenStockItem {
+  id: string;
+  name: string;
+  category: string;
+  unit: string;
+  size_qty: number | null;
+  size_unit: string | null;
+  carton_weight: number | null;
+  kitchen_only: boolean;
+  current_stock: number;
+  avg_unit_cost?: number;
+}
+
 export interface KitchenRecipe {
   _id: string;
   name: string;
   category: string;
   yield_qty: number;
   yield_unit: string;
-  lines: { ingredient: string | { _id: string; name: string; unit: string; pack_qty: number; pack_price: number }; qty: number }[];
+  /**
+   * A line is a Kitchen stock item (item_name, item_category, unit), resolved by name at the Kitchen
+   * that costs it, or an old price-list ingredient the migration has not matched yet.
+   */
+  lines: KitchenRecipeLine[];
+  /** From GET kitchen/recipes/:id: each line as costed at the Kitchen, in stock units. */
+  costed_lines?: KitchenCostedLine[];
+  /** The Kitchen the costs are from. */
+  costed_at?: string | null;
   notes: string;
   archived: boolean;
   batch_cost?: number;

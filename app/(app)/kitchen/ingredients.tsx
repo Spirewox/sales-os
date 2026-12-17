@@ -7,7 +7,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { SubmitButton } from '@/components/submit-button';
 import { DataTable, EmptyState, FilterBar, FormSection, FormSheet, StatusBadge, type Column, type FilterChip } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useArchiveKitchenIngredient, useBulkKitchenPrices, useKitchenIngredients, useSaveKitchenIngredient } from '@/hooks/use-kitchen';
+import { useIngredientListRetired, useArchiveKitchenIngredient, useBulkKitchenPrices, useKitchenIngredients, useSaveKitchenIngredient } from '@/hooks/use-kitchen';
 import { cn } from '@/lib/utils';
 import { naira, type KitchenIngredient } from '@/lib/kitchen-types';
 import { btnDanger, btnPrimary, btnSecondary, ErrorPanel, Field, inputClass, MoneyInput, NumberInput } from './kitchen-ui';
@@ -20,7 +20,10 @@ const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - Date.p
 
 export function KitchenIngredients({ initialFilter = '' }: { initialFilter?: Filter }) {
   const { can } = usePermissions();
-  const canEdit = can('kitchen.manage_pricing');
+  // Once the ingredient migration has run, the price list is kept for reference only:
+  // these goods are Kitchen stock now, bought and counted in Inventory.
+  const retired = useIngredientListRetired().data === true;
+  const canEdit = can('kitchen.manage_pricing') && !retired;
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const list = useKitchenIngredients({ q: q.trim() || undefined, filter });
@@ -93,6 +96,11 @@ export function KitchenIngredients({ initialFilter = '' }: { initialFilter?: Fil
 
   return (
     <div className="space-y-4">
+      {retired && (
+        <p className="rounded-xl border bg-muted/40 p-3 text-sm">
+          This price list is read-only. Its goods are now Kitchen stock: record purchases, waste and counts in Inventory, and recipes cost from the Kitchen&apos;s stock.
+        </p>
+      )}
       <FilterBar
         search={{ value: q, onChange: setQ, placeholder: 'Search ingredients', label: 'Search ingredients' }}
         filters={<FilterSelect ariaLabel="Price filter" value={filter || 'all'} onChange={(v) => setFilter(v === 'all' ? '' : (v as Filter))} options={FILTER_OPTIONS} className="h-9 w-auto min-w-40 data-[size=default]:h-9" />}

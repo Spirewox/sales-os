@@ -1,12 +1,12 @@
 'use client';
 
-import { Bell, KeyRound, MapPin, Palette, Shield, User, Users } from 'lucide-react';
+import { Bell, KeyRound, MapPin, Palette, Ruler, Shield, User, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { FilterSelect } from '@/components/filter-select';
 import { cn } from '@/lib/utils';
 
-export type SettingsSectionId = 'profile' | 'password' | 'appearance' | 'alerts' | 'users' | 'locations' | 'roles';
+export type SettingsSectionId = 'profile' | 'password' | 'appearance' | 'alerts' | 'users' | 'locations' | 'units' | 'roles';
 
 export type SettingsSection = { id: SettingsSectionId; label: string; icon: ReactNode };
 export type SettingsGroup = { label: string; sections: SettingsSection[] };
@@ -26,6 +26,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     sections: [
       { id: 'users', label: 'Users', icon: <Users aria-hidden /> },
       { id: 'locations', label: 'Locations', icon: <MapPin aria-hidden /> },
+      { id: 'units', label: 'Units', icon: <Ruler aria-hidden /> },
       { id: 'roles', label: 'Roles and access', icon: <Shield aria-hidden /> },
     ],
   },

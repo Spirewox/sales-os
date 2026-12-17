@@ -328,6 +328,9 @@ export interface ApiProduct {
   last_purchase_price?: number;
   price_history?: { date: string; cost: number; price: number }[];
   is_expensed?: boolean;
+  kitchen_only?: boolean;
+  size_qty?: number;
+  size_unit?: string;
   expense_mode?: 'percent' | 'count';
   expense_value?: number;
   expense_count_unit?: 'carton' | 'kg';

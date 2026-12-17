@@ -20,9 +20,9 @@ Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - Credits, customers owing: `app/(app)/credits/page.tsx:168`, search, filters, chips, Clear all, result count.
 - Sales list, through the sales wrapper: `app/(app)/sales/sales-filter-bar.tsx:24`, search, period, five fields in `more`.
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
-- Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
+- Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:104`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:217`, search, period, `more` from `CustomerMoreFilters`, count.
-- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:60`, search, count, trailing.
+- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:69`, search, count, trailing.
 - Suppliers: `app/(app)/suppliers/page.tsx:183`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:120`, search, filters, chips, Clear all.
 - Engagement, churn: `app/(app)/engagement/churn.tsx:126`, search, filters, one field in `more`.

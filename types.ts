@@ -220,7 +220,7 @@ export interface InventoryItem {
   sku: string;
   name: string;
   category: ProductCategory;
-  unitOfMeasure: 'Cartons' | 'Units' | 'Kg' | 'Liters' | 'ml';
+  unitOfMeasure: 'Cartons' | 'Units' | 'Kg' | 'Liters' | 'ml' | (string & {});
   minStockLevel: number;
   currentStock: number;
   avgUnitCost: number;
@@ -242,6 +242,11 @@ export interface InventoryItem {
   archivedByName?: string;
   priceHistory?: { date: string; cost: number; price: number }[];
   isExpensed?: boolean;
+  /** Stocked at a Kitchen only: never sold and never sent to an Outlet. */
+  kitchenOnly?: boolean;
+  /** For a count unit such as a pack: what one holds, e.g. 25 Kg. */
+  sizeQty?: number;
+  sizeUnit?: string;
   expenseMode?: 'percent' | 'count';
   expenseValue?: number;
   expenseCountUnit?: 'carton' | 'kg';

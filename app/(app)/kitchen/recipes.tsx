@@ -6,7 +6,11 @@ import { AlertTriangle, Archive, ChefHat, Plus, Trash2 } from 'lucide-react';
 import { PanelSkeleton } from '@/components/ui/loading-skeletons';
 import { DataTable, EmptyState, EntityDrawer, FilterBar, FormSection, FormSheet, StatusBadge, type Column } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useArchiveKitchenRecipe, useKitchenIngredients, useKitchenRecipe, useKitchenRecipes, useKitchenSettings, useSaveKitchenRecipe } from '@/hooks/use-kitchen';
+import { useActiveKitchens, useArchiveKitchenRecipe, useIngredientListRetired, useKitchenIngredients, useKitchenRecipe, useKitchenRecipes, useKitchenSettings, useKitchenStockItems, useSaveKitchenRecipe, type RecipeLineInput } from '@/hooks/use-kitchen';
+import { useUnitDefs } from '@/hooks/use-units';
+import { toStockQuantity, unitsFor } from '@/lib/unit-conversion';
+import { FilterSelect } from '@/components/filter-select';
+import { Button } from '@/components/ui/button';
 import { naira, type KitchenRecipe } from '@/lib/kitchen-types';
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, ErrorPanel, Field, inputClass, NumberInput, RowField } from './kitchen-ui';
 
@@ -15,7 +19,12 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
   const canCosts = can('kitchen.view_costs');
   const canEdit = can('kitchen.manage_pricing');
   const [q, setQ] = useState('');
-  const recipes = useKitchenRecipes(q.trim() || undefined);
+  // Recipes are company-wide; each Kitchen costs them from its own stock.
+  const kitchens = useActiveKitchens();
+  const [pickedKitchen, setPickedKitchen] = useState('');
+  const kitchenId = pickedKitchen || kitchens.data?.[0]?.id;
+  const retired = useIngredientListRetired().data === true;
+  const recipes = useKitchenRecipes(q.trim() || undefined, { kitchenId });
   const [open, setOpen] = useState<string | 'new' | null>(null);
   const rows = recipes.data ?? [];
   const unpriced = rows.filter((r) => r.unpriced_ingredients?.length).length;
@@ -60,13 +69,16 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
       <FilterBar
         search={{ value: q, onChange: setQ, placeholder: 'Search recipes', label: 'Search recipes' }}
         resultLabel={recipes.data ? `${rows.length} recipe${rows.length === 1 ? '' : 's'}` : undefined}
+        filters={(kitchens.data?.length ?? 0) > 1 && (
+          <FilterSelect size="compact" ariaLabel="Costed at" value={kitchenId ?? ''} onChange={setPickedKitchen} options={(kitchens.data ?? []).map((k) => ({ value: k.id, label: `Costed at ${k.name}` }))} />
+        )}
         trailing={canEdit && <button type="button" className={btnPrimary} onClick={() => setOpen('new')}><Plus size={14} aria-hidden /> New recipe</button>}
       />
 
       {canCosts && unpriced > 0 && (
         <p className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
-          <AlertTriangle size={14} aria-hidden className="text-warning" /> {unpriced} recipe{unpriced === 1 ? ' uses' : 's use'} ingredients without a price, so their cost is too low.
-          <button type="button" className="rounded-md font-medium text-primary underline" onClick={() => onShowIngredients('no_price')}>Price ingredients</button>
+          <AlertTriangle size={14} aria-hidden className="text-warning" /> {unpriced} recipe{unpriced === 1 ? ' uses' : 's use'} {retired ? 'items this Kitchen doesn’t stock or has no cost for' : 'ingredients without a price'}, so their cost is too low.
+          {!retired && <button type="button" className="rounded-md font-medium text-primary underline" onClick={() => onShowIngredients('no_price')}>Price ingredients</button>}
         </p>
       )}
       {recipes.isError && <ErrorPanel message={recipes.error.message} onRetry={() => void recipes.refetch()} />}
@@ -94,17 +106,22 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
           )
         }
       />
-      {canCosts && <p className="text-xs text-muted-foreground">Food cost per portion counts only the quantity used, not the whole pack bought. Prices here are before packaging, overheads and running costs.</p>}
+      {canCosts && <p className="text-xs text-muted-foreground">Food cost per portion counts only the quantity used, not the whole pack bought{retired ? ', at the stock’s average cost' : ''}. Prices here are before packaging, overheads and running costs.</p>}
 
-      {open && <RecipeDialog id={open === 'new' ? null : open} canEdit={canEdit} canCosts={canCosts} onClose={() => setOpen(null)} />}
+      {open && <RecipeDialog id={open === 'new' ? null : open} kitchenId={kitchenId} retired={retired} canEdit={canEdit} canCosts={canCosts} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-type Line = { ingredient: string; qty: number };
+/** One recipe line in the editor: a Kitchen stock item by name, or an old price-list ingredient. */
+type Line =
+  | { kind: 'item'; item_name: string; item_category: string; unit: string; qty: number }
+  | { kind: 'ingredient'; ingredient: string; name?: string; qty: number };
 
-function RecipeDialog({ id, canEdit, canCosts, onClose }: { id: string | null; canEdit: boolean; canCosts: boolean; onClose: () => void }) {
-  const recipe = useKitchenRecipe(id);
+const itemKey = (category: string, name: string) => `${category.trim().toLowerCase()}|${name.trim().toLowerCase()}`;
+
+function RecipeDialog({ id, kitchenId, retired, canEdit, canCosts, onClose }: { id: string | null; kitchenId?: string; retired: boolean; canEdit: boolean; canCosts: boolean; onClose: () => void }) {
+  const recipe = useKitchenRecipe(id, kitchenId);
   if (id && (recipe.isPending || recipe.isError)) {
     return (
       <EntityDrawer title={recipe.isError ? 'Recipe unavailable' : 'Loading recipe…'} onClose={onClose}>
@@ -113,25 +130,20 @@ function RecipeDialog({ id, canEdit, canCosts, onClose }: { id: string | null; c
     );
   }
   if (!canEdit && recipe.data) return <RecipeView recipe={recipe.data} canCosts={canCosts} onClose={onClose} />;
-  return <RecipeEditor recipe={recipe.data ?? null} canCosts={canCosts} onClose={onClose} />;
-}
-
-function useRecipeLines(recipe: KitchenRecipe | null, enabled: boolean) {
-  const ingredients = useKitchenIngredients({}, { enabled });
-  const ingById = useMemo(() => new Map((ingredients.data ?? []).map((i) => [String(i._id), i])), [ingredients.data]);
-  const nameOf = (lineId: string) => {
-    const populated = recipe?.lines.find((l) => typeof l.ingredient !== 'string' && l.ingredient._id === lineId)?.ingredient;
-    return ingById.get(lineId)?.name ?? (populated && typeof populated !== 'string' ? populated.name : 'Unknown item');
-  };
-  const lineCost = (l: Line) => {
-    const i = ingById.get(l.ingredient);
-    return i?.unit_cost != null ? i.unit_cost * l.qty : null;
-  };
-  return { ingredients, ingById, nameOf, lineCost };
+  return <RecipeEditor recipe={recipe.data ?? null} kitchenId={kitchenId} retired={retired} canCosts={canCosts} onClose={onClose} />;
 }
 
 const toLines = (recipe: KitchenRecipe | null): Line[] =>
-  (recipe?.lines ?? []).map((l) => ({ ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient._id, qty: l.qty }));
+  (recipe?.lines ?? []).map((l): Line =>
+    l.item_name
+      ? { kind: 'item', item_name: l.item_name, item_category: l.item_category ?? '', unit: l.unit ?? '', qty: l.qty }
+      : {
+          kind: 'ingredient',
+          ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient?._id ?? '',
+          name: typeof l.ingredient === 'object' && l.ingredient ? l.ingredient.name : undefined,
+          qty: l.qty,
+        },
+  );
 
 function CostTotals({ batch, perPortion, unit }: { batch: number; perPortion: number | null; unit: string }) {
   return (
@@ -142,31 +154,36 @@ function CostTotals({ batch, perPortion, unit }: { batch: number; perPortion: nu
   );
 }
 
-/** Read-only recipe for people who can't edit pricing. */
+/** Read-only recipe for people who can't edit pricing, costed from the chosen Kitchen's stock. */
 function RecipeView({ recipe, canCosts, onClose }: { recipe: KitchenRecipe; canCosts: boolean; onClose: () => void }) {
-  const { ingById, nameOf, lineCost } = useRecipeLines(recipe, canCosts);
-  const lines = toLines(recipe);
-  const batch = lines.reduce((s, l) => s + (lineCost(l) ?? 0), 0);
+  const lines = recipe.lines;
+  const costed = recipe.costed_lines ?? [];
+  const batch = costed.reduce((s, l) => s + (l.cost ?? 0), 0);
   return (
     <EntityDrawer title={recipe.name} subtitle={`${recipe.category ? `${recipe.category}, ` : ''}one batch yields ${recipe.yield_qty} ${recipe.yield_unit}`} onClose={onClose}>
       <div className="space-y-4">
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Ingredients per batch</h3>
           <ul className="divide-y rounded-lg border text-sm">
-            {lines.map((l, i) => {
-              const ing = ingById.get(l.ingredient);
-              const cost = lineCost(l);
+            {costed.map((c, i) => {
+              const l = lines[i];
+              const used = l?.item_name ? `${l.qty} ${l.unit}` : `${c.stock_qty} ${c.stock_unit}`;
+              const inStock = l?.item_name && l.unit !== c.stock_unit && c.stocked ? `${+c.stock_qty.toFixed(4)} ${c.stock_unit} of stock` : null;
               return (
                 <li key={i} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <span>{nameOf(l.ingredient)}</span>
+                  <span>
+                    {l?.item_name ?? c.name}
+                    {!c.stocked && <span className="block text-xs text-warning">{c.name.replace(/^.*\(/, '').replace(/\)$/, '') || 'Not stocked at this Kitchen'}</span>}
+                  </span>
                   <span className="text-right tabular-nums">
-                    {l.qty} {ing?.unit}
-                    {canCosts && <span className="block text-xs text-muted-foreground">{cost == null ? 'No price' : naira(cost)}</span>}
+                    {used}
+                    {inStock && <span className="block text-xs text-muted-foreground">{inStock}</span>}
+                    {canCosts && <span className="block text-xs text-muted-foreground">{c.cost == null ? 'No cost' : naira(c.cost)}</span>}
                   </span>
                 </li>
               );
             })}
-            {!lines.length && <li className="px-3 py-6 text-center text-muted-foreground">No ingredients on this recipe.</li>}
+            {!costed.length && <li className="px-3 py-6 text-center text-muted-foreground">No ingredients on this recipe.</li>}
           </ul>
         </section>
         {canCosts && <CostTotals batch={batch} perPortion={recipe.yield_qty > 0 ? batch / recipe.yield_qty : null} unit={recipe.yield_unit} />}
@@ -176,8 +193,12 @@ function RecipeView({ recipe, canCosts, onClose }: { recipe: KitchenRecipe; canC
   );
 }
 
-function RecipeEditor({ recipe, canCosts, onClose }: { recipe: KitchenRecipe | null; canCosts: boolean; onClose: () => void }) {
-  const { ingredients, ingById, lineCost } = useRecipeLines(recipe, true);
+function RecipeEditor({ recipe, kitchenId, retired, canCosts, onClose }: { recipe: KitchenRecipe | null; kitchenId?: string; retired: boolean; canCosts: boolean; onClose: () => void }) {
+  const ingredients = useKitchenIngredients({}, { enabled: true });
+  const stock = useKitchenStockItems(kitchenId, { enabled: retired });
+  const unitDefs = useUnitDefs();
+  const ingById = useMemo(() => new Map((ingredients.data ?? []).map((i) => [String(i._id), i])), [ingredients.data]);
+  const stockByKey = useMemo(() => new Map((stock.data ?? []).map((s) => [itemKey(s.category, s.name), s])), [stock.data]);
   const save = useSaveKitchenRecipe();
   const archive = useArchiveKitchenRecipe();
   const [form, setForm] = useState(() => ({
@@ -188,18 +209,56 @@ function RecipeEditor({ recipe, canCosts, onClose }: { recipe: KitchenRecipe | n
     notes: recipe?.notes ?? '',
     lines: toLines(recipe),
   }));
-  const batch = form.lines.reduce((s, l) => s + (lineCost(l) ?? 0), 0);
+
+  /** Stock quantity a line draws and what it costs, or why it can't be costed. */
+  const costOf = (l: Line): { cost: number | null; note: string } => {
+    if (l.kind === 'ingredient') {
+      const i = ingById.get(l.ingredient);
+      return i?.unit_cost != null ? { cost: i.unit_cost * l.qty, note: `${naira(i.unit_cost)} / ${i.unit} on the old price list` } : { cost: null, note: 'No price yet' };
+    }
+    const s = stockByKey.get(itemKey(l.item_category, l.item_name));
+    if (!s) return { cost: null, note: 'Not stocked at this Kitchen' };
+    try {
+      const qty = toStockQuantity({ name: s.name, unit_of_measure: s.unit, size_qty: s.size_qty, size_unit: s.size_unit, carton_weight: s.carton_weight }, l.qty, l.unit, unitDefs);
+      const drawn = l.unit === s.unit ? '' : `${+qty.toFixed(4)} ${s.unit} of stock, `;
+      if (!s.avg_unit_cost) return { cost: null, note: `${drawn}no cost yet` };
+      return { cost: s.avg_unit_cost * qty, note: `${drawn}${naira(s.avg_unit_cost)} / ${s.unit}` };
+    } catch (e) {
+      return { cost: null, note: e instanceof Error ? e.message : 'Can’t be measured in this unit' };
+    }
+  };
+  const batch = form.lines.reduce((s, l) => s + (costOf(l).cost ?? 0), 0);
   const perPortion = form.yield_qty > 0 ? batch / form.yield_qty : null;
   const openJobs = recipe?.open_jobs ?? 0;
-  const setLine = (i: number, patch: Partial<Line>) => setForm({ ...form, lines: form.lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const setLine = (i: number, line: Line) => setForm({ ...form, lines: form.lines.map((x, j) => (j === i ? line : x)) });
+  const lineName = (l: Line) => (l.kind === 'item' ? l.item_name : ingById.get(l.ingredient)?.name ?? l.name ?? 'Unknown item');
+
+  const pickItem = (i: number, key: string, qty: number) => {
+    const s = stock.data?.find((x) => itemKey(x.category, x.name) === key);
+    if (s) setLine(i, { kind: 'item', item_name: s.name, item_category: s.category, unit: s.unit, qty });
+  };
+  const addLine = () => {
+    if (retired) {
+      const first = stock.data?.[0];
+      if (first) setForm({ ...form, lines: [...form.lines, { kind: 'item', item_name: first.name, item_category: first.category, unit: first.unit, qty: 1 }] });
+    } else if (ingredients.data?.length) {
+      setForm({ ...form, lines: [...form.lines, { kind: 'ingredient', ingredient: ingredients.data[0]._id, qty: 1 }] });
+    }
+  };
 
   const submit = () => {
     if (recipe && openJobs > 0 && !window.confirm(`This recipe is used in ${openJobs} open quote${openJobs === 1 ? '' : 's'} or job${openJobs === 1 ? '' : 's'}. They are re-costed with the new recipe the next time they are saved. Continue?`)) return;
+    const lines: RecipeLineInput[] = form.lines
+      .filter((l) => l.qty > 0)
+      .map((l) => (l.kind === 'item' ? { item_name: l.item_name, item_category: l.item_category, unit: l.unit, qty: l.qty } : { ingredient: l.ingredient, qty: l.qty }))
+      .filter((l) => l.item_name || l.ingredient);
     save.mutate(
-      { id: recipe?._id, input: { ...form, lines: form.lines.filter((l) => l.ingredient && l.qty > 0) } },
+      { id: recipe?._id, input: { ...form, lines } },
       { onSuccess: () => { toast.success(recipe ? 'Recipe saved' : 'Recipe added'); onClose(); }, onError: (e) => toast.error(e.message) },
     );
   };
+
+  const canAdd = retired ? !!stock.data?.length : !!ingredients.data?.length;
 
   return (
     <FormSheet
@@ -222,35 +281,78 @@ function RecipeEditor({ recipe, canCosts, onClose }: { recipe: KitchenRecipe | n
         </div>
       </FormSection>
 
-      <FormSection title="Ingredients per batch" description="Only the quantity used counts, not the whole pack bought.">
-        {ingredients.data && !ingredients.data.length && (
+      <FormSection
+        title="Ingredients per batch"
+        description={retired ? 'Pick from the Kitchen’s stock, in any unit that converts to how it is stocked. Only the quantity used counts.' : 'Only the quantity used counts, not the whole pack bought.'}
+      >
+        {retired && stock.data && !stock.data.length && (
+          <EmptyState size="compact" title="No stock at this Kitchen yet" description="Add the Kitchen’s items in Inventory, then come back to build this recipe." />
+        )}
+        {!retired && ingredients.data && !ingredients.data.length && (
           <EmptyState size="compact" title="No ingredients yet" description="Add ingredients with their pack prices in the Ingredients tab, then come back to build this recipe." />
         )}
         <div className="space-y-3">
           {form.lines.map((l, i) => {
+            const { cost, note } = costOf(l);
+            const name = lineName(l);
+            if (l.kind === 'item') {
+              const key = itemKey(l.item_category, l.item_name);
+              const s = stockByKey.get(key);
+              const unitChoices = s ? unitsFor({ name: s.name, unit_of_measure: s.unit, size_qty: s.size_qty, size_unit: s.size_unit, carton_weight: s.carton_weight }, unitDefs) : [l.unit];
+              return (
+                <div key={i} className="grid grid-cols-6 items-end gap-2">
+                  <RowField index={i} noun="Ingredient" label="Item" htmlFor={`r-ing-${i}`} className="col-span-6 sm:col-span-3">
+                    <FilterSelect
+                      id={`r-ing-${i}`}
+                      value={key}
+                      onChange={(v) => pickItem(i, v, l.qty)}
+                      options={[
+                        ...(s ? [] : [{ value: key, label: `${l.item_name} (not stocked here)` }]),
+                        ...(stock.data ?? []).map((o) => ({ value: itemKey(o.category, o.name), label: `${o.name} (${o.category})` })),
+                      ]}
+                    />
+                  </RowField>
+                  <RowField index={i} noun="Ingredient" label="Qty used" htmlFor={`r-qty-${i}`} className="col-span-2 sm:col-span-1">
+                    <NumberInput id={`r-qty-${i}`} value={l.qty} step={0.1} onChange={(v) => setLine(i, { ...l, qty: v })} />
+                  </RowField>
+                  <RowField index={i} noun="Ingredient" label="Unit" htmlFor={`r-u-${i}`} className="col-span-3 sm:col-span-1">
+                    <FilterSelect id={`r-u-${i}`} value={l.unit} onChange={(v) => setLine(i, { ...l, unit: v })} options={[...new Set([l.unit, ...unitChoices])].map((u) => ({ value: u, label: u }))} />
+                  </RowField>
+                  <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove ingredient ${i + 1}, ${name}`} onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+                  {(canCosts || !s) && (
+                    <p className={`col-span-6 -mt-1 text-xs tabular-nums ${cost == null ? 'text-warning' : 'text-muted-foreground'}`}>
+                      {cost == null ? note : `${note}, ${naira(cost)} for this recipe`}
+                    </p>
+                  )}
+                </div>
+              );
+            }
             const ing = ingById.get(l.ingredient);
-            const cost = lineCost(l);
             return (
               <div key={i} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
                 <RowField index={i} noun="Ingredient" label="Ingredient" htmlFor={`r-ing-${i}`}>
-                  <select id={`r-ing-${i}`} className={inputClass} value={l.ingredient} onChange={(e) => setLine(i, { ingredient: e.target.value })}>
-                    {(ingredients.data ?? []).map((o) => <option key={o._id} value={o._id}>{o.name} ({o.unit})</option>)}
-                  </select>
+                  {retired ? (
+                    <p id={`r-ing-${i}`} className="flex h-9 items-center text-sm">{name} <span className="ml-1 text-xs text-muted-foreground">(old price list)</span></p>
+                  ) : (
+                    <select id={`r-ing-${i}`} className={inputClass} value={l.ingredient} onChange={(e) => setLine(i, { ...l, ingredient: e.target.value })}>
+                      {(ingredients.data ?? []).map((o) => <option key={o._id} value={o._id}>{o.name} ({o.unit})</option>)}
+                    </select>
+                  )}
                 </RowField>
                 <RowField index={i} noun="Ingredient" label="Qty used" htmlFor={`r-qty-${i}`}>
-                  <NumberInput id={`r-qty-${i}`} value={l.qty} step={0.1} onChange={(v) => setLine(i, { qty: v })} suffix={ing?.unit} />
+                  <NumberInput id={`r-qty-${i}`} value={l.qty} step={0.1} onChange={(v) => setLine(i, { ...l, qty: v })} suffix={ing?.unit} />
                 </RowField>
-                <button type="button" className={btnGhost} aria-label={`Remove ingredient ${i + 1}${ing ? `, ${ing.name}` : ''}`} onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></button>
+                <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove ingredient ${i + 1}, ${name}`} onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
                 {canCosts && (
-                  <p className="col-span-3 -mt-1 text-xs text-muted-foreground tabular-nums">
-                    {ing?.unit_cost != null ? `${naira(ing.unit_cost)} / ${ing.unit}, ${cost == null ? '-' : naira(cost)} for this recipe` : <span className="text-warning">No price yet</span>}
+                  <p className={`col-span-3 -mt-1 text-xs tabular-nums ${cost == null ? 'text-warning' : 'text-muted-foreground'}`}>
+                    {cost == null ? note : `${note}, ${naira(cost)} for this recipe`}
                   </p>
                 )}
               </div>
             );
           })}
         </div>
-        <button type="button" className={btnSecondary} disabled={!ingredients.data?.length} onClick={() => setForm({ ...form, lines: [...form.lines, { ingredient: ingredients.data![0]._id, qty: 1 }] })}>
+        <button type="button" className={btnSecondary} disabled={!canAdd} onClick={addLine}>
           <Plus size={14} aria-hidden /> Add ingredient
         </button>
         {canCosts && form.lines.length > 0 && <CostTotals batch={batch} perPortion={perPortion} unit={form.yield_unit} />}
