@@ -266,7 +266,7 @@ export default function SectionTabsNestedParam() {
 - `rule/section-tabs-count-tone`: When a tab count stands for items that need action, set `countTone` to "warning" for pending or low and "danger" for overdue or out, and leave other counts "neutral", because status colour is reserved for real state. Evidence: single use `app/globals.css:11`; app 9/9 `countTone` values follow it, such as `app/(app)/_dashboard/needs-attention.tsx:29`. Check: review `countTone` values.
   - Don't: `{ id: 'recipes', label: 'Recipes', count: 12, countTone: 'warning' }`
   - Do: `{ id: 'recipes', label: 'Recipes', count: 12 }`
-- `rule/section-tabs-no-hand-tablist`: When a page needs sections under its title, render `SectionTabs` in the PageHeader `tabs` slot instead of a hand-built `role="tablist"` row, because the hand-built row misses the URL sync, the phone select and the count tones. Evidence: app 6/7 section tab rows under a title use it, stray `app/(app)/kitchen/board.tsx:376` (board stage). Check: lint `rg -n 'role="tablist"' app components lib` outside `components/app/`.
+- `rule/section-tabs-no-hand-tablist`: When a page needs sections under its title, render `SectionTabs` in the PageHeader `tabs` slot instead of a hand-built `role="tablist"` row, because the hand-built row misses the URL sync, the phone select and the count tones. Evidence: app 6/7 section tab rows under a title use it, stray `app/(app)/kitchen/board.tsx:377` (board stage). Check: lint `rg -n 'role="tablist"' app components lib` outside `components/app/`.
   - Don't: `<div role="tablist"><button role="tab" aria-selected={tab === 'stock'}>Stock</button></div>`
   - Do: `<PageHeader title="Inventory" tabs={<SectionTabs label="Inventory sections" tabs={tabs} defaultTab="stock" />} />`
 
