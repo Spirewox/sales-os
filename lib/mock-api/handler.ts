@@ -584,7 +584,7 @@ const GET_ROUTES: Route[] = [
   [/^kitchen\/jobs\/([^/]+)\/events$/, (m) => ok([{ _id: `ev-${m[1]}`, job: m[1], at: new Date().toISOString(), by: 'u-1', by_name: 'Ada', type: 'create', text: 'Job created', data: null }])],
   [/^kitchen\/settings$/, () => ok({
     defaults: {
-      markup_packs: 150, markup_buffet: 120, markup_trays: 140, food_cost_pct: 35, round_to: 500, buffer_pct: 10,
+      markup_packs: 150, markup_buffet: 120, markup_trays: 140, food_cost_pct: 35, round_to: 500,
       service_charge_pct: 0, min_profit_job: 20_000, ack_minutes: 30, due_soon_minutes: 120,
       quote_expiry_days: 7, escalate_after_reminders: 2, post_sales_on_complete: true, credit_days: 14,
     },

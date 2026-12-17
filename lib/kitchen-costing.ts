@@ -49,8 +49,6 @@ export interface CostingSettings {
   food_cost_pct: number;
   /** Prices round up to this step (0 = no rounding). */
   round_to: number;
-  /** Cooking buffer added to ingredient quantities, as a percentage. */
-  buffer_pct: number;
   service_charge_pct: number;
   /** Warn when a job's profit is below this figure (0 = off). */
   min_profit_job: number;
@@ -322,7 +320,6 @@ export function computeCosting(
   const mode = job.mode;
   const chef = mode === 'chef';
   const N = Math.max(0, num(job.count));
-  const buffer = num(settings.buffer_pct) / 100;
 
   const warnings: CostingWarning[] = [];
   const missing = new Set<string>();
@@ -342,10 +339,10 @@ export function computeCosting(
     const portions = N * num(line.per_unit);
     const y = num(recipe.yield_qty);
     const batches = y > 0 ? portions / y : 0;
-    const cost = batches * rc.total * (1 + buffer);
+    const cost = batches * rc.total;
     food += cost;
     for (const rl of recipe.lines ?? []) {
-      const q = num(rl.qty) * batches * (1 + buffer);
+      const q = num(rl.qty) * batches;
       if (q > 0) shop[rl.ingredient] = (shop[rl.ingredient] ?? 0) + q;
     }
     menu.push({

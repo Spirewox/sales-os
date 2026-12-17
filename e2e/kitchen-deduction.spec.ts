@@ -151,7 +151,7 @@ test.describe('Kitchen stock used when cooking starts', () => {
     await panel.getByRole('tab', { name: /Costing/ }).click();
     const section = panel.getByRole('region', { name: 'Quoted and actual cost' });
     await expect(section).toBeVisible();
-    // Food: quoted at the average cost with the cooking buffer; actual from the batches used,
+    // Food: quoted at the average cost; actual from the batches used,
     // oldest first: 6 Kg at ₦1,000 and 4 Kg at ₦2,000.
     const food = section.getByRole('row', { name: /^Food/ });
     await expect(food).toContainText('14,000');

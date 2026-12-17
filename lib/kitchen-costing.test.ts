@@ -12,7 +12,7 @@ import {
 } from './kitchen-costing';
 
 // Golden tests: the worked examples from Okeke's Food Costing (see the kitchen spec).
-// The book's figures are un-rounded, so these run with round_to = 0 and buffer_pct = 0,
+// The book's figures are un-rounded, so these run with round_to = 0,
 // then again with the app's rounding (round_to = 100).
 
 const settings = (over: Partial<CostingSettings> = {}): CostingSettings => ({
@@ -21,7 +21,6 @@ const settings = (over: Partial<CostingSettings> = {}): CostingSettings => ({
   markup_trays: 60,
   food_cost_pct: 30,
   round_to: 0,
-  buffer_pct: 0,
   service_charge_pct: 10,
   min_profit_job: 0,
   ...over,
@@ -221,19 +220,19 @@ describe('kitchen costing — engine details', () => {
     assert.deepEqual(r.warnings.find((w) => w.code === 'unpriced_packaging')!.items, ['Bowl']);
   });
 
-  it('applies the cooking buffer and builds the shopping list', () => {
+  it('builds the shopping list from the recipe amounts, with no buffer', () => {
     const r = computeCosting(
       job({ count: 100, menu: [{ recipe: 'jollof', per_unit: 2 }] }),
       catalog,
-      settings({ buffer_pct: 5 }),
+      settings(),
       noRunning(),
     );
-    // 200 scoops = 2 batches, 16,000 each, plus 5%
-    assert.equal(r.food, 33600);
+    // 200 scoops = 2 batches, 16,000 each
+    assert.equal(r.food, 32000);
     const rice = r.shopping_list.find((s) => s.ingredient === 'rice')!;
-    assert.equal(rice.qty, 21);
+    assert.equal(rice.qty, 20);
     assert.equal(rice.packs_to_buy, 1);
-    assert.equal(rice.cost_used, 33600);
+    assert.equal(rice.cost_used, 32000);
     assert.equal(rice.cost_to_buy, 80000);
     assert.ok((r.warnings.map((w) => w.code)).includes('unpriced_ingredients'));
   });

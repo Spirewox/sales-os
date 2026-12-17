@@ -53,7 +53,6 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
       markup_trays: d.markup_trays,
       food_cost_pct: d.food_cost_pct,
       round_to: d.round_to,
-      buffer_pct: d.buffer_pct,
       service_charge_pct: d.service_charge_pct,
       min_profit_job: d.min_profit_job,
     };

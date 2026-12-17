@@ -118,7 +118,6 @@ function DefaultsCard({ defaults, canEdit, hubId }: { defaults: KitchenDefaults;
     ['markup_buffet', 'Markup: buffet', '%'],
     ['markup_trays', 'Markup: trays & bowls', '%'],
     ['food_cost_pct', 'Target food cost', '%'],
-    ['buffer_pct', 'Cooking buffer on ingredients', '%'],
     ['service_charge_pct', 'Private chef service charge', '%'],
     ['round_to', 'Round prices up to', '₦'],
   ];

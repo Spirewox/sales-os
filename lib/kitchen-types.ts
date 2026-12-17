@@ -243,7 +243,6 @@ export interface KitchenDefaults {
   markup_trays: number;
   food_cost_pct: number;
   round_to: number;
-  buffer_pct: number;
   service_charge_pct: number;
   min_profit_job: number;
   ack_minutes: number;
