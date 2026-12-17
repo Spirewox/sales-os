@@ -24,6 +24,8 @@ import { RowMenu, SectionHeading, btnPrimary } from './settings-ui';
 import { useSettingsData } from './use-settings-data';
 import { useSettingsConfirm } from './use-settings-confirm';
 import { UserFormSheet } from './user-form-sheet';
+import { TillPinDialog } from './till-pin-dialog';
+import type { TillLogin } from '@/lib/till-login';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -41,6 +43,8 @@ export function UsersSection() {
   const [role, setRole] = useState('All');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [editing, setEditing] = useState<Partial<Agent> | null>(null);
+  // A new hub manager's till PIN, shown once after the form closes.
+  const [tillLogin, setTillLogin] = useState<TillLogin | null>(null);
 
   const defaultNewUser = (): Partial<Agent> => ({ role: 'Hub Manager', location: activeHubs[0]?.name || user?.hubName || 'Lagos' });
 
@@ -190,8 +194,10 @@ export function UsersSection() {
           canSwitchHubs={canSwitchHubs}
           scopeHubId={scopeHubId}
           editableHubIds={editableHubIds}
+          onCreated={setTillLogin}
         />
       )}
+      {tillLogin && <TillPinDialog login={tillLogin} onClose={() => setTillLogin(null)} />}
       {dialog}
     </section>
   );

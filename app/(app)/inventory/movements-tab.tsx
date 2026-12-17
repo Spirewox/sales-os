@@ -16,6 +16,7 @@ import { useExport } from '@/hooks/use-export';
 import { MOVEMENT_EXPORT_COLUMNS } from '@/lib/exports/inventory';
 import { filterLabels } from '@/lib/export';
 import { expiryTone } from './inventory-utils';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 const PAGE_SIZE = 25;
 
@@ -89,7 +90,7 @@ export function MovementsTab({ hubScope, items, logs, loading, onOpenProduct }: 
     { id: 'type', header: 'Type', mobile: 'subtitle', cell: (l) => <StatusBadge tone="neutral">{movementTypeLabel(l.type)}</StatusBadge>, sortValue: (l) => l.type },
     {
       id: 'qty', header: 'Qty', align: 'right', mobile: 'value',
-      cell: (l) => <span className="font-medium">{l.quantity > 0 ? '+' : ''}{l.quantity}</span>,
+      cell: (l) => <span className="font-medium">{l.quantity > 0 ? '+' : ''}{formatStockQuantity(l.quantity)}</span>,
       sortValue: (l) => l.quantity,
     },
     { id: 'cost', header: 'Unit cost', align: 'right', hideBelow: 'lg', cell: (l) => formatMoney(l.unitCost), sortValue: (l) => l.unitCost },

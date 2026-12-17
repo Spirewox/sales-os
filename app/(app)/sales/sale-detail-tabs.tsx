@@ -19,6 +19,7 @@ import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { outletsOnly } from '@/lib/location-kinds';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 export type SaleDetailTabProps = Readonly<{
   sale: Sale;
@@ -220,7 +221,7 @@ function OverviewTab({
         ) : (
           <div className="text-sm space-y-1">
             <p><span className="text-muted-foreground">Name:</span> {sale.item?.productName || '-'}</p>
-            <p><span className="text-muted-foreground">Batch:</span> {sale.item?.batchAllocations?.map(allocation => `${allocation.batchNumber}: ${allocation.quantity}`).join(', ') || sale.item?.batchNumber || '-'}</p>
+            <p><span className="text-muted-foreground">Batch:</span> {sale.item?.batchAllocations?.map(allocation => `${allocation.batchNumber}: ${formatStockQuantity(allocation.quantity)}`).join(', ') || sale.item?.batchNumber || '-'}</p>
             <p><span className="text-muted-foreground">Quantity:</span> {sale.item?.quantity ?? '-'}</p>
             <p><span className="text-muted-foreground">Unit:</span> {sale.item?.unit || '-'}</p>
             {sale.item?.saleUnit === 'Carton' && sale.item?.saleWeightKg != null && (
@@ -367,7 +368,7 @@ function OverviewTab({
                   <span className="font-medium">{log.itemName}</span>
                   <span className="text-muted-foreground ml-2">{log.type}</span>
                 </div>
-                <span className={`font-medium tabular-nums ${log.quantity < 0 ? 'text-destructive' : 'text-primary'}`}>{log.quantity > 0 ? '+' : ''}{log.quantity} {log.uom}</span>
+                <span className={`font-medium tabular-nums ${log.quantity < 0 ? 'text-destructive' : 'text-primary'}`}>{log.quantity > 0 ? '+' : ''}{formatStockQuantity(log.quantity, log.uom)} {log.uom}</span>
               </div>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { filterUsers, saveUser } from './users';
+import { createdUserExtras, filterUsers, saveUser } from './users';
 import type { ApiAgentUser } from '@/types/api';
 
 const HUBS = [{ _id: 'hub_lagos', hub_name: 'Lagos Hub' }, { _id: 'hub_ife', hub_name: 'Ife Hub' }, { _id: 'hub_nasarawa', hub_name: 'Nasarawa Hub' }];
@@ -35,5 +35,21 @@ describe('saveUser', () => {
     const rows: ApiAgentUser[] = [];
     assert.equal(saveUser(rows, HUBS, null, { full_name: 'New', email: 'n@x.ng', hub_ids: ['hub_ife'], hub_id: 'hub_ife' }).status, 200);
     assert.equal(rows[0].hubs?.[0].hub_name, 'Ife Hub');
+  });
+});
+
+describe('createdUserExtras', () => {
+  it('gives a new hub manager their till details with a 4-digit PIN', () => {
+    const rows: ApiAgentUser[] = [];
+    const saved = saveUser(rows, HUBS, null, { full_name: 'Bisi', email: 'bisi@x.ng', username: 'bisi', hub_id: 'hub_ife', hub_ids: ['hub_ife'] });
+    const extras = createdUserExtras(saved.data as ApiAgentUser, true) as { till_login: Record<string, string> };
+    assert.equal(extras.till_login.location, 'Ife Hub');
+    assert.equal(extras.till_login.username, 'bisi');
+    assert.match(extras.till_login.pin, /^\d{4}$/);
+  });
+  it('gives no till details to a role without a till PIN', () => {
+    const rows: ApiAgentUser[] = [];
+    const saved = saveUser(rows, HUBS, null, { full_name: 'Ama', email: 'ama@x.ng' });
+    assert.equal('till_login' in createdUserExtras(saved.data as ApiAgentUser, false), false);
   });
 });

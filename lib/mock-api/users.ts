@@ -45,3 +45,22 @@ export function saveUser(
   users.push(created);
   return { status: 200, data: created };
 }
+
+/**
+ * The extra fields of a POST users/create answer, as the backend sends them: the new id and, for a
+ * role that signs in on the till, its details with a made-up PIN (the backend only keeps a hash).
+ */
+export function createdUserExtras(created: ApiAgentUser, hasTillPin: boolean): Record<string, unknown> {
+  if (!hasTillPin) return { user_id: created._id };
+  const hub = created.hub && typeof created.hub === 'object' ? created.hub : null;
+  return {
+    user_id: created._id,
+    till_login: {
+      full_name: created.full_name,
+      email: created.email,
+      username: created.username ?? null,
+      location: hub?.hub_name ?? null,
+      pin: String(1000 + ((seq * 7919) % 9000)),
+    },
+  };
+}
