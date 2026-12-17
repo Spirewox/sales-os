@@ -19,7 +19,7 @@ Default: `docs/system/examples/filter-bar/default.tsx`, search for ingredients w
 Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
 - Credits, customers owing: `app/(app)/credits/page.tsx:168`, search, filters, chips, Clear all, result count.
 - Sales list, through the sales wrapper: `app/(app)/sales/sales-filter-bar.tsx:24`, search, period, five fields in `more`.
-- Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
+- Kitchen jobs: `app/(app)/kitchen/jobs.tsx:162`, search, filters, chips, Clear all, count, trailing.
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:214`, search, period, `more` from `CustomerMoreFilters`, count.
 - Kitchen recipes: `app/(app)/kitchen/recipes.tsx:61`, search, count, trailing.
@@ -118,7 +118,7 @@ Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-chip-label`: When a chip stands for a field filter, label it `{Field}: {value}` in sentence case, and a search chip `"{query}"` in quotes, because the chip row is the only place a filter set inside the closed panel stays visible. Evidence: app 9/11 chip builders use `{Field}: {value}` or `"{query}"`, such as `app/(app)/pos/transactions.tsx:54` and `app/(app)/credits/page.tsx:151`, strays `app/(app)/audit/page.tsx:147` ("By {name}") and `app/(app)/inventory/stock-tab.tsx:172` ("{n} SKUs"). Check: review.
   - Don't: `{ key: 'till', label: tillLabel(till), onRemove }`
   - Do: `{ key: 'till', label: \`Till: ${tillLabel(till)}\`, onRemove }`
-- `rule/filter-bar-result-label`: When `resultLabel` is passed, write `{count} {noun}` with the singular noun for 1, and pass `undefined` while the list loads, because the line is announced on every change and a stale "0 sales" during a fetch is read as a result. Evidence: single use `components/app/filter-bar.tsx:80`; app 6/6 counted callers pass `undefined` while loading, such as `app/(app)/kitchen/jobs.tsx:172` and `app/(app)/audit/page.tsx:214`. Check: review.
+- `rule/filter-bar-result-label`: When `resultLabel` is passed, write `{count} {noun}` with the singular noun for 1, and pass `undefined` while the list loads, because the line is announced on every change and a stale "0 sales" during a fetch is read as a result. Evidence: single use `components/app/filter-bar.tsx:80`; app 6/6 counted callers pass `undefined` while loading, such as `app/(app)/kitchen/jobs.tsx:173` and `app/(app)/audit/page.tsx:214`. Check: review.
   - Don't: `<FilterBar resultLabel={\`${rows.length} sales\`} />`
   - Do: `<FilterBar resultLabel={list.data ? plural(rows.length, 'sale') : undefined} />`
 
@@ -126,7 +126,7 @@ Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-no-hand-row`: When a list screen needs a search box beside filters, render `FilterBar` instead of a flex row with a raw `<input type="search">`, because the bar carries the `sr-only` label, the polite result line and the chip row that a hand-built row drops. Evidence: app 19/20 search boxes on list screens render through `FilterBar`, stray `app/(app)/sales/sales-filter-bar.tsx:84` inside a picker. Check: lint `rg -n 'type="search"' app components lib` outside `components/app/`.
   - Don't: `<div className="flex gap-2"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} /></div>`
   - Do: `<FilterBar search={{ value: q, onChange: setQ, placeholder: 'Search recipes', label: 'Search recipes' }} />`
-- `rule/filter-bar-trailing-actions`: When an action such as Export or a view toggle sits with the filters, pass it in `trailing` instead of `filters`, because `trailing` is pushed right with `ml-auto` and keeps actions apart from the controls that narrow the list. Evidence: single use `components/app/filter-bar.tsx:76`; app 5/19 bars pass actions in `trailing`, such as `app/(app)/kitchen/jobs.tsx:199`. Check: review.
+- `rule/filter-bar-trailing-actions`: When an action such as Export or a view toggle sits with the filters, pass it in `trailing` instead of `filters`, because `trailing` is pushed right with `ml-auto` and keeps actions apart from the controls that narrow the list. Evidence: single use `components/app/filter-bar.tsx:76`; app 5/19 bars pass actions in `trailing`, such as `app/(app)/kitchen/jobs.tsx:200`. Check: review.
   - Don't: `<FilterBar filters={<><StatusFilter /><Button variant="outline">Export</Button></>} />`
   - Do: `<FilterBar filters={<StatusFilter />} trailing={<Button variant="outline">Export</Button>} />`
 

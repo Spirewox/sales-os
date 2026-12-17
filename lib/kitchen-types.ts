@@ -3,7 +3,7 @@ import type { CostingResult, KitchenMode, PricingMethod, RunningCosts } from '@/
 
 export type KitchenStage =
   | 'draft' | 'quoted' | 'new' | 'accepted' | 'cooking' | 'ready'
-  | 'completed' | 'declined' | 'expired' | 'cancelled';
+  | 'completed' | 'declined' | 'expired' | 'cancelled' | 'voided';
 
 export const STAGE_LABELS: Record<KitchenStage, string> = {
   draft: 'Draft',
@@ -16,11 +16,12 @@ export const STAGE_LABELS: Record<KitchenStage, string> = {
   declined: 'Declined',
   expired: 'Expired',
   cancelled: 'Cancelled',
+  voided: 'Voided',
 };
 
 export const BOARD_STAGES: KitchenStage[] = ['new', 'accepted', 'cooking', 'ready'];
 export const QUOTE_STAGES: KitchenStage[] = ['draft', 'quoted'];
-export const FINAL_STAGES: KitchenStage[] = ['completed', 'declined', 'expired', 'cancelled'];
+export const FINAL_STAGES: KitchenStage[] = ['completed', 'declined', 'expired', 'cancelled', 'voided'];
 export const ADVANCE_LABELS: Partial<Record<KitchenStage, string>> = {
   new: 'Accept job',
   accepted: 'Start cooking',
@@ -93,6 +94,8 @@ export interface KitchenJob {
   completed_at: string | null;
   cancelled_at: string | null;
   cancel_reason: string;
+  voided_at?: string | null;
+  void_reason?: string;
   expires_at: string | null;
   created_by: string;
   created_by_name: string;
@@ -259,6 +262,9 @@ export function paymentState(job: Pick<KitchenJob, 'total' | 'paid'>): { label: 
   return { label: 'Unpaid', className: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' };
 }
 
+/** Cancelled and voided jobs share one look: the job is off. */
+const STOPPED_BADGE = 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400';
+
 export const STAGE_BADGE: Record<KitchenStage, string> = {
   draft: 'bg-muted text-muted-foreground',
   quoted: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -269,7 +275,8 @@ export const STAGE_BADGE: Record<KitchenStage, string> = {
   completed: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
   declined: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   expired: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  cancelled: 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400',
+  cancelled: STOPPED_BADGE,
+  voided: STOPPED_BADGE,
 };
 
 const naira0 = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 });

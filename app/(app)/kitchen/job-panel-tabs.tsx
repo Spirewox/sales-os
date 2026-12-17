@@ -43,7 +43,8 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
           <Row label="Taken by">{job.created_by_name || '-'}</Row>
           {job.expires_at && job.stage === 'quoted' && <Row label="Quote expires">{formatDue(job.expires_at)}</Row>}
           {job.cancel_reason && <Row label={job.stage === 'cancelled' ? 'Cancel reason' : 'Reason'}>{job.cancel_reason}</Row>}
-          {job.sale && <Row label="Sales"><Link href={`/sales?sale=${job.sale}`} className="text-primary hover:underline">Posted on completion</Link>{balance > 0 && <>, <Link href={customerId ? `/credits?customer=${customerId}` : '/credits'} className="text-primary hover:underline">{naira(balance)} in Credits</Link></>}</Row>}
+          {job.void_reason && <Row label="Void reason">{job.void_reason}</Row>}
+          {job.sale && <Row label="Sales"><Link href={`/sales?sale=${job.sale}`} className="text-primary hover:underline">{job.stage === 'voided' ? 'Voided with the job' : 'Posted on completion'}</Link>{balance > 0 && job.stage !== 'voided' && <>, <Link href={customerId ? `/credits?customer=${customerId}` : '/credits'} className="text-primary hover:underline">{naira(balance)} in Credits</Link></>}</Row>}
         </dl>
         {job.notes && <p className="mt-3 whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm"><span className="font-medium">Kitchen notes: </span>{job.notes}</p>}
       </section>
@@ -170,7 +171,7 @@ export function PaymentsTab({ job, canManage }: { job: KitchenJob; canManage: bo
   const [amount, setAmount] = useState<number>(balance);
   const [method, setMethod] = useState<KitchenPaymentMethod>('Transfer');
   const [note, setNote] = useState('');
-  const canPay = canManage && !['draft', 'quoted', 'declined', 'expired'].includes(job.stage) && balance > 0;
+  const canPay = canManage && !['draft', 'quoted', 'declined', 'expired', 'voided'].includes(job.stage) && balance > 0;
 
   return (
     <>

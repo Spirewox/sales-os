@@ -103,7 +103,7 @@ export const useCreateKitchenJob = () => useJobMutation((input: KitchenJobInput)
 export const useUpdateKitchenJob = () =>
   useJobMutation(({ id, input }: { id: string; input: KitchenJobInput }) => axiosPatch(`kitchen/jobs/${id}`, input, true));
 export const useKitchenJobAction = () =>
-  useJobMutation(({ id, action, body }: { id: string; action: 'quote' | 'confirm' | 'advance' | 'cancel' | 'decline' | 'duplicate'; body?: object }) =>
+  useJobMutation(({ id, action, body }: { id: string; action: 'quote' | 'confirm' | 'advance' | 'cancel' | 'void' | 'decline' | 'duplicate'; body?: object }) =>
     axiosPost(`kitchen/jobs/${id}/${action}`, body ?? {}, true),
   );
 export const useRecordKitchenPayment = () =>
