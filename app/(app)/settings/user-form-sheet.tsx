@@ -11,6 +11,7 @@ import {
   countGroupPermissions, isCompanyAdminSelection, isPosRoleSelection, resolveRoleId, resolveUserHubId, validateUserSave,
 } from '@/lib/settings-helpers';
 import { hubOptionLabel } from '@/lib/api-mappers';
+import { readTillLogin, type TillLogin } from '@/lib/till-login';
 import { FormField, FormSection, FormSheet, StatusBadge, fieldClass } from '@/components/app';
 import type { Agent, Hub } from '@/types';
 import type { ApiRole } from '@/types/api';
@@ -28,10 +29,12 @@ type Props = {
   scopeHubId: string | null | undefined;
   /** The locations the person editing may assign: every active one for an admin, else their own. */
   editableHubIds: Set<string>;
+  /** A new user who signs in on the till: their details and PIN, to show once. */
+  onCreated?: (login: TillLogin) => void;
 };
 
 /** Add or edit a team member. Save logic is unchanged from the old modal. */
-export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, canSwitchHubs, scopeHubId, editableHubIds }: Readonly<Props>) {
+export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, canSwitchHubs, scopeHubId, editableHubIds, onCreated }: Readonly<Props>) {
   const createAgent = useCreateAgent();
   const updateAgent = useUpdateAgent();
   const [editingUser, setEditingUser] = useState<Partial<Agent>>(initial);
@@ -111,7 +114,7 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
           toast.error('Invalid role selected.');
           return;
         }
-        await createAgent.mutateAsync({
+        const created = await createAgent.mutateAsync({
           full_name: userName,
           email: userEmail,
           username: editingUser.username,
@@ -121,13 +124,19 @@ export function UserFormSheet({ initial, onClose, apiRoles, hubs, activeHubs, ca
           hub_id: hubId,
           ...(hubId === undefined ? {} : { hub_ids: finalHubIds }),
         });
-        toast.success(
-          isPosRole
-            ? 'User created. A 4-digit POS PIN was emailed.'
-            : roleLabelName === 'Hub Manager'
-              ? 'User created. Login details and a till PIN were emailed.'
-              : 'User created. A welcome email with login details was sent.',
-        );
+        const tillLogin = readTillLogin(created);
+        if (tillLogin && onCreated) {
+          // The PIN is shown once in a dialog the parent keeps open after this sheet closes.
+          onCreated(tillLogin);
+        } else {
+          toast.success(
+            isPosRole
+              ? 'User created. A 4-digit POS PIN was emailed.'
+              : roleLabelName === 'Hub Manager'
+                ? 'User created. Login details and a till PIN were emailed.'
+                : 'User created. A welcome email with login details was sent.',
+          );
+        }
       }
       onClose();
     } catch (err) {

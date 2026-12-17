@@ -1,0 +1,101 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { axiosGet, axiosGetFile, axiosPost } from '@/lib/api';
+import { HAS_API, requireApi } from '@/lib/require-api';
+import {
+  mapPaymentReview,
+  mapPaymentReviewRow,
+  paymentReviewPhotoPath,
+  type ApiPaymentReview,
+  type ApiPaymentReviewRow,
+  type PaymentReviewAction,
+  type PaymentReviewFilter,
+} from '@/lib/payment-reviews';
+
+export const PAYMENT_REVIEWS_KEY = ['paymentReviews'] as const;
+
+/** While a decision is being applied by the POS worker (about a second), check back often. */
+const APPLYING_POLL_MS = 1_500;
+
+export type PaymentReviewListFilters = { state: PaymentReviewFilter; hubId?: string; q?: string; page: number; limit: number };
+
+/** Till payments sent for review at the person's locations (needs review_payments). */
+export function usePaymentReviews(filters: PaymentReviewListFilters, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...PAYMENT_REVIEWS_KEY, 'list', filters],
+    enabled: HAS_API && (options.enabled ?? true),
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const params = new URLSearchParams({ state: filters.state, page: String(filters.page), limit: String(filters.limit) });
+      if (filters.hubId) params.set('hub_id', filters.hubId);
+      if (filters.q?.trim()) params.set('q', filters.q.trim());
+      const res = await axiosGet(`payment-reviews?${params}`, true) as {
+        data?: ApiPaymentReviewRow[]; meta?: { page: number; limit: number; total: number; total_pages: number };
+      };
+      return {
+        rows: (res.data ?? []).map(mapPaymentReviewRow),
+        meta: { page: res.meta?.page ?? filters.page, total: res.meta?.total ?? 0, totalPages: res.meta?.total_pages ?? 1 },
+      };
+    },
+    refetchInterval: (query) => (query.state.data?.rows.some((r) => r.state === 'deciding') ? APPLYING_POLL_MS : false),
+  });
+}
+
+export function usePaymentReview(id: string | null) {
+  return useQuery({
+    queryKey: [...PAYMENT_REVIEWS_KEY, 'one', id],
+    enabled: HAS_API && !!id,
+    queryFn: async () => {
+      const res = await axiosGet(`payment-reviews/${encodeURIComponent(id!)}`, true) as { data: ApiPaymentReview };
+      return mapPaymentReview(res.data);
+    },
+    refetchInterval: (query) => (query.state.data?.state === 'deciding' ? APPLYING_POLL_MS : false),
+  });
+}
+
+/** Reads a blob as a data URL, so the image needs no object URL to revoke. */
+function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('The receipt photo could not be read.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * A submission's receipt photo, read through the API with the session (never a bucket URL), as a
+ * data URL. Dropped from the cache a minute after nothing shows it.
+ */
+export function usePaymentReviewPhoto(reviewId: string, submissionId: string | null) {
+  const query = useQuery({
+    queryKey: [...PAYMENT_REVIEWS_KEY, 'photo', reviewId, submissionId],
+    enabled: HAS_API && !!submissionId,
+    staleTime: 5 * 60_000,
+    gcTime: 60_000,
+    queryFn: async () => toDataUrl(await axiosGetFile(paymentReviewPhotoPath(reviewId, submissionId!), true)),
+  });
+  return { url: query.data ?? null, isLoading: query.isLoading, isError: query.isError, error: query.error, refetch: query.refetch };
+}
+
+export function useDecidePaymentReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; action: PaymentReviewAction; submissionId: string; reason?: string }) => {
+      requireApi();
+      const res = await axiosPost(
+        `payment-reviews/${encodeURIComponent(input.id)}/decision`,
+        { action: input.action, submissionId: input.submissionId, reason: input.reason || undefined },
+        true,
+      ) as { message?: string; data: ApiPaymentReview };
+      return { review: mapPaymentReview(res.data), message: res.message };
+    },
+    onSuccess: ({ review }) => qc.setQueryData([...PAYMENT_REVIEWS_KEY, 'one', review.id], review),
+    // An approval records a sale once the POS worker has applied it, so sales lists refresh too.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: PAYMENT_REVIEWS_KEY });
+      void qc.invalidateQueries({ queryKey: ['sales'] });
+    },
+  });
+}
