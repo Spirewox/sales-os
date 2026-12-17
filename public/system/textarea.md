@@ -130,7 +130,7 @@ export default function TextareaStates() {
 <!-- Props generated from components/ui/textarea.tsx with TypeScript by scripts/props-table.mjs -->
 No props of its own.
 
-Also accepts: native element attributes from React's types.
+Also accepts: .pnpm props (294).
 
 gen-docs writes the table from `React.ComponentProps<'textarea'>`. Textarea adds no props of its own.
 - `className`: overrides the field classes, such as a taller `min-h-28` for a long message.
