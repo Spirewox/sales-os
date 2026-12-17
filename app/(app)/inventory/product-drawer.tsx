@@ -9,7 +9,7 @@ import type { InventoryItem } from '@/types';
 import { usePermissions } from '@/hooks/use-permissions';
 import { useProductBatches, useProductSuppliers, useReconcileProductStock, useUpdatePurchaseBatch } from '@/hooks/use-queries';
 import { formatDate, formatMoney } from '@/lib/format';
-import { formatInventoryStockDisplay } from '@/lib/format-carton-stock';
+import { formatInventoryStockDisplay, formatStockQuantity } from '@/lib/format-carton-stock';
 import { SkuPhoto } from '@/components/product-image-editor';
 import { EmptyState, EntityDrawer, FormField, OverflowMenu, RowAction, StatusBadge, fieldClass, type SectionTab } from '@/components/app';
 import {
@@ -163,7 +163,7 @@ function BatchesPanel({ item, batches, loaded, loading, requestConfirm, onPurcha
       {mismatch && (
         <div className="rounded-xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm">
           <p className="font-medium">
-            Stock on hand ({mismatch.stock} {item.unitOfMeasure}) does not match open batches ({mismatch.batches} {item.unitOfMeasure}).
+            Stock on hand ({formatStockQuantity(mismatch.stock, item.unitOfMeasure)} {item.unitOfMeasure}) does not match open batches ({formatStockQuantity(mismatch.batches, item.unitOfMeasure)} {item.unitOfMeasure}).
           </p>
           <p className="mt-1 text-xs text-muted-foreground">Align stock to the FEFO batch ledger so the stock table matches these batches.</p>
           {can('inventory.adjust_stock') && !archived && (

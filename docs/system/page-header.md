@@ -21,7 +21,7 @@ Real uses, 14 call sites (`rg -n "<PageHeader\b" app components lib --glob '!com
 - Credits, title and description only: `app/(app)/credits/page.tsx:161`.
 - Kitchen, one secondary and one primary button, tabs: `app/(app)/kitchen/page.tsx:109`.
 - Dashboard, two secondary links and one primary link, two overflow menus split by width: `app/(app)/_dashboard/dashboard-content.tsx:81`.
-- Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:132`.
+- Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:139`.
 - Inventory, one primary that changes with the tab, overflow with four items gated by permissions, tabs: `app/(app)/inventory/page.tsx:225`.
 - Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:176`.
 - Suppliers, one primary: `app/(app)/suppliers/page.tsx:167`.
@@ -88,7 +88,7 @@ gen-docs writes the table from `PageHeaderProps`.
 - `rule/page-header-tabs-slot`: When a page has page-level sections, pass its `SectionTabs` through `tabs` instead of rendering it after `PageHeader` or inside `actions`, because `tabs` keeps the section switch inside the same `header` as the `h1`, under the title row at every width. Evidence: app 6/6 page-level `SectionTabs` on routes with a PageHeader go through `tabs` (Analytics, Kitchen, Inventory, POS, Engagement, Audit trail), and the other 2 `SectionTabs` are in-card filters at `app/(app)/_dashboard/needs-attention.tsx:45` and `app/(app)/engagement/interactions.tsx:207`. Check: review.
   - Don't: `<><PageHeader title="Inventory" /><SectionTabs label="Inventory sections" tabs={tabs} defaultTab="stock" /></>`
   - Do: `<PageHeader title="Inventory" tabs={<SectionTabs label="Inventory sections" tabs={tabs} defaultTab="stock" />} />`
-- `rule/page-header-one-per-route`: When a route under `app/(app)` renders its main content, render 1 `PageHeader` as the first child of the page wrapper instead of a hand-written `<h1>`, because PageHeader holds the page's only `h1` and screen reader users jump to it by heading. Evidence: app 12/12 main routes render exactly 1 PageHeader first; principle wcag: 2.4.6 Headings and labels, one `h1` per page names its topic. Strays with their own `h1`: `app/(app)/kitchen/board.tsx:318` (full-screen kitchen display), `app/(app)/jobs/[id]/page.tsx:120` (job status page), and the access-required screens `app/(app)/kitchen/page.tsx:28` and `app/(app)/pos/page.tsx:35`. Check: review.
+- `rule/page-header-one-per-route`: When a route under `app/(app)` renders its main content, render 1 `PageHeader` as the first child of the page wrapper instead of a hand-written `<h1>`, because PageHeader holds the page's only `h1` and screen reader users jump to it by heading. Evidence: app 12/12 main routes render exactly 1 PageHeader first; principle wcag: 2.4.6 Headings and labels, one `h1` per page names its topic. Strays with their own `h1`: `app/(app)/kitchen/board.tsx:319` (full-screen kitchen display), `app/(app)/jobs/[id]/page.tsx:120` (job status page), and the access-required screens `app/(app)/kitchen/page.tsx:28` and `app/(app)/pos/page.tsx:35`. Check: review.
   - Don't: `<h1 className="text-2xl font-semibold tracking-tight">Suppliers</h1>`
   - Do: `<PageHeader title="Suppliers" description="Find a supplier, check spend and open issues, then reorder." />`
 

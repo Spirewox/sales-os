@@ -11,6 +11,7 @@ import { useAddKitchenNote, useKitchenJobEvents, useKitchenJobs, useRecordKitche
 import { cn } from '@/lib/utils';
 import { formatDue, hubIdOf, KITCHEN_PAYMENT_METHODS, MODE_LABELS, naira, pct, type KitchenJob, type KitchenPaymentMethod } from '@/lib/kitchen-types';
 import { btnSecondary, ErrorPanel, inputClass, labelClass, MoneyInput, StageBadge } from './kitchen-ui';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -42,7 +43,8 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
           <Row label="Taken by">{job.created_by_name || '-'}{job.taken_at && typeof job.taken_at === 'object' && job.taken_at._id !== hubIdOf(job.hub) ? `, at ${job.taken_at.hub_name}` : ''}</Row>
           {job.expires_at && job.stage === 'quoted' && <Row label="Quote expires">{formatDue(job.expires_at)}</Row>}
           {job.cancel_reason && <Row label={job.stage === 'cancelled' ? 'Cancel reason' : 'Reason'}>{job.cancel_reason}</Row>}
-          {job.sale && <Row label="Sales"><Link href={`/sales?sale=${job.sale}`} className="text-primary hover:underline">Posted on completion</Link>{balance > 0 && <>, <Link href={customerId ? `/credits?customer=${customerId}` : '/credits'} className="text-primary hover:underline">{naira(balance)} in Credits</Link></>}</Row>}
+          {job.void_reason && <Row label="Void reason">{job.void_reason}</Row>}
+          {job.sale && <Row label="Sales"><Link href={`/sales?sale=${job.sale}`} className="text-primary hover:underline">{job.stage === 'voided' ? 'Voided with the job' : 'Posted on completion'}</Link>{balance > 0 && job.stage !== 'voided' && <>, <Link href={customerId ? `/credits?customer=${customerId}` : '/credits'} className="text-primary hover:underline">{naira(balance)} in Credits</Link></>}</Row>}
         </dl>
         {job.notes && <p className="mt-3 whitespace-pre-wrap rounded-md bg-muted/50 p-3 text-sm"><span className="font-medium">Kitchen notes: </span>{job.notes}</p>}
       </section>
@@ -54,7 +56,7 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
             {job.bill_lines.map((b, i) => (
               <tr key={i}>
                 <td className="px-4 py-2">{b.desc}</td>
-                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{b.qty} × {naira(b.unit_price)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-muted-foreground">{formatStockQuantity(b.qty)} × {naira(b.unit_price)}</td>
                 <td className="px-4 py-2 text-right font-medium tabular-nums">{naira(b.qty * b.unit_price)}</td>
               </tr>
             ))}
@@ -245,7 +247,7 @@ export function PaymentsTab({ job, canManage }: { job: KitchenJob; canManage: bo
   const [amount, setAmount] = useState<number>(balance);
   const [method, setMethod] = useState<KitchenPaymentMethod>('Transfer');
   const [note, setNote] = useState('');
-  const canPay = canManage && !['draft', 'quoted', 'declined', 'expired'].includes(job.stage) && balance > 0;
+  const canPay = canManage && !['draft', 'quoted', 'declined', 'expired', 'voided'].includes(job.stage) && balance > 0;
 
   return (
     <>

@@ -22,6 +22,7 @@ import {
   type KitchenStockShortfall,
 } from '@/lib/kitchen-types';
 import { btnPrimary, btnSecondary, ErrorPanel, PaymentBadge, ShortfallDialog } from './kitchen-ui';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 type Focus = 'overdue' | 'soon' | null;
 
@@ -62,7 +63,7 @@ function chime() {
 
 export function dishSummary(job: KitchenJob, recipes: Map<string, KitchenRecipe>): string {
   if (job.custom_bill && job.bill_lines.length) {
-    return job.bill_lines.map((b) => `${b.qty} × ${b.desc}`).join(', ');
+    return job.bill_lines.map((b) => `${formatStockQuantity(b.qty)} × ${b.desc}`).join(', ');
   }
   const names = job.menu.map((m) => recipes.get(String(m.recipe))?.name).filter(Boolean);
   const unit = MODE_LABELS[job.mode].unit.toLowerCase();

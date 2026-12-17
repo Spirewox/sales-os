@@ -37,6 +37,7 @@ const TYPES: Record<string, { label: string; hint: string }> = {
   completed_with_balance: { label: 'Completed with money owed', hint: 'A job finished with part of the bill unpaid.' },
   bulk_job: { label: 'Imports and exports finished', hint: 'A file you uploaded or requested is ready.' },
   credit_review: { label: 'Flagged credits', hint: 'A credit is flagged for review, or a flag you raised is decided.' },
+  payment_review: { label: 'Payments to check', hint: 'A till sent a transfer, card or other payment for you to check.' },
 };
 
 function Row({ id, icon, label, hint, children }: { id: string; icon?: React.ReactNode; label: string; hint?: React.ReactNode; children: React.ReactNode }) {

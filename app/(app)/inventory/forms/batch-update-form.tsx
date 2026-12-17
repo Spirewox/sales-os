@@ -48,7 +48,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
       ...updates.map((u) => {
         const item = products.find((i) => i.id === u.item_id);
         const costPart = u.unit_cost != null ? `, cost ₦${fmtMoney(u.unit_cost)}` : '';
-        return { label: item?.name || u.item_id, value: `${u.quantity > 0 ? '+' : ''}${u.quantity}${costPart}` };
+        return { label: item?.name || u.item_id, value: `${u.quantity > 0 ? '+' : ''}${formatStockQuantity(u.quantity, item?.unitOfMeasure)}${costPart}` };
       }),
     ];
 
