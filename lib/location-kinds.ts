@@ -19,6 +19,11 @@ export function outletsOnly<T extends Typed>(list: T[]): T[] {
   return list.filter(isOutlet);
 }
 
+/** Manual sales are recorded at an Outlet: someone who works only at a Kitchen has nowhere to record one. */
+export function hasOutlet(list: Typed[]): boolean {
+  return list.some(isOutlet);
+}
+
 export function kitchensOnly<T extends Typed>(list: T[]): T[] {
   return list.filter(isKitchen);
 }

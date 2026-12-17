@@ -111,7 +111,7 @@ export function LocationsSection() {
       <SectionHeading
         id="settings-locations"
         title="Locations"
-        description={hubsLoading ? 'Hubs and retail sales points (RSPs).' : `Hubs and retail sales points (RSPs). ${formatHubCountLabel(activeHubs.length, hubs.length)}.`}
+        description={hubsLoading ? 'Hubs, retail sales points (RSPs) and Kitchens.' : `Hubs, retail sales points (RSPs) and Kitchens. ${formatHubCountLabel(activeHubs.length, hubs.length)}.`}
         action={canManageHubs && (
           <button type="button" onClick={() => setEditing({ isActive: true, locationType: 'hub' })} className={btnPrimary}><Plus aria-hidden /> Add location</button>
         )}

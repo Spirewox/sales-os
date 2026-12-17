@@ -159,7 +159,7 @@ gen-docs writes the table from `ButtonPrimitive.Props` and `VariantProps<typeof 
   - Do: `<Button size="icon" variant="ghost" aria-label="Close"><X aria-hidden /></Button>`
 
 ### Content
-- `rule/button-label-verb-first`: When a Button holds text, write it in sentence case starting with a verb and naming the object, such as "Record payment", instead of Title Case or a bare noun such as "Payment", because the label is the action's accessible name and the app's action labels already read this way. Evidence: app 3/3 text actions in the customer drawer header start with a verb in sentence case, "Record sale", "Record payment", "Log interaction", `app/(app)/customers/customer-detail-panel.tsx:115`. Check: review.
+- `rule/button-label-verb-first`: When a Button holds text, write it in sentence case starting with a verb and naming the object, such as "Record payment", instead of Title Case or a bare noun such as "Payment", because the label is the action's accessible name and the app's action labels already read this way. Evidence: app 3/3 text actions in the customer drawer header start with a verb in sentence case, "Record sale", "Record payment", "Log interaction", `app/(app)/customers/customer-detail-panel.tsx:118`. Check: review.
   - Don't: `<Button>Record Payment</Button>`
   - Do: `<Button>Record payment</Button>`
 

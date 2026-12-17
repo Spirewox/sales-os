@@ -8,7 +8,7 @@ import { useHubContext } from '@/contexts/hub-context';
 
 import { HAS_API } from '@/lib/require-api';
 import { allLocationsLabel, resolveFilterHub, visibleHubs } from '@/lib/hub-visibility';
-import { locationsFor, type LocationKind } from '@/lib/location-kinds';
+import { hasOutlet, locationsFor, type LocationKind } from '@/lib/location-kinds';
 
 /** The URL key a page's own location filter is kept in. */
 export const PAGE_LOCATION_PARAM = 'loc';
@@ -21,6 +21,20 @@ export const PAGE_LOCATION_PARAM = 'loc';
  * `kind` says which locations the page's picker offers: stock and finance pages include Kitchens,
  * Outlet-only pages (POS) leave them out, kitchen pages offer only Kitchens (see lib/location-kinds).
  */
+/**
+ * Whether the signed-in person has an Outlet to record a manual sale at. Company-wide users always do;
+ * someone who works only at a Kitchen does not (Kitchen sales come from Kitchen jobs).
+ */
+export function useHasOutlet(): boolean {
+  const { canSwitchHubs: isGlobal, hubId, visibleHubIds } = useDataScope();
+  const { data: hubs } = useHubs();
+  const visibleKey = visibleHubIds.join(',');
+  return useMemo(
+    () => isGlobal || hasOutlet(visibleHubs(hubs ?? [], { isGlobal, hubId, visibleHubIds: visibleKey ? visibleKey.split(',') : [] })),
+    [hubs, isGlobal, hubId, visibleKey],
+  );
+}
+
 export function useHubScopeFilter(kind: LocationKind = 'stock') {
   const shared = useHubContext();
   const { get, set } = useUrlState();

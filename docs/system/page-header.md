@@ -4,7 +4,7 @@
 PageHeader names the page a person is on, says in one line what they do there, and holds the page's own actions and section tabs.
 
 `import { PageHeader } from "@/components/app"`, source `components/app/page-header.tsx`, status `ready-with-gaps`.
-Foundation: `hand-rolled`. Traps checked: `trap/text-measure` (Tokens: the description caps at `max-w-[65ch]`), `trap/control-height` (Rules: actions and the overflow trigger are both 36px at default size), `trap/button-clone` (Rules, a finding: every header with actions passes a hand-styled `<button>` or `Link` instead of `Button`), `trap/native-control` (same finding), `trap/link-as-button` (the Dashboard passes `Link`s with button classes, `app/(app)/_dashboard/dashboard-content.tsx:81`), `trap/button-label-wrap` (States, Narrow: the cluster wraps whole buttons, and a finding: the hand-styled call-site buttons set no `whitespace-nowrap`, so a long label can wrap inside its button), `trap/narrow-hidden-nav` n/a because nothing clips: the cluster uses `flex-wrap` and the Dashboard folds its secondaries into the overflow menu below 640px, `trap/current-unmarked` n/a because tabs mark their own current item (SectionTabs spec), `trap/safe-area` and `trap/viewport-height` n/a because the header sits in the scrolling `main`, never at a fixed edge.
+Foundation: `hand-rolled`. Traps checked: `trap/text-measure` (Tokens: the description caps at `max-w-[65ch]`), `trap/control-height` (Rules: actions and the overflow trigger are both 36px at default size), `trap/button-clone` (Rules, a finding: every header with actions passes a hand-styled `<button>` or `Link` instead of `Button`), `trap/native-control` (same finding), `trap/link-as-button` (the Dashboard passes `Link`s with button classes, `app/(app)/_dashboard/dashboard-content.tsx:84`), `trap/button-label-wrap` (States, Narrow: the cluster wraps whole buttons, and a finding: the hand-styled call-site buttons set no `whitespace-nowrap`, so a long label can wrap inside its button), `trap/narrow-hidden-nav` n/a because nothing clips: the cluster uses `flex-wrap` and the Dashboard folds its secondaries into the overflow menu below 640px, `trap/current-unmarked` n/a because tabs mark their own current item (SectionTabs spec), `trap/safe-area` and `trap/viewport-height` n/a because the header sits in the scrolling `main`, never at a fixed edge.
 
 ### Foundation
 Not applicable: hand-rolled. PageHeader is app code in `components/app/page-header.tsx` with no library primitive under it.
@@ -20,10 +20,10 @@ Real uses, 14 call sites (`rg -n "<PageHeader\b" app components lib --glob '!com
 - Analytics, title, description and tabs: `app/(app)/analytics/page.tsx:93`.
 - Credits, title and description only: `app/(app)/credits/page.tsx:161`.
 - Kitchen, one secondary and one primary button, tabs: `app/(app)/kitchen/page.tsx:109`.
-- Dashboard, two secondary links and one primary link, two overflow menus split by width: `app/(app)/_dashboard/dashboard-content.tsx:75`.
-- Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:129`.
+- Dashboard, two secondary links and one primary link, two overflow menus split by width: `app/(app)/_dashboard/dashboard-content.tsx:81`.
+- Sales, one primary hidden below 768px, overflow with import, templates and export: `app/(app)/sales/page.tsx:132`.
 - Inventory, one primary that changes with the tab, overflow with four items gated by permissions, tabs: `app/(app)/inventory/page.tsx:222`.
-- Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:173`.
+- Customers, one primary, overflow with import, template and export: `app/(app)/customers/page.tsx:176`.
 - Suppliers, one primary: `app/(app)/suppliers/page.tsx:167`.
 - Settings, title and description only: `app/(app)/settings/page.tsx:52`.
 - POS, one primary on the Tills tab, overflow with Refresh, tabs: `app/(app)/pos/page.tsx:74`.
@@ -96,7 +96,7 @@ gen-docs writes the table from `PageHeaderProps`.
 - `rule/page-header-title-nav-label`: When setting `title`, use the route's label from `components/layout/nav-config.ts`, in sentence case, 1 or 2 words, instead of a phrase or a verb, because the `h1` confirms the sidebar item the person pressed. Evidence: app 12/12 titles equal their nav label (Dashboard, Analytics, Sales, POS, Credits, Customers, Engagement, Inventory, Suppliers, Kitchen, Audit trail, Settings). Check: review against `components/layout/nav-config.ts`.
   - Don't: `<PageHeader title="Manage Your Customers" />`
   - Do: `<PageHeader title="Customers" />`
-- `rule/page-header-description-sentence`: When setting a fixed `description`, write 1 sentence in sentence case that ends with a full stop and says what the person does on the page, instead of a slogan or a list of features, because the line is the page's only explanation and sits at `max-w-[65ch]`. Evidence: app 10/12 call sites pass one sentence with a full stop, and the 2 others are data, the Dashboard's date and location at `app/(app)/_dashboard/dashboard-content.tsx:77` and Engagement's line per tab at `app/(app)/engagement/page.tsx:59`. Check: review.
+- `rule/page-header-description-sentence`: When setting a fixed `description`, write 1 sentence in sentence case that ends with a full stop and says what the person does on the page, instead of a slogan or a list of features, because the line is the page's only explanation and sits at `max-w-[65ch]`. Evidence: app 10/12 call sites pass one sentence with a full stop, and the 2 others are data, the Dashboard's date and location at `app/(app)/_dashboard/dashboard-content.tsx:80` and Engagement's line per tab at `app/(app)/engagement/page.tsx:59`. Check: review.
   - Don't: `<PageHeader title="Suppliers" description="Powerful supplier management" />`
   - Do: `<PageHeader title="Suppliers" description="Find a supplier, check spend and open issues, then reorder." />`
 

@@ -6,6 +6,7 @@ import { CreditCard, MessageCircle, MessageSquare, ShoppingCart, Pencil } from '
 import { useCustomerCredits, useSales, useFeedback, useEnquiries, useCompensations } from '@/hooks/use-queries';
 import type { Customer } from '@/types';
 import { usePermissions } from '@/hooks/use-permissions';
+import { useHasOutlet } from '@/hooks/use-hub-scope';
 import { formatDate, formatMoney, formatCount } from '@/lib/format';
 import { ModalDialog } from '@/components/ui/modal-dialog';
 import { EntityDrawer, OverflowMenu, SectionErrorBoundary, type SectionTab } from '@/components/app';
@@ -53,6 +54,7 @@ export type CustomerDetailPanelProps = Readonly<{
 
 export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegmentNames = [] }: CustomerDetailPanelProps) {
   const { can, isAdmin } = usePermissions();
+  const hasOutlet = useHasOutlet();
   // Without every outlet, sales, credits and totals here are only those recorded at the viewer's outlets.
   const atYours = isAdmin || can('settings.view_all_hubs') ? '' : ' at your outlets';
   const [tab, setTab] = useState<DetailTab>('overview');
@@ -92,7 +94,8 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
 
   const { primary, secondary } = customerTitle(customer);
   const phone = hasPhone(customer.phone) ? customer.phone : null;
-  const canSell = can('sales.create');
+  // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
+  const canSell = can('sales.create') && hasOutlet;
   const canLog = can('interactions.create');
   const canPay = can('credits.record_payment');
   const segments = prioritizeCustomerSegments(customer.segments ?? [], prioritySegmentNames);

@@ -21,12 +21,12 @@ Real uses, 25 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --
 - Analytics, around the active tab's body, reset by tab: `app/(app)/analytics/page.tsx:138`.
 - Credits, around the credits list: `app/(app)/credits/page.tsx:197`.
 - Kitchen, around the active section, reset by section: `app/(app)/kitchen/page.tsx:127`.
-- Dashboard, six sections each in their own boundary: `app/(app)/_dashboard/dashboard-content.tsx:127`, `app/(app)/_dashboard/dashboard-content.tsx:137`, `app/(app)/_dashboard/dashboard-content.tsx:149`, `app/(app)/_dashboard/dashboard-content.tsx:154`, `app/(app)/_dashboard/dashboard-content.tsx:166`, `app/(app)/_dashboard/dashboard-content.tsx:175`.
-- Sales, around the sales list: `app/(app)/sales/page.tsx:219`.
+- Dashboard, six sections each in their own boundary: `app/(app)/_dashboard/dashboard-content.tsx:130`, `app/(app)/_dashboard/dashboard-content.tsx:140`, `app/(app)/_dashboard/dashboard-content.tsx:152`, `app/(app)/_dashboard/dashboard-content.tsx:157`, `app/(app)/_dashboard/dashboard-content.tsx:169`, `app/(app)/_dashboard/dashboard-content.tsx:178`.
+- Sales, around the sales list: `app/(app)/sales/page.tsx:222`.
 - Inventory, around the active tab, reset by tab: `app/(app)/inventory/page.tsx:240`.
 - Suppliers, around the list, reset by the filter key: `app/(app)/suppliers/page.tsx:233`.
-- Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:241`.
-- Supplier drawer and customer panel, reset by record and tab: `app/(app)/suppliers/supplier-drawer.tsx:91`, `app/(app)/customers/customer-detail-panel.tsx:135`.
+- Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:244`.
+- Supplier drawer and customer panel, reset by record and tab: `app/(app)/suppliers/supplier-drawer.tsx:91`, `app/(app)/customers/customer-detail-panel.tsx:140`.
 - Audit trail (the pilot screen), POS, Settings and Engagement, around the active tab, reset by tab: `app/(app)/audit/page.tsx:217`, `app/(app)/pos/page.tsx:87`, `app/(app)/settings/page.tsx:59`, `app/(app)/engagement/page.tsx:65`.
 - POS overview, three sections: `app/(app)/pos/overview.tsx:50`, `app/(app)/pos/overview.tsx:53`, `app/(app)/pos/overview.tsx:56`.
 
@@ -79,7 +79,7 @@ gen-docs writes the table from `Props` in `components/app/error-boundary.tsx`.
 - A form submit failed. Use FormSheet instead, which keeps the input and shows the error on the form
 
 ### Rules
-- `rule/section-error-boundary-reset-key`: When the boundary wraps content that changes with a tab, a page of results or a record, pass that value as `resetKey` instead of leaving it out or remounting with `key`, because without it the Failed card stays after the person moves to content that would render. Evidence: app 11/12 boundaries around tabbed, filtered, paged or per-record content pass `resetKey`, and the stray `app/(app)/sales/page.tsx:169` wraps the paged sales list with none; single use `app/(app)/settings/page.tsx:59` also passes `key`, which remounts the boundary and its children on every tab change. Check: review.
+- `rule/section-error-boundary-reset-key`: When the boundary wraps content that changes with a tab, a page of results or a record, pass that value as `resetKey` instead of leaving it out or remounting with `key`, because without it the Failed card stays after the person moves to content that would render. Evidence: app 11/12 boundaries around tabbed, filtered, paged or per-record content pass `resetKey`, and the stray `app/(app)/sales/page.tsx:172` wraps the paged sales list with none; single use `app/(app)/settings/page.tsx:59` also passes `key`, which remounts the boundary and its children on every tab change. Check: review.
   - Don't: `<SectionErrorBoundary label="Inventory">{tab === 'stock' ? <StockTab /> : <BatchesTab />}</SectionErrorBoundary>`
   - Do: `<SectionErrorBoundary label="Inventory" resetKey={tab}>{tab === 'stock' ? <StockTab /> : <BatchesTab />}</SectionErrorBoundary>`
 - `rule/section-error-boundary-per-section`: When a page shows sections that load on their own, such as KPIs, charts and lists, wrap each section in its own `SectionErrorBoundary` instead of one around the whole page, because one bad response then replaces only its own section. Evidence: app 22/22 boundaries wrap one section or one tab's body and none wraps a route, with 6 on the Dashboard and 3 on the POS overview; single use `components/app/error-boundary.tsx:15`, the JSDoc states the same job. Check: review.
