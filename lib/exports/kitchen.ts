@@ -16,7 +16,7 @@ export function kitchenJobExportColumns(withCosts: boolean): ExportColumn<Kitche
     { header: 'Due', value: (j) => csvDate(j.due_at, true) },
     { header: 'Total', value: (j) => j.total },
     { header: 'Paid', value: (j) => j.paid },
-    { header: 'Balance', value: (j) => Math.max(0, j.total - j.paid) },
+    { header: 'Balance', value: (j) => (j.stage === 'voided' ? 0 : Math.max(0, j.total - j.paid)) },
     ...(withCosts ? [
       { header: 'Cost', value: (j: KitchenJob) => j.costing?.cost },
       { header: 'Profit', value: (j: KitchenJob) => j.costing?.profit },
@@ -24,5 +24,6 @@ export function kitchenJobExportColumns(withCosts: boolean): ExportColumn<Kitche
     ] : []),
     { header: 'Taken by', value: (j) => j.created_by_name },
     { header: 'Cancel reason', value: (j) => j.cancel_reason },
+    { header: 'Void reason', value: (j) => j.void_reason ?? '' },
   ];
 }

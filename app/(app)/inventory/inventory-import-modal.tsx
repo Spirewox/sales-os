@@ -5,6 +5,7 @@ import type { InventoryImportPreviewRow } from '@/types/api';
 import { BTN_PRIMARY, BTN_SECONDARY } from '../sales/sales-utils';
 import { ModalDialog } from '../sales/modal-dialog';
 import { PanelSkeleton } from '@/components/ui/loading-skeletons';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 export interface InventoryImportModalProps {
   show: boolean;
@@ -131,7 +132,7 @@ export function InventoryImportModal({
                         {row.product_name || '-'}
                       </td>
                       <td className="px-3 py-2">{row.movement_type}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{row.quantity}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{typeof row.quantity === 'number' ? formatStockQuantity(row.quantity) : row.quantity}</td>
                       <td className="px-3 py-2 text-center text-xs">
                         {row.historical ? 'Yes' : '-'}
                       </td>

@@ -6,7 +6,7 @@ import { ArrowDownRight, ArrowUpRight, BarChart4, Truck } from 'lucide-react';
 import { InventoryItem, StockMovementType } from '@/types';
 import { useProductSalesPerformance, useProductSuppliers, useStockLogs } from '@/hooks/use-queries';
 import { formatDate, formatMoney } from '@/lib/format';
-import { formatStockLogReference } from '@/lib/format-carton-stock';
+import { formatStockLogReference, formatStockQuantity } from '@/lib/format-carton-stock';
 import { EmptyState, StatusBadge } from '@/components/app';
 import { cn } from '@/lib/utils';
 import { fmtMoney } from './inventory-utils';
@@ -43,7 +43,7 @@ export function SuppliersPanel({ item, suppliers }: Readonly<{ item: InventoryIt
                   {s.openIssues > 0 && <StatusBadge tone="danger">{s.openIssues} open issue{s.openIssues !== 1 ? 's' : ''}</StatusBadge>}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {s.orders} order{s.orders !== 1 ? 's' : ''}, {s.qty} {item.unitOfMeasure} bought, last {formatDate(s.lastDate)}
+                  {s.orders} order{s.orders !== 1 ? 's' : ''}, {formatStockQuantity(s.qty, item.unitOfMeasure)} {item.unitOfMeasure} bought, last {formatDate(s.lastDate)}
                 </p>
               </div>
               <div className="shrink-0 text-right">
@@ -138,7 +138,7 @@ export function SalesPanel({ item, suppliers }: Readonly<{ item: InventoryItem; 
                 </div>
                 <div className="shrink-0 text-right text-xs tabular-nums">
                   <p><span className="font-semibold">{formatMoney(c.revenue)}</span><span className="text-muted-foreground">, {share}%</span></p>
-                  <p className="text-muted-foreground">{c.qty} {item.unitOfMeasure}</p>
+                  <p className="text-muted-foreground">{formatStockQuantity(c.qty, item.unitOfMeasure)} {item.unitOfMeasure}</p>
                 </div>
               </li>
             );
@@ -208,7 +208,7 @@ export function ActivityPanel({ item }: Readonly<{ item: InventoryItem }>) {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        In <span className="font-semibold text-foreground tabular-nums">{inbound}</span>, out <span className="font-semibold text-foreground tabular-nums">{outbound}</span>.
+        In <span className="font-semibold text-foreground tabular-nums">{formatStockQuantity(inbound, item.unitOfMeasure)}</span>, out <span className="font-semibold text-foreground tabular-nums">{formatStockQuantity(outbound, item.unitOfMeasure)}</span>.
         {' '}Showing {logs.length}{meta?.total != null ? ` of ${meta.total}` : ''} movements{meta?.hasMore ? ', scroll for more' : ''}.
       </p>
       {logs.length === 0 && !isFetching ? (
@@ -225,7 +225,7 @@ export function ActivityPanel({ item }: Readonly<{ item: InventoryItem }>) {
                     <span className="font-medium">{log.type.charAt(0) + log.type.slice(1).toLowerCase()}</span>
                     {log.batchNumber && <span className="font-mono text-xs text-muted-foreground">{log.batchNumber}</span>}
                   </span>
-                  <span className="font-semibold tabular-nums">{log.quantity > 0 ? '+' : ''}{log.quantity}{log.uom ? ` ${log.uom}` : ''}</span>
+                  <span className="font-semibold tabular-nums">{log.quantity > 0 ? '+' : ''}{formatStockQuantity(log.quantity, log.uom ?? item.unitOfMeasure)}{log.uom ? ` ${log.uom}` : ''}</span>
                 </div>
                 <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>{formatDate(log.date)}</span>

@@ -14,6 +14,7 @@ import { type SaleFormUnit, volumeUnitOptions } from '@/lib/volume-units';
 import { NAIRA, PAYMENT_MODE_LABEL } from './sales-utils';
 import { ProductCombobox } from './product-combobox';
 import type { RecordSaleForm } from './use-record-sale';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 type Props = Readonly<{
   form: RecordSaleForm;
@@ -85,7 +86,7 @@ export function RecordSaleSheet({ form, onClose, agents, user, canCreateSale, hu
         </FormField>
         {item && !f.isMealSale && (
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
-            <span>{item.currentStock} {item.unitOfMeasure} on hand at {f.selectedHub}</span>
+            <span>{formatStockQuantity(item.currentStock, item.unitOfMeasure)} {item.unitOfMeasure} on hand at {f.selectedHub}</span>
             {f.isCartonProduct && item.cartonWeight ? <span>{item.cartonWeight} kg per carton</span> : null}
             <span>{skuPriceLabel(f)} (SKU price)</span>
             {item.currentStock <= item.minStockLevel && <span className="inline-flex items-center gap-1 font-medium text-warning"><AlertTriangle size={12} aria-hidden /> Low stock</span>}

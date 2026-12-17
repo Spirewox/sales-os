@@ -30,6 +30,7 @@ const STAGE_FILTERS = [
   { value: 'board', label: 'On the board' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
+  { value: 'voided', label: 'Voided' },
   { value: 'declined,expired', label: 'Declined & expired' },
 ];
 

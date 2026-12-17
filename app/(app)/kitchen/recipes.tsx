@@ -13,6 +13,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { Button } from '@/components/ui/button';
 import { naira, type KitchenRecipe } from '@/lib/kitchen-types';
 import { btnDanger, btnGhost, btnPrimary, btnSecondary, ErrorPanel, Field, inputClass, NumberInput, RowField } from './kitchen-ui';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filter: 'no_price' | 'stale') => void }) {
   const { can } = usePermissions();
@@ -167,8 +168,8 @@ function RecipeView({ recipe, canCosts, onClose }: { recipe: KitchenRecipe; canC
           <ul className="divide-y rounded-lg border text-sm">
             {costed.map((c, i) => {
               const l = lines[i];
-              const used = l?.item_name ? `${l.qty} ${l.unit}` : `${c.stock_qty} ${c.stock_unit}`;
-              const inStock = l?.item_name && l.unit !== c.stock_unit && c.stocked ? `${+c.stock_qty.toFixed(4)} ${c.stock_unit} of stock` : null;
+              const used = l?.item_name ? `${formatStockQuantity(l.qty, l.unit)} ${l.unit}` : `${formatStockQuantity(c.stock_qty, c.stock_unit)} ${c.stock_unit}`;
+              const inStock = l?.item_name && l.unit !== c.stock_unit && c.stocked ? `${formatStockQuantity(c.stock_qty, c.stock_unit)} ${c.stock_unit} of stock` : null;
               return (
                 <li key={i} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span>
@@ -220,7 +221,7 @@ function RecipeEditor({ recipe, kitchenId, retired, canCosts, onClose }: { recip
     if (!s) return { cost: null, note: 'Not stocked at this Kitchen' };
     try {
       const qty = toStockQuantity({ name: s.name, unit_of_measure: s.unit, size_qty: s.size_qty, size_unit: s.size_unit, carton_weight: s.carton_weight }, l.qty, l.unit, unitDefs);
-      const drawn = l.unit === s.unit ? '' : `${+qty.toFixed(4)} ${s.unit} of stock, `;
+      const drawn = l.unit === s.unit ? '' : `${formatStockQuantity(qty, s.unit)} ${s.unit} of stock, `;
       if (!s.avg_unit_cost) return { cost: null, note: `${drawn}no cost yet` };
       return { cost: s.avg_unit_cost * qty, note: `${drawn}${naira(s.avg_unit_cost)} / ${s.unit}` };
     } catch (e) {
