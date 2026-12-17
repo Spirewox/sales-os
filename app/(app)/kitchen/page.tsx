@@ -42,7 +42,7 @@ function KitchenWorkspace() {
   const { can } = usePermissions();
   const canManage = can('kitchen.manage_jobs');
   const canCosts = can('kitchen.view_costs');
-  const hubScope = useHubScopeFilter();
+  const hubScope = useHubScopeFilter('kitchens');
 
   const sections: SectionTab<Section>[] = [
     { id: 'board', label: 'Board' },

@@ -472,7 +472,7 @@ export function useCreateHub() {
       hub_phone?: string;
       hub_manager?: string;
       is_active?: boolean;
-      location_type?: 'hub' | 'rsp';
+      location_type?: 'hub' | 'rsp' | 'kitchen';
       parent_hub?: string | null;
       ownership_type?: 'RO' | 'RF';
     }) => {
@@ -510,7 +510,7 @@ export function useUpdateHub() {
       hub_phone?: string;
       hub_manager?: string | null;
       is_active?: boolean;
-      location_type?: 'hub' | 'rsp';
+      location_type?: 'hub' | 'rsp' | 'kitchen';
       parent_hub?: string | null;
       ownership_type?: 'RO' | 'RF';
     }) => {

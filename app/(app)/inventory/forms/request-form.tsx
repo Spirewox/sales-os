@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useDataScope } from '@/hooks/use-data-scope';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { outletsOnly } from '@/lib/location-kinds';
 import { useCreateInventoryRequest, useHubs, useInventory } from '@/hooks/use-queries';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { isVolumeUom, volumeConversionPreview, volumeUnitOptions } from '@/lib/volume-units';
@@ -37,7 +38,8 @@ export function RequestForm({ onClose }: Readonly<{ onClose: () => void }>) {
   const [requestUom, setRequestUom] = useState('');
   const [notes, setNotes] = useState('');
 
-  const fulfillingLocations = useMemo(() => activeHubs.filter((h) => h.id !== effectiveRequesting), [activeHubs, effectiveRequesting]);
+  // Requests are fulfilled by Outlets only (a Kitchen requests, it never fulfils); the requesting side may be a Kitchen.
+  const fulfillingLocations = useMemo(() => outletsOnly(activeHubs).filter((h) => h.id !== effectiveRequesting), [activeHubs, effectiveRequesting]);
   const { data: fulfillingInventory = [] } = useInventory({ hub_id: fulfillingHub || undefined });
   const selectedProduct = useMemo(() => fulfillingInventory.find((p) => p.id === productId), [fulfillingInventory, productId]);
   const isCartonProduct = isCartonsUom(selectedProduct?.unitOfMeasure);

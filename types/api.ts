@@ -141,7 +141,7 @@ export interface ApiHub {
   manager_name?: string;
   is_active?: boolean;
   createdAt?: string;
-  location_type?: 'hub' | 'rsp';
+  location_type?: 'hub' | 'rsp' | 'kitchen';
   parent_hub?: string | { _id: string; hub_name?: string } | null;
   parent_hub_name?: string;
   child_rsp_count?: number;

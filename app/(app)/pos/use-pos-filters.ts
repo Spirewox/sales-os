@@ -11,7 +11,7 @@ export const POS_PERIOD_DEFAULT = 'today' as const;
 /** Shared POS filter state: location (app-wide), period and search, all in the URL. */
 export function usePosFilters() {
   const { get, set, params } = useUrlState();
-  const scope = useHubScopeFilter();
+  const scope = useHubScopeFilter('outlets');
   const period = parsePeriod(params, POS_PERIOD_DEFAULT);
   const range = periodRange(period);
   const urlSearch = get('q') ?? '';

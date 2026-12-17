@@ -50,7 +50,7 @@ export enum Location {
   NASARAWA = 'Nasarawa',
 }
 
-export type LocationType = 'hub' | 'rsp';
+export type LocationType = 'hub' | 'rsp' | 'kitchen';
 export type OwnershipType = 'RO' | 'RF';
 
 export interface Hub {

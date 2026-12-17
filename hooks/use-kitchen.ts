@@ -29,7 +29,21 @@ export const kitchenKeys = {
   ingredients: (filters: object) => ['kitchen', 'ingredients', filters] as const,
   settings: (hubId?: string) => ['kitchen', 'settings', hubId ?? ''] as const,
   customers: (q: string) => ['kitchen', 'customers', q] as const,
+  kitchens: ['kitchen', 'kitchens'] as const,
 };
+
+/** An active Kitchen anyone taking kitchen orders may choose, wherever they work. */
+export interface KitchenOption { id: string; name: string; code: string | null }
+
+/** Every active Kitchen, for the job form's Kitchen picker (not limited to the user's own locations). */
+export function useActiveKitchens(opts: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: kitchenKeys.kitchens,
+    queryFn: async () => ((await axiosGet('kitchen/kitchens', true)) as { data: KitchenOption[] }).data,
+    enabled: opts.enabled !== false,
+    staleTime: 60_000,
+  });
+}
 
 const qs = (params: Record<string, string | number | boolean | undefined | null>) => {
   const out = new URLSearchParams();

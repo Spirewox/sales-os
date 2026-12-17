@@ -59,7 +59,10 @@ export type KitchenCostingSnapshot = Partial<CostingResult> & {
 export interface KitchenJob {
   _id: string;
   code: string;
+  /** The Kitchen that cooks the job and owns its Sale and credit. */
   hub: string | { _id: string; hub_name: string };
+  /** Where the order was taken (an Outlet or a Kitchen), for reporting. */
+  taken_at?: string | { _id: string; hub_name: string } | null;
   stage: KitchenStage;
   title: string;
   mode: KitchenMode;

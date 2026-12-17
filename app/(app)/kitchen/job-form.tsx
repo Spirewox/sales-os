@@ -6,7 +6,7 @@ import { PanelSkeleton } from '@/components/ui/loading-skeletons';
 import { EntityDrawer, FormSection, FormSheet } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
-import { useCreateKitchenJob, useKitchenJob, useKitchenJobAction, useUpdateKitchenJob } from '@/hooks/use-kitchen';
+import { useActiveKitchens, useCreateKitchenJob, useKitchenJob, useKitchenJobAction, useUpdateKitchenJob } from '@/hooks/use-kitchen';
 import type { KitchenMode } from '@/lib/kitchen-costing';
 import { isEditableStage, MODE_LABELS, type KitchenJob, type KitchenJobInput, type KitchenLabourLine, type KitchenOverheadLine } from '@/lib/kitchen-types';
 import { btnGhost, btnSecondary } from './kitchen-ui';
@@ -110,10 +110,14 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const quick = mode === 'quick' || (mode === 'edit' && !!job?.custom_bill && !job.menu.length);
   // In the kitchen or ready: the menu and prices are locked, but customer and delivery details can still change.
   const detailsOnly = mode === 'edit' && !!job && !isEditableStage(job.stage);
-  const [input, setInput] = useState<KitchenJobInput>(() => (job ? fromJob(job) : blankInput(mode, hubScope.defaultHubId)));
+  const [input, setInput] = useState<KitchenJobInput>(() => (job ? fromJob(job) : blankInput(mode)));
+  // A job's location is a Kitchen: any active one, wherever the order is taken. Default to the user's own
+  // Kitchen, or the only one there is.
+  const kitchens = useActiveKitchens({ enabled: !job }).data ?? [];
+  const defaultKitchenId = kitchens.find((k) => k.id === hubScope.defaultHubId)?.id ?? (kitchens.length === 1 ? kitchens[0].id : undefined);
   const [touchedCosts, setTouchedCosts] = useState(!!job);
-  // Hubs can load after the form opens, so fall back to the default outlet at use time.
-  const hubId = job ? (typeof job.hub === 'string' ? job.hub : job.hub._id) : input.hub_id || hubScope.defaultHubId;
+  // Kitchens can load after the form opens, so fall back to the default Kitchen at use time.
+  const hubId = job ? (typeof job.hub === 'string' ? job.hub : job.hub._id) : input.hub_id || defaultKitchenId;
   const noOutlet = !job && !hubId;
 
   const set = (patch: Partial<KitchenJobInput>) => setInput((prev) => ({ ...prev, ...patch }));
@@ -155,7 +159,7 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const confirmBlocker = tooMuch
     ? `Each dish can have up to ${MAX_PER_UNIT.toLocaleString('en-NG')} ${MODE_LABELS[input.mode ?? 'packs'].per}. Check the amounts.`
     : noOutlet
-    ? 'Add an outlet (Settings › Hubs) before taking kitchen jobs.'
+    ? kitchens.length ? 'Choose the Kitchen for this job.' : 'There is no active Kitchen yet. An admin can add one in Settings › Locations.'
     : !(ticket.total > 0) ? 'Add a menu or dishes with a price first.' : !input.customer_name?.trim() && !input.customer_id ? 'Add the customer first.' : null;
 
   const save = async (then: 'draft' | 'quote' | 'confirm') => {
@@ -226,7 +230,7 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
       )}
 
       <FormSection title={quick || detailsOnly ? 'Customer and delivery' : 'Customer'}>
-        <CustomerFields input={input} set={set} hubScope={hubScope} lockedHub={!!job} />
+        <CustomerFields input={input} set={set} kitchens={kitchens} kitchenId={hubId} lockedHub={!!job} />
       </FormSection>
 
       {!detailsOnly && (quick ? (

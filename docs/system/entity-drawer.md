@@ -33,7 +33,7 @@ Real uses, 19 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --
 - POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:11`
 - Engagement, compensation drawer, md: `app/(app)/engagement/compensation-drawer.tsx:39`
 - Suppliers, supplier drawer, md, locked while an issue is being resolved: `app/(app)/suppliers/supplier-drawer.tsx:64`
-- Settings, location drawer, md: `app/(app)/settings/location-drawer.tsx:25`
+- Settings, location drawer, md: `app/(app)/settings/location-drawer.tsx:27`
 - Engagement, feedback drawer, md, locked while dirty: `app/(app)/engagement/feedback-drawer.tsx:65`
 - Engagement, enquiry drawer, md, locked while the note differs from the saved one: `app/(app)/engagement/enquiry-drawer.tsx:38`
 

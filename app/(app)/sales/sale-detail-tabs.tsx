@@ -18,6 +18,7 @@ import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 
 import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
+import { outletsOnly } from '@/lib/location-kinds';
 
 export type SaleDetailTabProps = Readonly<{
   sale: Sale;
@@ -292,7 +293,7 @@ function OverviewTab({
               onChange={(e) => setEditForm({ ...editForm, hubName: e.target.value })}
               className="h-8 rounded-md border bg-background px-2 text-sm"
             >
-              {activeHubs.map((h) => (
+              {outletsOnly(activeHubs).map((h) => (
                 <option key={h.id} value={h.name}>{hubOptionLabel(h)}</option>
               ))}
             </select>

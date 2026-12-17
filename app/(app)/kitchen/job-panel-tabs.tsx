@@ -9,7 +9,7 @@ import { SubmitButton } from '@/components/submit-button';
 import { EmptyState } from '@/components/app';
 import { useAddKitchenNote, useKitchenJobEvents, useKitchenJobs, useRecordKitchenPayment } from '@/hooks/use-kitchen';
 import { cn } from '@/lib/utils';
-import { formatDue, KITCHEN_PAYMENT_METHODS, MODE_LABELS, naira, pct, type KitchenJob, type KitchenPaymentMethod } from '@/lib/kitchen-types';
+import { formatDue, hubIdOf, KITCHEN_PAYMENT_METHODS, MODE_LABELS, naira, pct, type KitchenJob, type KitchenPaymentMethod } from '@/lib/kitchen-types';
 import { btnSecondary, ErrorPanel, inputClass, labelClass, MoneyInput, StageBadge } from './kitchen-ui';
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -39,7 +39,7 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
           <Row label="Fulfilment">{job.fulfilment === 'delivery' ? 'Delivery' : 'Pickup'}</Row>
           {job.fulfilment === 'delivery' && <Row label="Address">{job.address || '-'}</Row>}
           <Row label="Due">{formatDue(job.due_at)}</Row>
-          <Row label="Taken by">{job.created_by_name || '-'}</Row>
+          <Row label="Taken by">{job.created_by_name || '-'}{job.taken_at && typeof job.taken_at === 'object' && job.taken_at._id !== hubIdOf(job.hub) ? `, at ${job.taken_at.hub_name}` : ''}</Row>
           {job.expires_at && job.stage === 'quoted' && <Row label="Quote expires">{formatDue(job.expires_at)}</Row>}
           {job.cancel_reason && <Row label={job.stage === 'cancelled' ? 'Cancel reason' : 'Reason'}>{job.cancel_reason}</Row>}
           {job.sale && <Row label="Sales"><Link href={`/sales?sale=${job.sale}`} className="text-primary hover:underline">Posted on completion</Link>{balance > 0 && <>, <Link href={customerId ? `/credits?customer=${customerId}` : '/credits'} className="text-primary hover:underline">{naira(balance)} in Credits</Link></>}</Row>}
@@ -70,7 +70,7 @@ export function SummaryTab({ job, onOpenJob }: { job: KitchenJob; onOpenJob: (id
         <section className="rounded-xl border p-4">
           <h3 className="mb-2 text-sm font-semibold">
             Customer history
-            {customer?.total_orders ? <span className="ml-2 font-normal text-muted-foreground">{customer.total_orders} purchases, {naira(customer.total_spent ?? 0)} at this outlet</span> : null}
+            {customer?.total_orders ? <span className="ml-2 font-normal text-muted-foreground">{customer.total_orders} purchases, {naira(customer.total_spent ?? 0)} at this Kitchen</span> : null}
           </h3>
           {history.isPending ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
@@ -133,7 +133,7 @@ export function CostingTab({ job }: { job: KitchenJob }) {
           {c.pricing_method === 'markup' && c.markup_pct != null && `Priced at ${c.markup_pct}% markup on cost. `}
           {c.pricing_method === 'food_cost' && 'Priced by target food cost. '}
           {c.pricing_method === 'test_price' && 'Priced at a test price. '}
-          {c.running_costs_source === 'hub' ? 'Running costs from this outlet.' : 'Running costs from company defaults.'}
+          {c.running_costs_source === 'hub' ? 'Running costs from this Kitchen.' : 'Running costs from company defaults.'}
           {c.computed_at && ` Costed ${new Date(c.computed_at).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' })}.`}
         </p>
       </section>

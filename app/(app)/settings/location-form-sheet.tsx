@@ -7,19 +7,25 @@ import { hubOptionLabel } from '@/lib/api-mappers';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import type { Agent, Hub, OwnershipType } from '@/types';
 import { SheetSelect } from './sheet-select';
+import { locationTypeLabel } from '@/lib/location-kinds';
 
 const OWNERSHIP_OPTIONS = [
   { value: 'RO', label: 'Retail owned (RO)' },
   { value: 'RF', label: 'Retail franchise (RF)' },
 ];
 
-/** Add or edit a hub or RSP. Save logic is unchanged from the old modal. */
+/** Add or edit a hub, an RSP or a Kitchen. A Kitchen has no parent hub, no ownership and no till, and keeps its type. */
 export function LocationFormSheet({ initial, onClose, hubs, hubOnlyLocations, agents }: Readonly<{ initial: Partial<Hub>; onClose: () => void; hubs: Hub[]; hubOnlyLocations: Hub[]; agents: Agent[] }>) {
   const createHub = useCreateHub();
   const updateHub = useUpdateHub();
   const [editingHub, setEditingHub] = useState<Partial<Hub>>(initial);
   const patch = (p: Partial<Hub>) => setEditingHub((h) => ({ ...h, ...p }));
   const isRsp = editingHub.locationType === 'rsp';
+  const isKitchen = editingHub.locationType === 'kitchen';
+  // A Kitchen stays a Kitchen, and an Outlet can't become one: the type is fixed once saved for either side.
+  const typeOptions = editingHub.id
+    ? isKitchen ? [{ value: 'kitchen', label: 'Kitchen' }] : [{ value: 'hub', label: 'Hub' }, { value: 'rsp', label: 'RSP' }]
+    : [{ value: 'hub', label: 'Hub' }, { value: 'rsp', label: 'RSP' }, { value: 'kitchen', label: 'Kitchen' }];
 
   const handleSaveHub = async () => {
     if (!editingHub.name) { toast.error('Hub name is required.'); return; }
@@ -69,7 +75,7 @@ export function LocationFormSheet({ initial, onClose, hubs, hubOnlyLocations, ag
   return (
     <FormSheet
       title={editingHub.id ? 'Edit location' : 'Add location'}
-      description={editingHub.id ? `${editingHub.locationType === 'rsp' ? 'RSP' : 'Hub'}${editingHub.code ? `, code ${editingHub.code}` : ''}` : 'A hub, or a retail sales point (RSP) that can sit under a hub.'}
+      description={editingHub.id ? `${locationTypeLabel(editingHub.locationType)}${editingHub.code ? `, code ${editingHub.code}` : ''}` : 'A hub, a retail sales point (RSP) that can sit under a hub, or a Kitchen that cooks Kitchen jobs and has no till.'}
       onClose={onClose}
       onSubmit={() => void handleSaveHub()}
       submitLabel={editingHub.id ? 'Save location' : 'Add location'}
@@ -87,10 +93,11 @@ export function LocationFormSheet({ initial, onClose, hubs, hubOnlyLocations, ag
               value={editingHub.locationType ?? 'hub'}
               onChange={(v) => patch({
                 locationType: v as Hub['locationType'],
-                parentHubId: v === 'hub' ? undefined : editingHub.parentHubId,
-                ownershipType: v === 'hub' ? undefined : (editingHub.ownershipType ?? 'RO'),
+                parentHubId: v === 'rsp' ? editingHub.parentHubId : undefined,
+                ownershipType: v === 'rsp' ? (editingHub.ownershipType ?? 'RO') : undefined,
               })}
-              options={[{ value: 'hub', label: 'Hub' }, { value: 'rsp', label: 'RSP' }]}
+              options={typeOptions}
+              disabled={!!editingHub.id && isKitchen}
             />
           </FormField>
           <FormField label="Code" htmlFor="hub-code" hint={editingHub.id ? undefined : 'Assigned when you save.'}>

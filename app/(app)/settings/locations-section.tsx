@@ -17,9 +17,10 @@ import { useSettingsConfirm } from './use-settings-confirm';
 import { LocationFormSheet } from './location-form-sheet';
 import { DowngradeSheet } from './downgrade-sheet';
 import { LocationDrawer } from './location-drawer';
+import { locationTypeLabel } from '@/lib/location-kinds';
 
-type TypeFilter = 'all' | 'hub' | 'rsp';
-const TYPE_OPTIONS = [{ value: 'all', label: 'All types' }, { value: 'hub', label: 'Hubs' }, { value: 'rsp', label: 'RSPs' }];
+type TypeFilter = 'all' | 'hub' | 'rsp' | 'kitchen';
+const TYPE_OPTIONS = [{ value: 'all', label: 'All types' }, { value: 'hub', label: 'Hubs' }, { value: 'rsp', label: 'RSPs' }, { value: 'kitchen', label: 'Kitchens' }];
 
 export function LocationsSection() {
   const { can, isAdmin } = usePermissions();
@@ -75,7 +76,7 @@ export function LocationsSection() {
 
   const chips: FilterChip[] = [
     ...(q ? [{ key: 'q', label: `"${search.trim()}"`, onRemove: () => setSearch('') }] : []),
-    ...(hubTypeFilter !== 'all' ? [{ key: 'type', label: hubTypeFilter === 'hub' ? 'Hubs' : 'RSPs', onRemove: () => setHubTypeFilter('all') }] : []),
+    ...(hubTypeFilter !== 'all' ? [{ key: 'type', label: TYPE_OPTIONS.find((o) => o.value === hubTypeFilter)?.label ?? 'Type', onRemove: () => setHubTypeFilter('all') }] : []),
   ];
   const clearAll = () => { setSearch(''); setHubTypeFilter('all'); };
 
@@ -94,7 +95,7 @@ export function LocationsSection() {
       id: 'type', header: 'Type', mobile: 'subtitle', sortValue: (h) => h.locationType,
       cell: (h) => (
         <span className="whitespace-nowrap">
-          {h.locationType === 'hub' ? 'Hub' : 'RSP'}
+          {locationTypeLabel(h.locationType)}
           {h.locationType === 'rsp' && h.ownershipType && <span className="text-muted-foreground">, {h.ownershipType === 'RO' ? 'retail owned' : 'retail franchise'}</span>}
         </span>
       ),

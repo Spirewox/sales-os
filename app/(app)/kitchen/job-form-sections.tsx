@@ -3,8 +3,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, ChefHat, Plus, Trash2, UserPlus } from 'lucide-react';
-import type { HubScopeFilter } from '@/hooks/use-hub-scope';
-import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes } from '@/hooks/use-kitchen';
+import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes, type KitchenOption } from '@/hooks/use-kitchen';
 import { DateTimeField, EmptyState } from '@/components/app';
 import type { KitchenMode, PricingMethod } from '@/lib/kitchen-costing';
 import { cn } from '@/lib/utils';
@@ -56,7 +55,7 @@ export function ServiceFields({ input, set, setMode }: { input: KitchenJobInput;
   );
 }
 
-export function CustomerFields({ input, set, hubScope, lockedHub }: { input: KitchenJobInput; set: SetInput; hubScope: HubScopeFilter; lockedHub: boolean }) {
+export function CustomerFields({ input, set, kitchens, kitchenId, lockedHub }: { input: KitchenJobInput; set: SetInput; kitchens: KitchenOption[]; kitchenId?: string; lockedHub: boolean }) {
   const [search, setSearch] = useState('');
   const results = useKitchenCustomerSearch(search);
   const createCustomer = useCreateKitchenCustomer();
@@ -118,7 +117,7 @@ export function CustomerFields({ input, set, hubScope, lockedHub }: { input: Kit
             disabled={!input.customer_name?.trim() || !input.phone?.trim() || createCustomer.isPending}
             onClick={() =>
               createCustomer.mutate(
-                { customer_name: input.customer_name!.trim(), customer_phone: input.phone!.trim(), hub_id: input.hub_id },
+                { customer_name: input.customer_name!.trim(), customer_phone: input.phone!.trim(), hub_id: kitchenId },
                 {
                   onSuccess: (r) => {
                     set({ customer_id: r.data._id, customer_name: r.data.customer_name, phone: r.data.customer_phone });
@@ -156,10 +155,11 @@ export function CustomerFields({ input, set, hubScope, lockedHub }: { input: Kit
             ))}
           </div>
         </Field>
-        {hubScope.canSwitchHubs && !lockedHub && (
-          <Field label="Outlet" htmlFor="outlet">
-            <select id="outlet" className={inputClass} value={input.hub_id || hubScope.defaultHubId || ''} onChange={(e) => set({ hub_id: e.target.value })}>
-              {hubScope.activeHubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+        {kitchens.length > 1 && !lockedHub && (
+          <Field label="Kitchen" htmlFor="kitchen">
+            <select id="kitchen" className={inputClass} value={kitchenId ?? ''} onChange={(e) => set({ hub_id: e.target.value || undefined })}>
+              {!kitchenId && <option value="">Choose a Kitchen</option>}
+              {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}{k.code ? ` (${k.code})` : ''}</option>)}
             </select>
           </Field>
         )}
@@ -316,7 +316,7 @@ export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetIn
         <div className="space-y-2 rounded-lg border p-4">
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={input.include_running_costs ?? true} onChange={(e) => set({ include_running_costs: e.target.checked })} />
-            Include the outlet&apos;s running costs (power, gas, water, rent, salaries)
+            Include the Kitchen&apos;s running costs (power, gas, water, rent, salaries)
           </label>
           <Field label="Kitchen days (when running costs are shared per day)" htmlFor="ops-days" className="max-w-xs">
             <NumberInput id="ops-days" value={input.ops_days} step={0.5} onChange={(v) => set({ ops_days: v })} />
