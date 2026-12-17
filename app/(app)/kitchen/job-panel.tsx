@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { AlertTriangle, Archive, ArrowRight, Ban, Copy, Edit3, FileText, Send, ThumbsDown } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowRight, Ban, Copy, Edit3, FileText, Send, ThumbsDown, Undo2 } from 'lucide-react';
 import { PanelSkeleton } from '@/components/ui/loading-skeletons';
 import { SubmitButton } from '@/components/submit-button';
 import { EntityDrawer, OverflowMenu, type DrawerStat, type SectionTab } from '@/components/app';
@@ -46,28 +46,36 @@ export function JobPanel(props: PanelProps) {
   return <JobDrawer {...props} job={job.data} />;
 }
 
+const CONFIRM_COPY = {
+  cancel: { question: 'Why is this job cancelled? (required)', button: 'Cancel job', done: (code: string) => `${code} cancelled` },
+  void: { question: 'Why is this job being voided? (required)', button: 'Void job', done: (code: string) => `${code} voided with its sale` },
+  decline: { question: 'Why was the quote declined? (optional)', button: 'Mark declined', done: () => 'Quote marked as declined' },
+} as const;
+
 const WARNING_FIX: Record<string, { label: string; filter?: 'no_price' | 'stale' }> = {
   unpriced_ingredients: { label: 'Price ingredients', filter: 'no_price' },
 };
 
 function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngredients }: PanelProps & { job: KitchenJob }) {
-  const { can } = usePermissions();
+  const { can, isAdmin } = usePermissions();
   const canManage = can('kitchen.manage_jobs');
   const canArchive = can('kitchen.archive');
   const showCosts = !job.costs_hidden && can('kitchen.view_costs');
   const [tab, setTab] = useState<Tab>('summary');
   const action = useKitchenJobAction();
   const archive = useArchiveKitchenJob();
-  const [confirming, setConfirming] = useState<null | 'cancel' | 'decline'>(null);
+  const [confirming, setConfirming] = useState<null | 'cancel' | 'void' | 'decline'>(null);
   const [reason, setReason] = useState('');
   const due = dueState(job, dueSoonMinutes);
   const busy = action.isPending;
   const quoteStage = job.stage === 'draft' || job.stage === 'quoted';
   const open = !FINAL_STAGES.includes(job.stage);
-  const balance = Math.max(0, job.total - job.paid);
+  const voided = job.stage === 'voided';
+  // A voided job's sale and credit are voided, so nothing is owed on it.
+  const balance = voided ? 0 : Math.max(0, job.total - job.paid);
   const warnings = showCosts ? job.costing?.warnings ?? [] : [];
 
-  const run = (name: 'quote' | 'confirm' | 'advance' | 'cancel' | 'decline' | 'duplicate', body?: object, done?: string) =>
+  const run = (name: 'quote' | 'confirm' | 'advance' | 'cancel' | 'void' | 'decline' | 'duplicate', body?: object, done?: string) =>
     action.mutate(
       { id: job._id, action: name, body },
       {
@@ -109,6 +117,7 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
         { label: 'Mark quote declined', icon: <ThumbsDown />, hidden: !(canManage && job.stage === 'quoted'), onSelect: () => setConfirming('decline') },
         { label: 'Archive', icon: <Archive />, destructive: true, hidden: !(canArchive && !job.archived), disabled: archive.isPending, onSelect: doArchive },
         { label: 'Cancel job', icon: <Ban />, destructive: true, hidden: !(canManage && open), onSelect: () => setConfirming('cancel') },
+        { label: 'Void job', icon: <Undo2 />, destructive: true, hidden: !(canManage && isAdmin && job.stage === 'completed'), onSelect: () => setConfirming('void') },
       ]}
     />
   );
@@ -154,14 +163,20 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
             className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4"
             onSubmit={(e) => {
               e.preventDefault();
-              run(confirming, { reason }, confirming === 'cancel' ? `${job.code} cancelled` : 'Quote marked as declined');
+              run(confirming, { reason }, CONFIRM_COPY[confirming].done(job.code));
             }}
           >
-            <label htmlFor="cancel-reason" className={labelClass}>{confirming === 'cancel' ? 'Why is this job cancelled? (required)' : 'Why was the quote declined? (optional)'}</label>
-            <textarea id="cancel-reason" className={`${inputClass} h-20 py-2`} value={reason} onChange={(e) => setReason(e.target.value)} required={confirming === 'cancel'} maxLength={500} autoFocus />
+            {confirming === 'void' && (
+              <p className="text-sm">
+                This voids the job, its sale{balance > 0 ? ` and the ${naira(balance)} owed in Credits` : ''}, and takes it off the customer's total. It can't be undone.
+                {job.paid > 0 && <> The customer paid {naira(job.paid)}; refund it outside SalesOS if it is owed back.</>}
+              </p>
+            )}
+            <label htmlFor="cancel-reason" className={labelClass}>{CONFIRM_COPY[confirming].question}</label>
+            <textarea id="cancel-reason" className={`${inputClass} h-20 py-2`} value={reason} onChange={(e) => setReason(e.target.value)} required={confirming !== 'decline'} maxLength={500} autoFocus />
             <div className="flex flex-wrap gap-2">
-              <SubmitButton type="submit" variant="destructive" loading={busy} className="h-9 px-4 text-sm" disabled={confirming === 'cancel' && !reason.trim()}>
-                {confirming === 'cancel' ? 'Cancel job' : 'Mark declined'}
+              <SubmitButton type="submit" variant="destructive" loading={busy} className="h-9 px-4 text-sm" disabled={confirming !== 'decline' && !reason.trim()}>
+                {CONFIRM_COPY[confirming].button}
               </SubmitButton>
               <button type="button" className={btnSecondary} onClick={() => { setConfirming(null); setReason(''); }}>Keep it</button>
             </div>

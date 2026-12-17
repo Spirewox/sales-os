@@ -165,7 +165,7 @@ gen-docs writes the table from `ButtonPrimitive.Props` and `VariantProps<typeof 
   - Do: `<Button>Record payment</Button>`
 
 ### Anti-slop
-- `rule/button-destructive-variant`: When the action deletes, voids or cancels, use `variant="destructive"` instead of palette classes such as `className="bg-red-600 text-white"`, because palette classes skip the `--destructive` token and its dark-mode value. Evidence: app 2/2 destructive submits in drawers name a destructive variant, `app/(app)/kitchen/job-panel.tsx:163`, `app/(app)/sales/sale-detail-panel.tsx:135`. Check: review, plus `rg -n "bg-red-" app components lib`.
+- `rule/button-destructive-variant`: When the action deletes, voids or cancels, use `variant="destructive"` instead of palette classes such as `className="bg-red-600 text-white"`, because palette classes skip the `--destructive` token and its dark-mode value. Evidence: app 2/2 destructive submits in drawers name a destructive variant, `app/(app)/kitchen/job-panel.tsx:176`, `app/(app)/sales/sale-detail-panel.tsx:135`. Check: review, plus `rg -n "bg-red-" app components lib`.
   - Don't: `<Button className="bg-red-600 text-white">Void sale</Button>`
   - Do: `<Button variant="destructive">Void sale</Button>`
 

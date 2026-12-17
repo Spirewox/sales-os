@@ -25,6 +25,7 @@ const STAGE_TONE: Record<KitchenStage, Tone> = {
   declined: 'neutral',
   expired: 'neutral',
   cancelled: 'danger',
+  voided: 'danger',
 };
 
 const PAYMENT_TONE: Record<string, Tone> = {
@@ -40,7 +41,9 @@ export function StageBadge({ stage }: { stage: KitchenStage }) {
   return <StatusBadge tone={STAGE_TONE[stage]}>{STAGE_LABELS[stage]}</StatusBadge>;
 }
 
-export function PaymentBadge({ job }: { job: Pick<KitchenJob, 'total' | 'paid'> }) {
+/** Nothing is owed on a voided job (its sale and credit are voided), so it shows no payment state. */
+export function PaymentBadge({ job }: { job: Pick<KitchenJob, 'total' | 'paid'> & { stage?: KitchenStage } }) {
+  if (job.stage === 'voided') return null;
   const s = paymentState(job);
   return <StatusBadge tone={PAYMENT_TONE[s.label] ?? 'neutral'}>{s.label}</StatusBadge>;
 }
