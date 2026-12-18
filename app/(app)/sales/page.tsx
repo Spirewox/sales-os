@@ -61,7 +61,7 @@ function salesColumns(today: string): Column<Sale>[] {
       cell: (s) => (
         <span className="inline-flex flex-col">
           <span>{s.customerName}</span>
-          <span className="text-xs font-normal text-muted-foreground">{s.channel || 'Walk-In'}</span>
+          <span className="text-xs font-normal text-muted-foreground">{s.channel || 'Walk-In'}{s.offline && ' · Offline'}</span>
         </span>
       ),
     },

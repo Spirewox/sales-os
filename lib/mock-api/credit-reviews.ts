@@ -2,14 +2,14 @@
  * Mock flagged-credit reviews for the dev mock API (no backend). Keeps reviews in memory and marks
  * the credit as under review; approving clears the pause but applies no real change here.
  */
-import { REVIEW_ACTIONS, REVIEW_REASONS, type ApiCreditReview, type ReviewActionKind, type ReviewReason } from '@/lib/credit-reviews';
+import { REVIEW_ACTIONS, reasonLabel as labelFor, type ApiCreditReview, type ReviewActionKind, type ReviewReason } from '@/lib/credit-reviews';
 
 type MockCredit = { id: string; customer_id: string; customer_name: string; amount_owed: number; review_id?: string | null; flagged?: boolean; flag_reason?: string };
 type Me = { id: string; name: string; role?: string };
 type Stored = ApiCreditReview & { raised_by: string };
 
 const label = (kind: ReviewActionKind) => REVIEW_ACTIONS.find((a) => a.value === kind)?.label ?? kind;
-const reasonLabel = (r: ReviewReason) => REVIEW_REASONS.find((x) => x.value === r)?.label ?? r;
+const reasonLabel = (r: ReviewReason) => labelFor(r);
 
 export function createReviewStore(credits: MockCredit[]) {
   const reviews: Stored[] = [];

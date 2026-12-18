@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCancelCreditReview, useCancelSaleReview, useCreditReview, useDecideCreditReview, useSaleReview } from '@/hooks/use-credit-reviews';
 import { actionKindsFor, actionProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
 import { fmtExact, formatDate } from './credit-utils';
+import { OfflineChecks } from './offline-checks';
 import { ReviewActionFields } from './review-action-fields';
 
 const statusTone = (s: CreditReview['status']) => (s === 'open' || s === 'applying' ? 'warning' : s === 'approved' ? 'good' : 'neutral');
@@ -105,7 +106,14 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         <div className="space-y-5 text-sm">
           <section className="space-y-1" aria-labelledby="review-wrong">
             <h3 id="review-wrong" className="font-semibold">What is wrong</h3>
-            <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>
+            {review.offlineChecks.length ? (
+              <>
+                <p className="text-muted-foreground">A till made this sale while it was offline. The sale is recorded as made; these checks failed when it reached SalesOS.</p>
+                <OfflineChecks checks={review.offlineChecks} />
+              </>
+            ) : (
+              <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>
+            )}
           </section>
           <section className="space-y-1" aria-labelledby="review-advised">
             <h3 id="review-advised" className="font-semibold">Advised action</h3>
@@ -144,7 +152,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
       {confirmApprove && (
         <ConfirmDialog
           title="Approve the advised action?"
-          message={<>This will {describe(review.advised).charAt(0).toLowerCase() + describe(review.advised).slice(1)}. It is saved in the audit trail under your name, and {review.raisedByName} is told.</>}
+          message={<>This will {describe(review.advised).charAt(0).toLowerCase() + describe(review.advised).slice(1)}. It is saved in the audit trail under your name{review.system ? '' : <>, and {review.raisedByName} is told</>}.</>}
           confirmLabel="Approve"
           tone="default"
           busy={decide.isPending}

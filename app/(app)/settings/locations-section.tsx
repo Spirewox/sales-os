@@ -159,6 +159,7 @@ export function LocationsSection() {
           agents={agents}
           canManage={canManageHubs}
           canConfigurePos={isAdmin}
+          canSwitchOffline={can('pos.manage_tills')}
           onEdit={() => setEditing(openHub)}
           overflow={<OverflowMenu label={`More actions for ${openHub.name}`} items={menuItems(openHub)} />}
           onClose={() => setOpenId(null)}

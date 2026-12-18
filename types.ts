@@ -471,6 +471,11 @@ export interface Sale {
   notes?: string;
   source?: 'crm' | 'pos' | 'kitchen';
   clientSaleId?: string;
+  /** Made on a till while it was offline; date is when the till made it. */
+  offline?: boolean;
+  /** Offline sales: when the till recorded it, and when it reached the server. */
+  recordedAt?: string;
+  syncedAt?: string;
   channel?: SalesChannel;
   deliveryStatus?: DeliveryStatus;
   deliveryAddress?: string;

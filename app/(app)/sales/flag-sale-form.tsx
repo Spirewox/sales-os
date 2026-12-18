@@ -7,7 +7,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { Textarea } from '@/components/ui/textarea';
 import { ReviewActionFields } from '@/components/credits/review-action-fields';
 import { useRaiseSaleReview } from '@/hooks/use-credit-reviews';
-import { actionKindsFor, actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type ReviewReason } from '@/lib/credit-reviews';
+import { actionKindsFor, actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
 import { formatMoney } from '@/lib/format';
 import type { Sale } from '@/types';
 import { saleRef } from './sales-utils';
@@ -25,7 +25,7 @@ export function FlagSaleForm({ sale, credit, onClose }: Readonly<{
 }>) {
   const raise = useRaiseSaleReview();
   const kinds = actionKindsFor(credit ? 'credit' : 'sale');
-  const [reason, setReason] = useState<ReviewReason>('not_a_sale');
+  const [reason, setReason] = useState<RaiseReason>('not_a_sale');
   const [note, setNote] = useState('');
   const [advised, setAdvised] = useState<ReviewActionInput>({ kind: SUGGESTED_ACTION.not_a_sale });
   const [actionTouched, setActionTouched] = useState(false);
@@ -60,9 +60,9 @@ export function FlagSaleForm({ sale, credit, onClose }: Readonly<{
           id="flag-sale-reason"
           value={reason}
           onChange={(r) => {
-            setReason(r as ReviewReason);
+            setReason(r as RaiseReason);
             // Suggest the usual action for the reason until the person picks one themselves.
-            const suggested = SUGGESTED_ACTION[r as ReviewReason];
+            const suggested = SUGGESTED_ACTION[r as RaiseReason];
             if (!actionTouched) setAdvised({ kind: kinds.includes(suggested) ? suggested : 'other' });
           }}
           options={REVIEW_REASONS}

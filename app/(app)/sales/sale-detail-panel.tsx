@@ -9,8 +9,9 @@ import type { Permission } from '@/lib/permissions';
 import { useCustomerCredits } from '@/hooks/use-queries';
 import { useSaleReview } from '@/hooks/use-credit-reviews';
 import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
+import { OfflineChecks } from '@/components/credits/offline-checks';
 import { FlagSaleForm } from './flag-sale-form';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import { lagosDay } from '@/lib/period';
 import { EntityDrawer, OverflowMenu, RowAction, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
@@ -111,6 +112,7 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
           ) : sale.customerName}
           {` · Sale #${saleRef(sale.id)} · ${sale.channel || 'Walk-In'}`}
           {isKitchenSale(sale) && ' · Kitchen'}
+          {sale.offline && ' · Offline'}
         </>
       }
       actions={actions}
@@ -143,11 +145,16 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
     >
       <div className="space-y-6">
         {locked && <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{lockedSaleMessage(sale)}</p>}
+        {sale.offline && (
+          <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+            Made on the till while it was offline{sale.recordedAt ? ` on ${formatDateTime(sale.recordedAt)}` : ''}; it reached SalesOS{sale.syncedAt ? ` on ${formatDateTime(sale.syncedAt)}` : ' later'}.
+          </p>
+        )}
 
         {underReview && review && (
           <section aria-labelledby="sale-review-title" className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
             <h3 id="sale-review-title" className="font-semibold">Flagged for review</h3>
-            <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>
+            {review.offlineChecks.length ? <OfflineChecks checks={review.offlineChecks} /> : <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>}
             <p className="text-muted-foreground">
               Advised: {review.advised.label}{review.advised.customerName ? `: ${review.advised.customerName}` : ''}. Raised by {review.raisedByName} on {formatDate(review.raisedAt)}.
               {' '}This sale cannot be edited or voided until a reviewer decides.
