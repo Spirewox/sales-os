@@ -3,12 +3,16 @@
  * A sale with a credit is reviewed as its credit; a sale with no credit gets a sale review.
  */
 
-export type ReviewReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'disputed' | 'other';
+/** Why a person flags a credit or sale. */
+export type RaiseReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'disputed' | 'other';
+/** Why the POS API flagged a sale a till made offline. Only the system raises these. */
+export type OfflineReason = 'offline_stock_shortfall' | 'offline_price_difference' | 'offline_cashier' | 'offline_approval' | 'offline_customer';
+export type ReviewReason = RaiseReason | OfflineReason;
 export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'write_off' | 'extend_due_date' | 'other';
 export type ReviewStatus = 'open' | 'applying' | 'approved' | 'rejected' | 'cancelled';
 export type ReviewKind = 'credit' | 'sale';
 
-export const REVIEW_REASONS: { value: ReviewReason; label: string }[] = [
+export const REVIEW_REASONS: { value: RaiseReason; label: string }[] = [
   { value: 'wrong_customer', label: 'Wrong customer' },
   { value: 'not_a_sale', label: 'Sale should not exist' },
   { value: 'wrong_amount', label: 'Wrong amount' },
@@ -33,13 +37,28 @@ export const actionKindsFor = (kind: ReviewKind): ReviewActionKind[] =>
   kind === 'sale' ? SALE_REVIEW_ACTION_KINDS : REVIEW_ACTIONS.map((a) => a.value);
 
 /** The reason the advised action usually follows from, so the form can suggest it. */
-export const SUGGESTED_ACTION: Record<ReviewReason, ReviewActionKind> = {
+export const SUGGESTED_ACTION: Record<RaiseReason, ReviewActionKind> = {
   wrong_customer: 'move_to_customer',
   not_a_sale: 'void_sale',
   wrong_amount: 'correct_amount',
   disputed: 'other',
   other: 'other',
 };
+
+export const OFFLINE_REASON_LABEL: Record<OfflineReason, string> = {
+  offline_stock_shortfall: 'Offline sale: more than the stock',
+  offline_price_difference: 'Offline sale: price differs',
+  offline_cashier: 'Offline sale: cashier not allowed',
+  offline_approval: 'Offline sale: discount approval failed',
+  offline_customer: 'Offline sale: customer not added',
+};
+
+/** A label for any reason, the person's or the system's. */
+export const reasonLabel = (reason: ReviewReason): string =>
+  REVIEW_REASONS.find((x) => x.value === reason)?.label ?? OFFLINE_REASON_LABEL[reason as OfflineReason] ?? reason;
+
+/** One check the POS API ran on an offline sale that failed: what the till had against what the server has. */
+export type OfflineCheck = { reason: OfflineReason; label: string; summary: string; items: { label: string; till: string; server: string }[] };
 
 export type ReviewAction = {
   kind: ReviewActionKind;
@@ -67,6 +86,10 @@ export type CreditReview = {
   advised: ReviewAction;
   status: ReviewStatus;
   raisedByName: string;
+  /** Raised by the system (an offline sale's checks), not a person. */
+  system: boolean;
+  /** Offline sales: every check that failed. */
+  offlineChecks: OfflineCheck[];
   raisedAt: string;
   decidedByName?: string;
   decidedAt?: string;
@@ -86,6 +109,7 @@ export type ApiCreditReview = {
   reason: ReviewReason; reason_label?: string; note: string; advised: ApiAction; status: ReviewStatus;
   raised_by_name: string; raised_at: string; decided_by_name?: string; decided_at?: string; decision_note?: string;
   applied?: ApiAction; outcome?: string; can_decide?: boolean; raised_by_me?: boolean;
+  system?: boolean; offline_checks?: { reason: OfflineReason; label?: string; summary: string; items?: { label: string; till: string; server: string }[] }[];
 };
 
 const actionLabel = (kind: ReviewActionKind) => REVIEW_ACTIONS.find((a) => a.value === kind)?.label ?? kind;
@@ -113,11 +137,13 @@ export function mapCreditReview(r: ApiCreditReview): CreditReview {
     amountOwed: r.amount_owed ?? 0,
     saleAmount: r.sale_amount,
     reason: r.reason,
-    reasonLabel: r.reason_label ?? REVIEW_REASONS.find((x) => x.value === r.reason)?.label ?? r.reason,
+    reasonLabel: r.reason_label ?? reasonLabel(r.reason),
     note: r.note,
     advised: mapAction(r.advised)!,
     status: r.status,
     raisedByName: r.raised_by_name,
+    system: !!r.system,
+    offlineChecks: (r.offline_checks ?? []).map((c) => ({ reason: c.reason, label: c.label ?? reasonLabel(c.reason), summary: c.summary, items: c.items ?? [] })),
     raisedAt: r.raised_at,
     decidedByName: r.decided_by_name,
     decidedAt: r.decided_at,

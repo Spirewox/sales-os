@@ -20,6 +20,8 @@ import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { outletsOnly } from '@/lib/location-kinds';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
+import { PAYMENT_CHANNEL_LABEL, type SalePayment } from '@/lib/sale-payments';
+import { formatDateTime, formatMoney } from '@/lib/format';
 
 export type SaleDetailTabProps = Readonly<{
   sale: Sale;
@@ -120,6 +122,8 @@ function OverviewTab({
           <span className="text-xs text-muted-foreground tabular-nums">Discount: {fmt(sale.discount ?? 0)}</span>
         )}
       </div>
+
+      {sale.payments && sale.payments.length > 0 && <SalePaymentParts payments={sale.payments} />}
 
       <div className="rounded-xl border p-4">
         <div className="mb-2 flex items-center gap-2">
@@ -495,4 +499,27 @@ export function SaleDetailTabContent({
   if (detailTab === 'overview') return <OverviewTab {...tabProps} />;
   if (detailTab === 'delivery') return <DeliveryTab {...tabProps} />;
   return <HistoryTab {...tabProps} />;
+}
+
+/** Split payments: each part of a till sale, how it was paid and who confirmed it. */
+function SalePaymentParts({ payments }: Readonly<{ payments: SalePayment[] }>) {
+  return (
+    <section aria-labelledby="sale-payment-parts" className="rounded-xl border p-4">
+      <h3 id="sale-payment-parts" className="mb-2 text-sm font-medium">{payments.length > 1 ? `Paid in ${payments.length} parts` : 'Payment'}</h3>
+      <ul className="divide-y text-sm">
+        {payments.map((p, i) => (
+          <li key={`${p.method}-${i}`} className="flex items-start justify-between gap-3 py-2">
+            <span className="min-w-0">
+              <span className="font-medium">{p.method}</span>
+              {p.reference && <span className="block break-all font-mono text-xs text-muted-foreground">{p.reference}</span>}
+              <span className="block text-xs text-muted-foreground">
+                {[p.channel ? PAYMENT_CHANNEL_LABEL[p.channel] : null, p.confirmedByName ? `confirmed by ${p.confirmedByName}` : null, p.at ? formatDateTime(p.at) : null].filter(Boolean).join(', ') || 'No details recorded'}
+              </span>
+            </span>
+            <span className="shrink-0 font-semibold tabular-nums">{formatMoney(p.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

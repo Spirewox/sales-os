@@ -484,12 +484,19 @@ export interface Sale {
   notes?: string;
   source?: 'crm' | 'pos' | 'kitchen';
   clientSaleId?: string;
+  /** Made on a till while it was offline; date is when the till made it. */
+  offline?: boolean;
+  /** Offline sales: when the till recorded it, and when it reached the server. */
+  recordedAt?: string;
+  syncedAt?: string;
   channel?: SalesChannel;
   deliveryStatus?: DeliveryStatus;
   deliveryAddress?: string;
   customerPhone?: string;
   acceptanceConfirmed?: boolean;
   paymentType?: string;
+  /** Split payments: each part of a till sale paid in more than one way (naira). */
+  payments?: import('./lib/sale-payments').SalePayment[];
   paymentMode?: string;
   amountPaid?: number;
   /** Credit due date (YYYY-MM-DD) when the API returns one on the sale. */

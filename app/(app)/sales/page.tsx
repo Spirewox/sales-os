@@ -21,6 +21,8 @@ import { useHasOutlet } from '@/hooks/use-hub-scope';
 import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
 import type { CreditReview } from '@/lib/credit-reviews';
 import { PaymentReviewSection } from '@/components/payment-reviews/payment-review-section';
+import { CashToGiveBackSection } from '@/components/payment-reviews/cash-to-give-back-section';
+import { UnfinishedCheckoutsSection } from '@/components/payment-reviews/unfinished-checkouts-section';
 import { PaymentReviewDrawer } from '@/components/payment-reviews/payment-review-drawer';
 import { useUrlState } from '@/hooks/use-url-state';
 
@@ -65,7 +67,7 @@ function salesColumns(today: string): Column<Sale>[] {
       cell: (s) => (
         <span className="inline-flex flex-col">
           <span>{s.customerName}</span>
-          <span className="text-xs font-normal text-muted-foreground">{s.channel || 'Walk-In'}</span>
+          <span className="text-xs font-normal text-muted-foreground">{s.channel || 'Walk-In'}{s.offline && ' · Offline'}</span>
         </span>
       ),
     },
@@ -198,6 +200,9 @@ function Sales() {
 
       {/* Till payments to check, for people with Review payments. Follows the app-wide location. */}
       {canReviewPayments && <PaymentReviewSection hubId={p.hubScope.hubIdForApi} onOpen={(id) => url.set({ payment: id })} />}
+      {/* Split till sales a reviewer cancelled after part of the money was taken. */}
+      {canReviewPayments && <UnfinishedCheckoutsSection hubId={p.hubScope.hubIdForApi} />}
+      {canReviewPayments && <CashToGiveBackSection hubId={p.hubScope.hubIdForApi} />}
 
       <SalesFilterBar
         filters={filters}

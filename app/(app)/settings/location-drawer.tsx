@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { PosPaymentSettings } from '@/components/pos-payment-settings';
+import { PosOfflineSettings } from '@/components/pos-offline-settings';
 import { EntityDrawer, RowAction, StatusBadge } from '@/components/app';
 import type { Agent, Hub } from '@/types';
 import { locationTypeLabel } from '@/lib/location-kinds';
@@ -16,8 +17,8 @@ function Detail({ label, children }: Readonly<{ label: string; children: ReactNo
 }
 
 /** One location: details, its team, and location-level POS settings (company admins only, as on the POS page before). */
-export function LocationDrawer({ hub, agents, canManage, canConfigurePos, onEdit, overflow, onClose }: Readonly<{
-  hub: Hub; agents: Agent[]; canManage: boolean; canConfigurePos: boolean; onEdit: () => void; overflow?: ReactNode; onClose: () => void;
+export function LocationDrawer({ hub, agents, canManage, canConfigurePos, canSwitchOffline = false, onEdit, overflow, onClose }: Readonly<{
+  hub: Hub; agents: Agent[]; canManage: boolean; canConfigurePos: boolean; canSwitchOffline?: boolean; onEdit: () => void; overflow?: ReactNode; onClose: () => void;
 }>) {
   const team = agents.filter((a) => a.location === hub.name);
   const isHub = hub.locationType === 'hub';
@@ -47,6 +48,13 @@ export function LocationDrawer({ hub, agents, canManage, canConfigurePos, onEdit
           <section aria-labelledby="location-pos" className="space-y-3 border-t pt-4">
             <h3 id="location-pos" className="text-sm font-semibold">POS payments</h3>
             <PosPaymentSettings hubId={hub.id} />
+          </section>
+        )}
+
+        {canSwitchOffline && (
+          <section aria-labelledby="location-offline" className="space-y-3 border-t pt-4">
+            <h3 id="location-offline" className="text-sm font-semibold">Offline selling</h3>
+            <PosOfflineSettings hubId={hub.id} />
           </section>
         )}
 

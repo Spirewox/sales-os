@@ -9,11 +9,10 @@ import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
   PAYMENT_REVIEW_FILTERS,
-  PAYMENT_REVIEW_STATE_LABEL,
-  paymentReviewTone,
   type PaymentReviewFilter,
   type PaymentReviewRow,
 } from '@/lib/payment-reviews';
+import { reviewCheckoutStatus } from '@/lib/checkout-status';
 
 const columns: Column<PaymentReviewRow>[] = [
   {
@@ -21,7 +20,7 @@ const columns: Column<PaymentReviewRow>[] = [
     cell: (r) => (
       <span className="block min-w-0">
         <span className="font-mono text-xs">{r.saleRef}</span>
-        <span className="block text-xs font-normal text-muted-foreground">{r.customerName || 'Walk-in'}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{r.customerName || 'Walk-in'}{r.offline && ' · Offline'}</span>
       </span>
     ),
   },
@@ -38,6 +37,7 @@ const columns: Column<PaymentReviewRow>[] = [
           {r.hasPhoto && <Camera size={14} aria-label="Receipt photo sent" className="text-muted-foreground" />}
         </span>
         <span className="block truncate font-mono text-xs text-muted-foreground">{r.reference || 'No reference'}</span>
+        {r.photoPending && <span className="block text-xs text-muted-foreground">Photo still on the till</span>}
       </span>
     ),
   },
@@ -45,7 +45,8 @@ const columns: Column<PaymentReviewRow>[] = [
     id: 'state', header: 'State', mobile: 'meta',
     cell: (r) => (
       <span className="inline-flex flex-col items-start gap-0.5">
-        <StatusBadge tone={paymentReviewTone(r.state)}>{PAYMENT_REVIEW_STATE_LABEL[r.state]}</StatusBadge>
+        <StatusBadge tone={reviewCheckoutStatus(r.state).tone}>{reviewCheckoutStatus(r.state).label}</StatusBadge>
+        {r.state === 'deciding' && <span className="text-xs text-muted-foreground">Applying the decision</span>}
         {r.submissionCount > 1 && <span className="text-xs text-muted-foreground">{plural(r.submissionCount, 'try', 'tries')}</span>}
       </span>
     ),

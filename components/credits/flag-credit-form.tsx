@@ -6,7 +6,7 @@ import { FormField, FormSheet } from '@/components/app';
 import { FilterSelect } from '@/components/filter-select';
 import { Textarea } from '@/components/ui/textarea';
 import { useRaiseCreditReview } from '@/hooks/use-credit-reviews';
-import { actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type ReviewReason } from '@/lib/credit-reviews';
+import { actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
 import type { SaleCreditRecord } from '@/types/credits';
 import { creditProductLabel, fmtExact } from './credit-utils';
 import { ReviewActionFields } from './review-action-fields';
@@ -17,7 +17,7 @@ import { ReviewActionFields } from './review-action-fields';
  */
 export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCreditRecord; onClose: () => void }>) {
   const raise = useRaiseCreditReview();
-  const [reason, setReason] = useState<ReviewReason>('wrong_customer');
+  const [reason, setReason] = useState<RaiseReason>('wrong_customer');
   const [note, setNote] = useState('');
   const [advised, setAdvised] = useState<ReviewActionInput>({ kind: SUGGESTED_ACTION.wrong_customer });
   const [actionTouched, setActionTouched] = useState(false);
@@ -50,9 +50,9 @@ export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCredi
           id="flag-reason"
           value={reason}
           onChange={(r) => {
-            setReason(r as ReviewReason);
+            setReason(r as RaiseReason);
             // Suggest the usual action for the reason until the person picks one themselves.
-            if (!actionTouched) setAdvised({ kind: SUGGESTED_ACTION[r as ReviewReason] });
+            if (!actionTouched) setAdvised({ kind: SUGGESTED_ACTION[r as RaiseReason] });
           }}
           options={REVIEW_REASONS}
         />

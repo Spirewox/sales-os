@@ -12,6 +12,8 @@ import {
   type PaymentReviewAction,
   type PaymentReviewFilter,
 } from '@/lib/payment-reviews';
+import { mapGiveBackRow, type ApiGiveBackRow, type GiveBackFilter } from '@/lib/cash-to-give-back';
+import { mapUnfinishedRow, type ApiUnfinishedRow } from '@/lib/unfinished-checkouts';
 
 export const PAYMENT_REVIEWS_KEY = ['paymentReviews'] as const;
 
@@ -96,6 +98,87 @@ export function useDecidePaymentReview() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: PAYMENT_REVIEWS_KEY });
       void qc.invalidateQueries({ queryKey: ['sales'] });
+    },
+  });
+}
+
+export const CASH_TO_GIVE_BACK_KEY = [...PAYMENT_REVIEWS_KEY, 'giveBack'] as const;
+
+/** Split sales a reviewer cancelled after part of the money was taken: money owed back to the customer. */
+export function useCashToGiveBack(filters: { state: GiveBackFilter; hubId?: string; page: number; limit: number }, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...CASH_TO_GIVE_BACK_KEY, filters],
+    enabled: HAS_API && (options.enabled ?? true),
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const params = new URLSearchParams({ state: filters.state, page: String(filters.page), limit: String(filters.limit) });
+      if (filters.hubId) params.set('hub_id', filters.hubId);
+      const res = await axiosGet(`payment-reviews/cash-to-give-back?${params}`, true) as {
+        data?: ApiGiveBackRow[]; meta?: { page: number; total: number; total_pages: number };
+        open?: { count: number; amount_kobo: number }; can_mark?: boolean;
+      };
+      return {
+        rows: (res.data ?? []).map(mapGiveBackRow),
+        meta: { page: res.meta?.page ?? filters.page, total: res.meta?.total ?? 0, totalPages: res.meta?.total_pages ?? 1 },
+        open: { count: res.open?.count ?? 0, amountKobo: res.open?.amount_kobo ?? 0 },
+        canMark: !!res.can_mark,
+      };
+    },
+  });
+}
+
+export function useMarkGivenBack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; note?: string }) => {
+      requireApi();
+      const res = await axiosPost(`payment-reviews/cash-to-give-back/${encodeURIComponent(input.id)}/given-back`, { note: input.note || undefined }, true) as {
+        message?: string; data: ApiGiveBackRow;
+      };
+      return { row: mapGiveBackRow(res.data), message: res.message };
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: CASH_TO_GIVE_BACK_KEY }),
+  });
+}
+
+export const UNFINISHED_CHECKOUTS_KEY = [...PAYMENT_REVIEWS_KEY, 'unfinished'] as const;
+
+/** Till sales the customer paid part of and nobody finished (crm-pos-be docs/payment-review.md). */
+export function useUnfinishedCheckouts(hubId?: string, options: { enabled?: boolean } = {}) {
+  const qc = useQueryClient();
+  const queryKey = [...UNFINISHED_CHECKOUTS_KEY, hubId ?? null];
+  return useQuery({
+    queryKey,
+    enabled: HAS_API && (options.enabled ?? true),
+    placeholderData: (prev) => prev,
+    // A cancel is applied by the POS worker within seconds; check back often while one is pending.
+    refetchInterval: (q) => (q.state.data?.rows.some((r) => r.cancelRequested) ? APPLYING_POLL_MS : 60_000),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (hubId) params.set('hub_id', hubId);
+      const res = await axiosGet(`payment-reviews/unfinished${params.size ? `?${params}` : ''}`, true) as {
+        data?: ApiUnfinishedRow[]; stale_count?: number; can_cancel?: boolean;
+      };
+      const rows = (res.data ?? []).map(mapUnfinishedRow);
+      // A cancel the POS worker has now applied puts its money on Money to give back.
+      const before = qc.getQueryData<{ rows: { id: string; cancelRequested: boolean }[] }>(queryKey);
+      if (before?.rows.some((r) => r.cancelRequested && !rows.some((n) => n.id === r.id && n.cancelRequested))) void qc.invalidateQueries({ queryKey: CASH_TO_GIVE_BACK_KEY });
+      return { rows, staleCount: res.stale_count ?? 0, canCancel: !!res.can_cancel };
+    },
+  });
+}
+
+export function useCancelUnfinished() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; reason: string }) => {
+      requireApi();
+      const res = await axiosPost(`payment-reviews/unfinished/${encodeURIComponent(input.id)}/cancel`, { reason: input.reason.trim() }, true) as { message?: string };
+      return { message: res.message };
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: UNFINISHED_CHECKOUTS_KEY });
+      void qc.invalidateQueries({ queryKey: CASH_TO_GIVE_BACK_KEY });
     },
   });
 }

@@ -293,6 +293,8 @@ export interface ApiSale {
   delivery_status?: string;
   delivery_address?: string;
   payment_type?: string;
+  /** Split payments: the parts of a till sale (naira). */
+  payments?: import('../lib/sale-payments').ApiSalePayment[];
   payment_mode?: string;
   amount_paid?: number;
   due_date?: string;

@@ -309,6 +309,15 @@ for (let i = 0; i < 340; i++) {
     createdAt: date,
     updatedAt: date,
   };
+  // Split payments: some till sales were paid part cash, part transfer.
+  if (sale.source === 'pos' && !isCredit && !voided && i % 5 === 0) {
+    const cash = round(amount * 0.4);
+    sale.payment_type = 'Mixed';
+    sale.payments = [
+      { method: 'Cash', amount: cash, channel: 'manual', confirmed_by_name: agent.full_name, at: date },
+      { method: 'Transfer', amount: amount - cash, reference: 'FT' + String(i).padStart(6, '0'), channel: 'review', confirmed_by_name: 'Seun Ola', at: date },
+    ];
+  }
   sales.push(sale);
 
   if (!voided) {
