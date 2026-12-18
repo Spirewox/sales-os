@@ -2146,6 +2146,30 @@ export function useRequestSourceProducts(hubId: string | undefined) {
   });
 }
 
+/** An Outlet product as a Kitchen picks it for its stock: name, category, unit and size, no costs or prices. */
+export interface OutletProduct {
+  name: string; category: string; unitOfMeasure: string;
+  sizeQty?: number; sizeUnit?: string; cartonWeight?: number;
+}
+
+/** Every product our Outlets sell, once by name and category (GET inventory/requests/outlet-products). */
+export function useOutletProducts(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['inventory-outlet-products'],
+    enabled: HAS_API && (options?.enabled ?? true),
+    staleTime: 60_000,
+    queryFn: async (): Promise<OutletProduct[]> => {
+      const res = (await axiosGet('inventory/requests/outlet-products', true)) as {
+        data: { name: string; category: string; unit_of_measure: string; size_qty: number | null; size_unit: string | null; carton_weight: number | null }[];
+      };
+      return res.data.map((p) => ({
+        name: p.name, category: p.category, unitOfMeasure: p.unit_of_measure,
+        sizeQty: p.size_qty ?? undefined, sizeUnit: p.size_unit ?? undefined, cartonWeight: p.carton_weight ?? undefined,
+      }));
+    },
+  });
+}
+
 export function useBatchStockUpdate() {
   const qc = useQueryClient();
   return useMutation({

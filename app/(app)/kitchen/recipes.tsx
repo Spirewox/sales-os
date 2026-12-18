@@ -29,6 +29,7 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
   const [open, setOpen] = useState<string | 'new' | null>(null);
   const rows = recipes.data ?? [];
   const unpriced = rows.filter((r) => r.unpriced_ingredients?.length).length;
+  const rebuild = rows.filter((r) => r.needs_rebuild).length;
   // Price columns follow the configured pricing defaults (company level), not fixed 30% / 100%.
   const settings = useKitchenSettings(undefined, { enabled: canCosts });
   const foodCostPct = settings.data?.defaults.food_cost_pct;
@@ -50,6 +51,7 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
       cell: (r) => (
         <span className="inline-flex flex-wrap items-center gap-2">
           {r.name}
+          {r.needs_rebuild && <StatusBadge tone="warning">Needs rebuilding</StatusBadge>}
           {canCosts && !!r.unpriced_ingredients?.length && <StatusBadge tone="warning">Unpriced items</StatusBadge>}
         </span>
       ),
@@ -80,6 +82,11 @@ export function KitchenRecipes({ onShowIngredients }: { onShowIngredients: (filt
         <p className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
           <AlertTriangle size={14} aria-hidden className="text-warning" /> {unpriced} recipe{unpriced === 1 ? ' uses' : 's use'} {retired ? 'items this Kitchen doesn’t stock or has no cost for' : 'ingredients without a price'}, so their cost is too low.
           {!retired && <button type="button" className="rounded-md font-medium text-primary underline" onClick={() => onShowIngredients('no_price')}>Price ingredients</button>}
+        </p>
+      )}
+      {rebuild > 0 && (
+        <p className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/40 bg-warning/5 p-3 text-sm">
+          <AlertTriangle size={14} aria-hidden className="text-warning" /> {rebuild} recipe{rebuild === 1 ? ' still uses' : 's still use'} the old price list. New jobs can use {rebuild === 1 ? 'it' : 'them'} once {rebuild === 1 ? 'its' : 'their'} ingredients are chosen from the Kitchen’s stock{canEdit ? ': open one to rebuild it' : ''}.
         </p>
       )}
       {recipes.isError && <ErrorPanel message={recipes.error.message} onRetry={() => void recipes.refetch()} />}
@@ -163,6 +170,12 @@ function RecipeView({ recipe, canCosts, onClose }: { recipe: KitchenRecipe; canC
   return (
     <EntityDrawer title={recipe.name} subtitle={`${recipe.category ? `${recipe.category}, ` : ''}one batch yields ${recipe.yield_qty} ${recipe.yield_unit}`} onClose={onClose}>
       <div className="space-y-4">
+        {recipe.needs_rebuild && (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <StatusBadge tone="warning">Needs rebuilding</StatusBadge>
+            Some ingredients are still on the old price list, so new jobs can’t use this recipe yet.
+          </p>
+        )}
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">Ingredients per batch</h3>
           <ul className="divide-y rounded-lg border text-sm">
@@ -292,6 +305,12 @@ function RecipeEditor({ recipe, kitchenId, retired, canCosts, onClose }: { recip
         {!retired && ingredients.data && !ingredients.data.length && (
           <EmptyState size="compact" title="No ingredients yet" description="Add ingredients with their pack prices in the Ingredients tab, then come back to build this recipe." />
         )}
+        {retired && form.lines.some((l) => l.kind === 'ingredient') && (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <StatusBadge tone="warning">Needs rebuilding</StatusBadge>
+            New jobs can use this recipe once every ingredient is chosen from the Kitchen’s stock.
+          </p>
+        )}
         <div className="space-y-3">
           {form.lines.map((l, i) => {
             const { cost, note } = costOf(l);
@@ -333,7 +352,18 @@ function RecipeEditor({ recipe, kitchenId, retired, canCosts, onClose }: { recip
               <div key={i} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
                 <RowField index={i} noun="Ingredient" label="Ingredient" htmlFor={`r-ing-${i}`}>
                   {retired ? (
-                    <p id={`r-ing-${i}`} className="flex h-9 items-center text-sm">{name} <span className="ml-1 text-xs text-muted-foreground">(old price list)</span></p>
+                    <FilterSelect
+                      id={`r-ing-${i}`}
+                      value="none"
+                      onChange={(v) => {
+                        const s = stock.data?.find((x) => itemKey(x.category, x.name) === v);
+                        if (s) setLine(i, { kind: 'item', item_name: s.name, item_category: s.category, unit: s.unit, qty: l.qty });
+                      }}
+                      options={[
+                        { value: 'none', label: `Choose the stock item for ${name}` },
+                        ...(stock.data ?? []).map((o) => ({ value: itemKey(o.category, o.name), label: `${o.name} (${o.category})` })),
+                      ]}
+                    />
                   ) : (
                     <select id={`r-ing-${i}`} className={inputClass} value={l.ingredient} onChange={(e) => setLine(i, { ...l, ingredient: e.target.value })}>
                       {(ingredients.data ?? []).map((o) => <option key={o._id} value={o._id}>{o.name} ({o.unit})</option>)}
@@ -344,7 +374,11 @@ function RecipeEditor({ recipe, kitchenId, retired, canCosts, onClose }: { recip
                   <NumberInput id={`r-qty-${i}`} value={l.qty} step={0.1} onChange={(v) => setLine(i, { ...l, qty: v })} suffix={ing?.unit} />
                 </RowField>
                 <Button type="button" variant="ghost" size="icon-lg" aria-label={`Remove ingredient ${i + 1}, ${name}`} onClick={() => setForm({ ...form, lines: form.lines.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
-                {canCosts && (
+                {retired ? (
+                  <p className="col-span-3 -mt-1 text-xs text-warning">
+                    {name} is on the old price list. Choose the Kitchen stock item it uses{canCosts && cost != null ? `; until then it costs ${naira(cost)}` : ''}.
+                  </p>
+                ) : canCosts && (
                   <p className={`col-span-3 -mt-1 text-xs tabular-nums ${cost == null ? 'text-warning' : 'text-muted-foreground'}`}>
                     {cost == null ? note : `${note}, ${naira(cost)} for this recipe`}
                   </p>

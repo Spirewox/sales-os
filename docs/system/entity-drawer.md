@@ -24,8 +24,8 @@ Real uses, 21 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --
 - Inventory, request drawer, md: `app/(app)/inventory/request-drawer.tsx:27`
 - Inventory, product drawer, lg, with tabs: `app/(app)/inventory/product-drawer.tsx:85`
 - Kitchen, job form loading or failed shell, md: `app/(app)/kitchen/job-form.tsx:95`
-- Kitchen, recipe loading or failed shell, md: `app/(app)/kitchen/recipes.tsx:128`
-- Kitchen, recipe drawer, md: `app/(app)/kitchen/recipes.tsx:164`
+- Kitchen, recipe loading or failed shell, md: `app/(app)/kitchen/recipes.tsx:135`
+- Kitchen, recipe drawer, md: `app/(app)/kitchen/recipes.tsx:171`
 - Kitchen, job loading or failed shell, lg: `app/(app)/kitchen/job-panel.tsx:43`
 - Kitchen, job drawer, lg, locked while a confirm or the stock shortfall is open: `app/(app)/kitchen/job-panel.tsx:152`
 - Audit, audit entry drawer, md or lg for bulk uploads: `app/(app)/audit/audit-drawer.tsx:53`
@@ -99,7 +99,7 @@ gen-docs writes the table from `EntityDrawerProps` in `components/app/entity-dra
   - Do: `<EntityDrawer onClose={onClose} title="Sale S-10482" overflow={<OverflowMenu items={[{ label: 'Void sale', destructive: true, onSelect: askToVoid }]} />}>{body}</EntityDrawer>`
 
 ### Content
-- `rule/entity-drawer-loading-title`: When the record has not loaded, the title reads "Loading {object}…", and when it failed it reads "{Object} unavailable", instead of an empty title or the record id, because the title is the dialog's accessible name and is all a screen reader hears on open. Evidence: app 3/3 loading shells, `app/(app)/kitchen/job-form.tsx:95`, `app/(app)/kitchen/recipes.tsx:128`, `app/(app)/kitchen/job-panel.tsx:43`. Check: review.
+- `rule/entity-drawer-loading-title`: When the record has not loaded, the title reads "Loading {object}…", and when it failed it reads "{Object} unavailable", instead of an empty title or the record id, because the title is the dialog's accessible name and is all a screen reader hears on open. Evidence: app 3/3 loading shells, `app/(app)/kitchen/job-form.tsx:95`, `app/(app)/kitchen/recipes.tsx:135`, `app/(app)/kitchen/job-panel.tsx:43`. Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title="">{spinner}</EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} title={job.isError ? 'Job unavailable' : 'Loading job…'}>{body}</EntityDrawer>`
 

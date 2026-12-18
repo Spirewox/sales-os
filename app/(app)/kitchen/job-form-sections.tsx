@@ -171,6 +171,10 @@ export function CustomerFields({ input, set, kitchens, kitchenId, lockedHub }: {
   );
 }
 
+/** Why a Recipe still on the old price list can't be picked for a new job. */
+export const REBUILD_HINT = 'Needs rebuilding on Kitchen stock';
+const REBUILD_NOTE = 'needs rebuilding on Kitchen stock';
+
 function NoRecipes() {
   return (
     <EmptyState
@@ -201,6 +205,7 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
   const menu = input.menu ?? [];
   const per = MODE_LABELS[input.mode ?? 'packs'].per;
   const options = recipes.data ?? [];
+  const usable = options.filter((o) => !o.needs_rebuild);
   const update = (i: number, patch: Partial<(typeof menu)[number]>) => set({ menu: menu.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   return (
     <>
@@ -215,7 +220,12 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
               <div className="flex items-end gap-2">
                 <RowField index={i} noun="Dish" label="Dish" htmlFor={`dish-${i}`} className="min-w-0 flex-1">
                   <select id={`dish-${i}`} className={inputClass} value={m.recipe} onChange={(e) => update(i, { recipe: e.target.value })}>
-                    {options.map((o) => <option key={o._id} value={o._id}>{o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}</option>)}
+                    {options.map((o) => (
+                      // A job that already has the recipe keeps it; new picks wait until it is rebuilt.
+                      <option key={o._id} value={o._id} disabled={o.needs_rebuild && o._id !== m.recipe}>
+                        {o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}{o.needs_rebuild ? `, ${REBUILD_NOTE}` : ''}
+                      </option>
+                    ))}
                   </select>
                 </RowField>
                 <RowField index={i} noun="Dish" label={`Amount ${per}`} htmlFor={`per-${i}`} className="w-36 shrink-0">
@@ -224,11 +234,12 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
                 <button type="button" className={btnGhost} aria-label={`Remove dish ${i + 1}${r ? `, ${r.name}` : ''}`} onClick={() => set({ menu: menu.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></button>
               </div>
               {check && <p className="text-xs text-warning" aria-live="polite">{check}</p>}
+              {r?.needs_rebuild && <p className="text-xs text-muted-foreground">{REBUILD_HINT}. This job keeps it as it was.</p>}
             </div>
           );
         })}
       </div>
-      <button type="button" className={btnSecondary} disabled={!options.length} onClick={() => set({ menu: [...menu, { recipe: options[0]._id, per_unit: 1 }] })}><Plus size={14} aria-hidden /> Add dish</button>
+      <button type="button" className={btnSecondary} disabled={!usable.length} onClick={() => set({ menu: [...menu, { recipe: usable[0]._id, per_unit: 1 }] })}><Plus size={14} aria-hidden /> Add dish</button>
     </>
   );
 }
@@ -254,7 +265,9 @@ export function DishesFields({ input, set, canCosts }: { input: KitchenJobInput;
               }}
             >
               <option value="">Not linked</option>
-              {options.map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+              {options.map((o) => (
+                <option key={o._id} value={o._id} disabled={o.needs_rebuild && o._id !== b.recipe}>{o.name}{o.needs_rebuild ? `, ${REBUILD_NOTE}` : ''}</option>
+              ))}
             </select>
           </RowField>
           <RowField index={i} stacked noun="Item" label="Name on the bill" htmlFor={`desc-${i}`}><input id={`desc-${i}`} className={inputClass} value={b.desc} onChange={(e) => update(i, { desc: e.target.value })} maxLength={200} /></RowField>

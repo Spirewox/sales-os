@@ -22,7 +22,7 @@ Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:162`, search, filters, chips, Clear all, count, trailing.
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:104`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:217`, search, period, `more` from `CustomerMoreFilters`, count.
-- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:70`, search, count, trailing.
+- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:72`, search, count, trailing.
 - Suppliers: `app/(app)/suppliers/page.tsx:183`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:120`, search, filters, chips, Clear all.
 - Engagement, churn: `app/(app)/engagement/churn.tsx:126`, search, filters, one field in `more`.

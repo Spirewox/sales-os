@@ -27,7 +27,7 @@ Real uses, 43 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!comp
 - Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:151`, `app/(app)/inventory/requests-tab.tsx:168`
 - Suppliers list and a supplier's product performance (fixed 10 rows): `app/(app)/suppliers/page.tsx:234`, `app/(app)/suppliers/supplier-performance-tab.tsx:180`
 - Engagement tables with row actions: `app/(app)/engagement/feedback-table.tsx:90`, `app/(app)/engagement/enquiry-table.tsx:84`, `app/(app)/engagement/compensation-table.tsx:55`, `app/(app)/engagement/churn.tsx:163`
-- Kitchen: `app/(app)/kitchen/jobs.tsx:179` (server pages), `app/(app)/kitchen/ingredients.tsx:131`, `app/(app)/kitchen/recipes.tsx:87`, `components/kitchen-analytics-tab.tsx:124`
+- Kitchen: `app/(app)/kitchen/jobs.tsx:179` (server pages), `app/(app)/kitchen/ingredients.tsx:131`, `app/(app)/kitchen/recipes.tsx:94`, `components/kitchen-analytics-tab.tsx:124`
 - POS: `app/(app)/pos/overview.tsx:77`, `app/(app)/pos/tills.tsx:70`, `app/(app)/pos/transactions.tsx:98`, `app/(app)/pos/shifts-reviews.tsx:60`, `app/(app)/pos/shifts-reviews.tsx:100`, `components/live-pos-panel.tsx:55` (fixed page size)
 - Analytics tabs, rows from the Analytics page query: `app/(app)/analytics/customers-tab.tsx:152`, `app/(app)/analytics/sales-tab.tsx:217`, `app/(app)/analytics/credit-tab.tsx:127`, `app/(app)/analytics/inventory-tab.tsx:189`, `app/(app)/analytics/suppliers-tab.tsx:239`, `app/(app)/analytics/products-tab.tsx:132`, `app/(app)/analytics/products-tab.tsx:150`
 - Settings and audit: `app/(app)/settings/locations-section.tsx:128`, `app/(app)/settings/users-section.tsx:153`, `app/(app)/audit/page.tsx:219`

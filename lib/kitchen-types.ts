@@ -238,6 +238,11 @@ export interface KitchenRecipe {
   price_at_100_markup?: number | null;
   unpriced_ingredients?: string[];
   open_jobs?: number;
+  /**
+   * The price list is retired and a line still names an old price-list ingredient: the Recipe needs rebuilding
+   * on Kitchen stock before a new job can use it. Jobs that already have it carry on.
+   */
+  needs_rebuild?: boolean;
 }
 
 export interface KitchenDefaults {
