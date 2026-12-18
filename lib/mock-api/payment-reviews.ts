@@ -56,6 +56,23 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
         { id: 's2', part_id: 'p-t2', method: 'Transfer', amount_kobo: 100_000, reference: 'FT26352SPL2', note: null, has_photo: false, submitted_by_name: 'Bisi Ade', submitted_at: at(10), decision: null, decision_reason: null, decided_by_name: null, decided_at: null },
       ],
     },
+    // Offline mode phase 4: taken with the network down, ₦2,000 cash plus a card payment whose receipt photo is still on the till.
+    {
+      ...base, id: 'pr_seed_4', sale_ref: 'LEK-T1-0060', created_at: at(95), cashier_name: 'Bisi Ade', customer_name: null,
+      amount_due_kobo: 300_000, total_kobo: 500_000, due_kobo: 500_000, method: 'Card', reference: null, has_photo: false, state: 'waiting', submission_count: 1,
+      opened_at: at(8), updated_at: at(8), submitted_by: 'cashier-1', attempts: [],
+      offline: true, recorded_at: at(95), photo_pending: true,
+      lines: [{ name: 'Beef, boneless', unit: 'kg', qty: 1, unit_price_kobo: 500_000, discount_kobo: 0, line_total_kobo: 500_000 }],
+      parts: [
+        { id: 'p-off-cash', method: 'Cash', channel: 'manual', amount_kobo: 200_000, status: 'confirmed', reference: null, submission_id: null, confirmed_by_name: 'Bisi Ade', confirmed_at: at(95) },
+        { id: 'p-off-card', method: 'Card', channel: 'review', amount_kobo: 300_000, status: 'under_review', reference: null, submission_id: 's1', confirmed_by_name: null, confirmed_at: null },
+      ],
+      paid_kobo: 200_000, held_kobo: 300_000, remaining_kobo: 0,
+      submissions: [
+        { id: 's1', part_id: 'p-off-card', method: 'Card', amount_kobo: 300_000, reference: null, note: null, has_photo: false, offline: true, recorded_at: at(95), photo_pending: true,
+          submitted_by_name: 'Bisi Ade', submitted_at: at(8), decision: null, decision_reason: null, decided_by_name: null, decided_at: null },
+      ],
+    },
   ];
   const giveBack: ApiGiveBackRow[] = [{
     id: 'gb_seed_1', sale_ref: 'LEK-T2-0099', hub_name: hub?.name ?? 'Lekki', customer_name: 'Kunle Ade', cashier_name: 'Tayo Bello', total_kobo: 1_200_000, amount_kobo: 500_000,

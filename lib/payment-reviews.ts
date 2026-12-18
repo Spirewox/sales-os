@@ -47,6 +47,11 @@ export type PaymentReviewRow = {
   method: string | null;
   reference: string | null;
   hasPhoto: boolean;
+  /** Offline mode phase 4: the till took this payment with the network down, at recordedAt. */
+  offline: boolean;
+  recordedAt: string | null;
+  /** The till has a receipt photo for it that hasn't reached SalesOS yet. */
+  photoPending: boolean;
   state: PaymentReviewState;
   submissionCount: number;
   openedAt: string | null;
@@ -61,6 +66,10 @@ export type PaymentSubmission = {
   reference: string | null;
   note: string | null;
   hasPhoto: boolean;
+  /** Offline mode phase 4: taken with the network down, at recordedAt; photoPending while its photo is still on the till. */
+  offline: boolean;
+  recordedAt: string | null;
+  photoPending: boolean;
   submittedByName: string | null;
   submittedByMe: boolean;
   submittedAt: string | null;
@@ -145,6 +154,7 @@ export type ApiPaymentReviewRow = {
   cashier_name: Nullable<string>; customer_name: Nullable<string>; amount_due_kobo: number; method: Nullable<string>;
   reference: Nullable<string>; has_photo: boolean; state: PaymentReviewState; submission_count: number;
   opened_at: Nullable<string>; updated_at: Nullable<string>; error: Nullable<string>;
+  offline?: boolean; recorded_at?: Nullable<string>; photo_pending?: boolean;
 };
 
 export type ApiPaymentReview = ApiPaymentReviewRow & {
@@ -165,6 +175,7 @@ export type ApiPaymentReview = ApiPaymentReviewRow & {
     submitted_by_name: Nullable<string>; submitted_by_me?: boolean; submitted_at: Nullable<string>;
     decision: Nullable<'approved' | 'rejected' | 'cancelled'>; decision_reason: Nullable<string>; decided_by_name: Nullable<string>; decided_at: Nullable<string>;
     part_id?: Nullable<string>; can_decide?: boolean;
+    offline?: boolean; recorded_at?: Nullable<string>; photo_pending?: boolean;
   }[];
   lines: { name: string; unit: Nullable<string>; qty: number; unit_price_kobo: number; discount_kobo: number; line_total_kobo: number }[];
   attempts: {
@@ -188,6 +199,9 @@ export function mapPaymentReviewRow(r: ApiPaymentReviewRow): PaymentReviewRow {
     method: r.method ?? null,
     reference: r.reference ?? null,
     hasPhoto: !!r.has_photo,
+    offline: !!r.offline,
+    recordedAt: r.recorded_at ?? null,
+    photoPending: !!r.photo_pending,
     state: r.state,
     submissionCount: r.submission_count ?? 0,
     openedAt: r.opened_at ?? null,
@@ -212,6 +226,9 @@ export function mapPaymentReview(r: ApiPaymentReview): PaymentReview {
       reference: s.reference ?? null,
       note: s.note ?? null,
       hasPhoto: !!s.has_photo,
+      offline: !!s.offline,
+      recordedAt: s.recorded_at ?? null,
+      photoPending: !!s.photo_pending,
       submittedByName: s.submitted_by_name ?? null,
       submittedByMe: !!s.submitted_by_me,
       submittedAt: s.submitted_at ?? null,

@@ -20,7 +20,7 @@ const columns: Column<PaymentReviewRow>[] = [
     cell: (r) => (
       <span className="block min-w-0">
         <span className="font-mono text-xs">{r.saleRef}</span>
-        <span className="block text-xs font-normal text-muted-foreground">{r.customerName || 'Walk-in'}</span>
+        <span className="block text-xs font-normal text-muted-foreground">{r.customerName || 'Walk-in'}{r.offline && ' · Offline'}</span>
       </span>
     ),
   },
@@ -37,6 +37,7 @@ const columns: Column<PaymentReviewRow>[] = [
           {r.hasPhoto && <Camera size={14} aria-label="Receipt photo sent" className="text-muted-foreground" />}
         </span>
         <span className="block truncate font-mono text-xs text-muted-foreground">{r.reference || 'No reference'}</span>
+        {r.photoPending && <span className="block text-xs text-muted-foreground">Photo still on the till</span>}
       </span>
     ),
   },

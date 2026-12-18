@@ -138,9 +138,12 @@ function SubmissionDetails({ review, submission }: Readonly<{ review: PaymentRev
         <Row label="Reference">{submission.reference ? <CopyValue value={submission.reference} label="reference" /> : <span className="text-muted-foreground">None given</span>}</Row>
         {submission.note && <Row label="Cashier's note"><span className="font-normal">{submission.note}</span></Row>}
         <Row label="Sent by">{submission.submittedByName ?? '-'}{submission.submittedByMe ? ' (you)' : ''}</Row>
-        <Row label="Sent">{formatDateTime(submission.submittedAt)}</Row>
+        {submission.offline && <Row label="Taken offline">{formatDateTime(submission.recordedAt)}</Row>}
+        <Row label={submission.offline ? 'Reached SalesOS' : 'Sent'}>{formatDateTime(submission.submittedAt)}</Row>
       </dl>
-      {submission.hasPhoto ? <ReceiptPhoto reviewId={review.id} submission={submission} /> : <p className="text-sm text-muted-foreground">No receipt photo was sent.</p>}
+      {submission.hasPhoto
+        ? <ReceiptPhoto reviewId={review.id} submission={submission} />
+        : <p className="text-sm text-muted-foreground">{submission.photoPending ? 'The till took a receipt photo. It shows here once the till has sent it.' : 'No receipt photo was sent.'}</p>}
     </div>
   );
 }
@@ -197,7 +200,7 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
         onClose={onClose}
         width="lg"
         title={`Sale ${review.saleRef}`}
-        subtitle={[review.hubName, review.cashierName ? `Cashier ${review.cashierName}` : null, review.createdAt ? formatDateTime(review.createdAt) : null].filter(Boolean).join(' · ')}
+        subtitle={[review.offline ? 'Offline' : null, review.hubName, review.cashierName ? `Cashier ${review.cashierName}` : null, review.createdAt ? formatDateTime(review.createdAt) : null].filter(Boolean).join(' · ')}
         status={(
           <StatusBadge tone={reviewCheckoutStatus(review.state).tone}>
             {review.state === 'deciding' && <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
@@ -233,8 +236,10 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
             <h3 id="pr-reason" className={sectionTitle}>Why it is here</h3>
             <p>
               <span className="font-medium">Payment reconciliation.</span>{' '}
-              The till could not confirm this {review.method ? review.method.toLowerCase() : ''} payment itself. The customer has the goods and the stock is held.
-              Check that the money arrived, then approve, reject or cancel the sale.
+              {review.offline
+                ? <>The till took this {review.method ? review.method.toLowerCase() : ''} payment while it was offline{review.recordedAt ? ` on ${formatDateTime(review.recordedAt)}` : ''}, without any network check. The customer has the goods and the sale is recorded.</>
+                : <>The till could not confirm this {review.method ? review.method.toLowerCase() : ''} payment itself. The customer has the goods and the stock is held.</>}
+              {' '}Check that the money arrived, then approve, reject or cancel the sale.
             </p>
             {split && (
               <p className="text-muted-foreground">
@@ -431,6 +436,8 @@ function ReasonForm({ kind, review, submission, split, busy, onClose, onSubmit }
           ? (split
             ? 'Only this part goes back to the till. Money already taken still counts, the stock stays held, and the cashier collects this part again. The cashier sees your reason.'
             : 'The stock stays held and the till is asked to send the payment again. The cashier sees your reason.')
+          : review.offline
+            ? `This voids the sale and puts its stock back.${review.paidKobo > 0 ? ` ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it.` : ' The customer already took the goods, so record that loss separately.'} The cashier sees your reason.`
           : (review.paidKobo > 0
             ? `This releases the held stock and no sale is recorded. ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it. The cashier sees your reason.`
             : 'This releases the held stock and no sale is recorded. The customer already took the goods, so record that loss separately. The cashier sees your reason.')}
