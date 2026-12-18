@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, BarChart4, Truck } from 'lucide-react';
-import { InventoryItem, StockMovementType } from '@/types';
+import { InventoryItem, movementTypeLabel, StockMovementType } from '@/types';
 import { useProductSalesPerformance, useProductSuppliers, useStockLogs } from '@/hooks/use-queries';
 import { formatDate, formatMoney } from '@/lib/format';
 import { formatStockLogReference, formatStockQuantity } from '@/lib/format-carton-stock';
@@ -222,7 +222,7 @@ export function ActivityPanel({ item }: Readonly<{ item: InventoryItem }>) {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     {log.quantity > 0 ? <ArrowUpRight size={14} className="text-muted-foreground" aria-hidden /> : <ArrowDownRight size={14} className="text-muted-foreground" aria-hidden />}
-                    <span className="font-medium">{log.type.charAt(0) + log.type.slice(1).toLowerCase()}</span>
+                    <span className="font-medium">{movementTypeLabel(log.type)}</span>
                     {log.batchNumber && <span className="font-mono text-xs text-muted-foreground">{log.batchNumber}</span>}
                   </span>
                   <span className="font-semibold tabular-nums">{log.quantity > 0 ? '+' : ''}{formatStockQuantity(log.quantity, log.uom ?? item.unitOfMeasure)}{log.uom ? ` ${log.uom}` : ''}</span>

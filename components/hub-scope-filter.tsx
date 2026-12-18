@@ -5,6 +5,7 @@ import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import type { LocationType } from '@/types';
 import { FilterSelect } from '@/components/app';
 import { hubOptionLabel } from '@/lib/api-mappers';
+import { locationTypeLabel } from '@/lib/location-kinds';
 
 type HubScopeFilterProps = {
   scope: Pick<
@@ -27,12 +28,11 @@ export function LocationTypeTag({
   locationType?: LocationType | string | null;
   className?: string;
 }) {
-  const isRsp = locationType === 'rsp';
   return (
     <span
       className={`inline-flex items-center rounded-full border bg-muted px-1.5 text-xs font-medium leading-4 text-muted-foreground ${className}`.trim()}
     >
-      {isRsp ? 'RSP' : 'Hub'}
+      {locationTypeLabel(locationType)}
     </span>
   );
 }

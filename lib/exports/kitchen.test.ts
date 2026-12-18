@@ -16,7 +16,7 @@ describe('kitchenJobExportColumns', () => {
   });
   it('has the headers of the earlier export', () => {
     assert.deepEqual(kitchenJobExportColumns(true).map((c) => c.header), [
-      'Code', 'Created', 'Stage', 'Outlet', 'Customer', 'Phone', 'Channel', 'Service', 'Count', 'Due', 'Total', 'Paid', 'Balance', 'Cost', 'Profit', 'Margin %', 'Taken by', 'Cancel reason',
+      'Code', 'Created', 'Stage', 'Outlet', 'Customer', 'Phone', 'Channel', 'Service', 'Count', 'Due', 'Total', 'Paid', 'Balance', 'Cost', 'Profit', 'Margin %', 'Taken by', 'Cancel reason', 'Void reason',
     ]);
   });
   it('writes Lagos times, the balance and margin as a number', () => {

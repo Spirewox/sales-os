@@ -12,6 +12,7 @@ import { AppearanceSection } from './appearance-section';
 import { UsersSection } from './users-section';
 import { LocationsSection } from './locations-section';
 import { RolesSection } from './roles-section';
+import { UnitsSection } from './units-section';
 
 export default function SettingsPage() {
   return (
@@ -37,6 +38,7 @@ const SECTIONS: Record<SettingsSectionId, () => ReactNode> = {
   alerts: () => <AlertsSection />,
   users: () => <UsersSection />,
   locations: () => <LocationsSection />,
+  units: () => <UnitsSection />,
   roles: () => <RolesSection />,
 };
 

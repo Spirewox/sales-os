@@ -52,6 +52,7 @@ import {
 } from '@/types';
 import { mapCreditCustomerSummary } from '@/lib/credit-mappers';
 import { primaryFirstIds } from '@/lib/user-locations';
+import { locationTypeLabel } from '@/lib/location-kinds';
 
 export function toDateStr(value: string | Date | undefined | null): string {
   if (!value) return '';
@@ -101,7 +102,7 @@ export function hubOptionLabel(
   hub: Pick<Hub, 'name' | 'locationType' | 'code'> | { name: string; locationType?: string; code?: string },
   extras?: string,
 ): string {
-  const typeLabel = hub.locationType === 'rsp' ? 'RSP' : 'Hub';
+  const typeLabel = locationTypeLabel(hub.locationType);
   const codePart = hub.code ? ` · ${hub.code}` : '';
   const base = `${hub.name} (${typeLabel}${codePart})`;
   return extras ? `${base} ${extras}` : base;
@@ -188,7 +189,7 @@ export function mapHub(h: ApiHub): Hub {
     managerName: hubManager?.full_name ?? h.manager_name,
     isActive: h.is_active !== false,
     createdDate: toDateStr(h.createdAt) || new Date().toISOString().split('T')[0],
-    locationType: h.location_type === 'rsp' ? 'rsp' : 'hub',
+    locationType: h.location_type === 'rsp' || h.location_type === 'kitchen' ? h.location_type : 'hub',
     parentHubId:
       parentHub?._id ??
       (typeof h.parent_hub === 'string' ? h.parent_hub : undefined),
@@ -339,6 +340,9 @@ export function mapInventoryItem(p: ApiProduct, hubMap?: Record<string, string>)
     lastPurchasePrice: p.last_purchase_price,
     priceHistory: p.price_history,
     isExpensed: p.is_expensed === true,
+    kitchenOnly: p.kitchen_only === true,
+    sizeQty: p.size_qty,
+    sizeUnit: p.size_unit,
     expenseMode: p.expense_mode,
     expenseValue: p.expense_value,
     expenseCountUnit: p.expense_count_unit,

@@ -141,7 +141,7 @@ export interface ApiHub {
   manager_name?: string;
   is_active?: boolean;
   createdAt?: string;
-  location_type?: 'hub' | 'rsp';
+  location_type?: 'hub' | 'rsp' | 'kitchen';
   parent_hub?: string | { _id: string; hub_name?: string } | null;
   parent_hub_name?: string;
   child_rsp_count?: number;
@@ -330,6 +330,9 @@ export interface ApiProduct {
   last_purchase_price?: number;
   price_history?: { date: string; cost: number; price: number }[];
   is_expensed?: boolean;
+  kitchen_only?: boolean;
+  size_qty?: number;
+  size_unit?: string;
   expense_mode?: 'percent' | 'count';
   expense_value?: number;
   expense_count_unit?: 'carton' | 'kg';

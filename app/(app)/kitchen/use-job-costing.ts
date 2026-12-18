@@ -16,13 +16,13 @@ export function previewBillLines(input: KitchenJobInput, costing: Pick<CostingRe
   return [{ desc: input.title?.trim() || words[input.mode ?? 'packs'], qty: costing.count, unit_price: costing.price_per_unit }];
 }
 
-export function catalogFrom(recipes: KitchenRecipe[], ingredients: { _id: string; name: string; pack_qty: number; pack_price: number; unit: string; from_fudfarmer_stock: boolean; retail_per_unit: number | null }[]): CostingCatalog {
+export function catalogFrom(recipes: KitchenRecipe[], ingredients: { _id: string; name: string; pack_qty: number; pack_price: number; unit: string }[]): CostingCatalog {
   return {
-    ingredients: Object.fromEntries(ingredients.map((i) => [String(i._id), { id: String(i._id), name: i.name, pack_qty: i.pack_qty, pack_price: i.pack_price, unit: i.unit, from_fudfarmer_stock: i.from_fudfarmer_stock, retail_per_unit: i.retail_per_unit }])),
+    ingredients: Object.fromEntries(ingredients.map((i) => [String(i._id), { id: String(i._id), name: i.name, pack_qty: i.pack_qty, pack_price: i.pack_price, unit: i.unit }])),
     recipes: Object.fromEntries(
       recipes.map((r) => [
         String(r._id),
-        { id: String(r._id), name: r.name, yield_qty: r.yield_qty, yield_unit: r.yield_unit, lines: r.lines.map((l) => ({ ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient._id, qty: l.qty })) },
+        { id: String(r._id), name: r.name, yield_qty: r.yield_qty, yield_unit: r.yield_unit, lines: r.lines.filter((l) => l.ingredient).map((l) => ({ ingredient: typeof l.ingredient === 'string' ? l.ingredient : l.ingredient!._id, qty: l.qty })) },
       ]),
     ),
   };
@@ -37,10 +37,15 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
   const ingredients = useKitchenIngredients({}, { enabled: opts.canCosts });
   const settings = useKitchenSettings(opts.hubId, { enabled: opts.canCosts });
   const preview = useKitchenPreview();
+  // Recipes on Kitchen stock are costed from the Kitchen's stock on the server, so the browser engine
+  // (which knows only the old price list) is used only while every recipe is still on that list.
+  // Packaging lines are stock items too, so a job with any is costed on the server.
+  const stockCosted = !!recipes.data?.some((r) => r.lines.some((l) => !l.ingredient)) || !!input.packaging?.length;
+  const browserCosting = opts.canCosts && !stockCosted;
   const [serverResult, setServerResult] = useState<{ costing: Partial<CostingResult>; total: number; bill: KitchenBillLine[] } | null>(null);
 
   const local = useMemo(() => {
-    if (!opts.canCosts || !recipes.data || !ingredients.data || !settings.data?.running_costs) return null;
+    if (!browserCosting || !recipes.data || !ingredients.data || !settings.data?.running_costs) return null;
     const d = settings.data.defaults;
     const costingSettings: CostingSettings = {
       markup_packs: d.markup_packs,
@@ -48,9 +53,7 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
       markup_trays: d.markup_trays,
       food_cost_pct: d.food_cost_pct,
       round_to: d.round_to,
-      buffer_pct: d.buffer_pct,
       service_charge_pct: d.service_charge_pct,
-      protein_basis: d.protein_basis,
       min_profit_job: d.min_profit_job,
     };
     const dishes = input.custom_bill && !input.menu?.length ? (input.bill_lines ?? []).filter((b) => b.recipe) : [];
@@ -73,12 +76,12 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
     );
     const bill = previewBillLines(input, result);
     return { costing: result, bill, total: Math.round(bill.reduce((s, b) => s + b.qty * b.unit_price, 0) * 100) / 100 };
-  }, [opts.canCosts, recipes.data, ingredients.data, settings.data, input]);
+  }, [browserCosting, recipes.data, ingredients.data, settings.data, input]);
 
   const key = JSON.stringify({ ...input, hub_id: opts.hubId });
   const { mutate } = preview;
   useEffect(() => {
-    if (local || opts.canCosts) return;
+    if (local || browserCosting || (opts.canCosts && !recipes.data)) return;
     const t = setTimeout(() => {
       mutate(
         { ...JSON.parse(key) },
@@ -86,7 +89,7 @@ export function useJobCosting(input: KitchenJobInput, opts: { canCosts: boolean;
       );
     }, 400);
     return () => clearTimeout(t);
-  }, [key, local, opts.canCosts, mutate]);
+  }, [key, local, browserCosting, opts.canCosts, recipes.data, mutate]);
 
   if (local) return { costing: local.costing as Partial<CostingResult>, bill: local.bill, total: local.total, loading: false, source: 'local' as const };
   return {

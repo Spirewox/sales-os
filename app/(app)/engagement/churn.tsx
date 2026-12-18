@@ -9,7 +9,7 @@ import {
 } from '@/components/app';
 import { FilterSelect } from '@/components/filter-select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { useHasOutlet, useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useCustomer, useCustomerEngagement, type EngagementCustomer } from '@/hooks/use-queries';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -29,6 +29,7 @@ const parseActivity = (v: string | null): ChurnActivity => (v === 'At Risk' || v
 export default function Churn() {
   const router = useRouter();
   const { can } = usePermissions();
+  const hasOutlet = useHasOutlet();
   const hubScope = useHubScopeFilter();
   const { get, set } = useUrlState();
   // ?activity= is linked from the customer drawer ("At Risk" / "Dormant").
@@ -79,7 +80,8 @@ export default function Churn() {
   }
 
   const loading = isFetching && !data;
-  const canSell = can('sales.create');
+  // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
+  const canSell = can('sales.create') && hasOutlet;
   const canLog = can('interactions.view') && can('interactions.create');
 
   const chips: FilterChip[] = [

@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { InventoryItem } from '@/types';
-import { useHubs, useProductBatches, useTransferStock } from '@/hooks/use-queries';
+import { useHubs, useProductBatches, useRequestSources, useTransferStock } from '@/hooks/use-queries';
+import { useActiveKitchens } from '@/hooks/use-kitchen';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
@@ -28,13 +29,21 @@ export function TransferForm({ product, onClose, requestConfirm }: Readonly<{
   const transferBatchNumber =
     pickedBatch && transferBatches.some((b) => b.batchNumber === pickedBatch) ? pickedBatch : transferBatches[0]?.batchNumber ?? '';
 
-  const transferDestinations = useMemo(
-    () =>
-      hubs
-        .filter((h) => h.isActive && h.id !== product.hubId)
-        .map((h) => ({ key: `hub:${h.id}`, id: h.id, kind: 'hub' as const, label: hubOptionLabel(h) })),
-    [hubs, product.hubId],
-  );
+  // Stock can go to any active location, not only the ones this user works at: every Outlet
+  // (the request-sources list) and every Kitchen, plus the user's own locations.
+  const { data: outlets = [] } = useRequestSources();
+  const { data: kitchens = [] } = useActiveKitchens();
+  const transferDestinations = useMemo(() => {
+    const all = new Map<string, { id: string; name: string; locationType?: string; code?: string }>();
+    for (const h of hubs) if (h.isActive) all.set(h.id, h);
+    for (const h of outlets) all.set(h.id, h);
+    for (const k of kitchens) all.set(k.id, { id: k.id, name: k.name, locationType: 'kitchen', code: k.code ?? undefined });
+    return [...all.values()]
+      // A Kitchen-only item can only go to another Kitchen; returns to an Outlet are for shared goods.
+      .filter((h) => h.id !== product.hubId && (!product.kitchenOnly || h.locationType === 'kitchen'))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((h) => ({ key: `hub:${h.id}`, id: h.id, kind: 'hub' as const, label: hubOptionLabel(h) }));
+  }, [hubs, outlets, kitchens, product.hubId, product.kitchenOnly]);
   const selectedTransferBatch = transferBatches.find((b) => b.batchNumber === transferBatchNumber);
 
   const handleTransfer = () => {

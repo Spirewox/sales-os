@@ -51,3 +51,8 @@ packages/ui/*.tgz
 
 # Migration run screenshots: large, and baselines/MANIFEST.sha256 records their hashes
 .migration/*/baselines/before/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

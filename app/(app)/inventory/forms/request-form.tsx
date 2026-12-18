@@ -4,9 +4,11 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useDataScope } from '@/hooks/use-data-scope';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
-import { useCreateInventoryRequest, useHubs, useInventory } from '@/hooks/use-queries';
+import { useCreateInventoryRequest, useHubs, useRequestSourceProducts, useRequestSources } from '@/hooks/use-queries';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { isVolumeUom, volumeConversionPreview, volumeUnitOptions } from '@/lib/volume-units';
+import { unitsFor } from '@/lib/unit-conversion';
+import { useUnitDefs } from '@/hooks/use-units';
 import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import { isCartonsUom } from '../inventory-utils';
@@ -26,11 +28,13 @@ export function RequestForm({ onClose }: Readonly<{ onClose: () => void }>) {
 
   const [requestingLocation, setRequestingLocation] = useState(() => viewingId ?? scopeHubId ?? ownLocations[0]?.id ?? '');
   const effectiveRequesting = requestingLocation || scopeHubId || activeHubs[0]?.id || '';
+  // Any active Outlet can be asked, including ones outside the user's own locations.
+  const { data: sources = [] } = useRequestSources();
   const suggestedHub = useMemo(() => {
     const loc = hubs.find((h) => h.id === effectiveRequesting);
     if (loc?.parentHubId) return loc.parentHubId;
-    return activeHubs.find((h) => h.locationType === 'hub')?.id ?? activeHubs[0]?.id ?? '';
-  }, [hubs, effectiveRequesting, activeHubs]);
+    return sources.find((h) => h.locationType === 'hub' && h.id !== effectiveRequesting)?.id ?? '';
+  }, [hubs, effectiveRequesting, sources]);
   const [pickedFulfilling, setPickedFulfilling] = useState<string | null>(null);
   const fulfillingHub = pickedFulfilling ?? (suggestedHub !== effectiveRequesting ? suggestedHub : '');
   const [productId, setProductId] = useState('');
@@ -38,18 +42,20 @@ export function RequestForm({ onClose }: Readonly<{ onClose: () => void }>) {
   const [requestUom, setRequestUom] = useState('');
   const [notes, setNotes] = useState('');
 
-  const fulfillingLocations = useMemo(() => activeHubs.filter((h) => h.id !== effectiveRequesting), [activeHubs, effectiveRequesting]);
-  const { data: fulfillingInventory = [] } = useInventory({ hub_id: fulfillingHub || undefined });
+  // Requests are fulfilled by Outlets only (a Kitchen requests, it never fulfils); the requesting side may be a Kitchen.
+  const fulfillingLocations = useMemo(() => sources.filter((h) => h.id !== effectiveRequesting), [sources, effectiveRequesting]);
+  const { data: fulfillingInventory = [] } = useRequestSourceProducts(fulfillingHub || undefined);
   const selectedProduct = useMemo(() => fulfillingInventory.find((p) => p.id === productId), [fulfillingInventory, productId]);
   const isCartonProduct = isCartonsUom(selectedProduct?.unitOfMeasure);
+  const unitDefs = useUnitDefs();
   const cartonWeight = selectedProduct?.cartonWeight;
 
   const unitOptions = useMemo(() => {
     if (!selectedProduct) return [];
     if (isCartonProduct) return ['Carton', 'Kg'];
     if (isVolumeUom(selectedProduct.unitOfMeasure)) return volumeUnitOptions(selectedProduct.unitOfMeasure);
-    return [selectedProduct.unitOfMeasure || 'Units'];
-  }, [selectedProduct, isCartonProduct]);
+    return unitsFor({ name: selectedProduct.name, unit_of_measure: selectedProduct.unitOfMeasure, size_qty: selectedProduct.sizeQty, size_unit: selectedProduct.sizeUnit }, unitDefs);
+  }, [selectedProduct, isCartonProduct, unitDefs]);
 
   const conversionPreview = useMemo(() => {
     if (!selectedProduct || !(quantity > 0)) return null;

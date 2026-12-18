@@ -261,7 +261,10 @@ export function PurchaseForm({ items, initial, onClose, requestConfirm, supplier
             </div>
           </FormSection>
 
-          <FormSection title="Cost and price" description="Selling price changes apply to every batch of this product when you confirm.">
+          <FormSection
+            title={product.kitchenOnly ? 'Cost' : 'Cost and price'}
+            description={product.kitchenOnly ? 'A Kitchen-only item is never sold, so it has no selling price.' : 'Selling price changes apply to every batch of this product when you confirm.'}
+          >
             <div className="grid grid-cols-2 gap-3">
               <FormField label={cartonPricing ? 'Carton cost (₦)' : 'Unit cost (₦)'} htmlFor="purchase-cost" hint={cartonPricing ? 'Cost per carton.' : undefined}>
                 <input
@@ -277,7 +280,7 @@ export function PurchaseForm({ items, initial, onClose, requestConfirm, supplier
                   className={fieldClass}
                 />
               </FormField>
-              <FormField label={cartonPricing ? 'Selling price per Kg (₦)' : 'Selling price (₦)'} htmlFor="purchase-price">
+              {!product.kitchenOnly && <FormField label={cartonPricing ? 'Selling price per Kg (₦)' : 'Selling price (₦)'} htmlFor="purchase-price">
                 <input
                   id="purchase-price"
                   type="number"
@@ -291,7 +294,7 @@ export function PurchaseForm({ items, initial, onClose, requestConfirm, supplier
                   }}
                   className={fieldClass}
                 />
-              </FormField>
+              </FormField>}
               {cartonPricing && (
                 <>
                   <FormField label="Carton selling price (₦)" htmlFor="purchase-carton-price" required>

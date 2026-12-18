@@ -11,6 +11,7 @@ import type { CreditCustomerSummary } from '@/types/credits';
 import { isHistoricalDate } from '@/lib/historical-date';
 import { defaultVolumeUnit, isVolumeUom, type SaleFormUnit, volumeUnitOptions, volumeUnitPrice } from '@/lib/volume-units';
 import { catalogBatchPriceError, creditWarningText, fmt, getAmountPaidForMode } from './sales-utils';
+import { outletsOnly } from '@/lib/location-kinds';
 
 export const MEAL_PRODUCT_ID = '__meal__';
 
@@ -45,7 +46,9 @@ type Args = {
 /** State, validation and submit for Record sale (one item line: the create API takes a single `item`). */
 export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSummary, sales, onSaved }: Args) {
   const createSale = useCreateSale();
-  const activeHubs = hubs.filter((h) => h.isActive);
+  // Manual sale location is an Outlet-only picker: a Kitchen sells through its Kitchen jobs.
+  const activeHubs = outletsOnly(hubs.filter((h) => h.isActive));
+  const outletChoices = outletsOnly(hubScope.activeHubs);
 
   const [newSale, setNewSale] = useState<Partial<Sale>>(blankSale);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -71,7 +74,8 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
   const customerId = newSale.customerId !== undefined ? newSale.customerId : (presetCustomerId ?? '');
 
   // Hub defaults to the app-wide location, then the user's default hub.
-  const selectedHub = pickedHub ?? (hubScope.filterHub !== 'All' ? hubScope.filterHub : hubScope.defaultHubName) ?? '';
+  const wantedHub = pickedHub ?? (hubScope.filterHub !== 'All' ? hubScope.filterHub : hubScope.defaultHubName) ?? '';
+  const selectedHub = pickedHub || outletChoices.some((h) => h.name === wantedHub) ? wantedHub : (outletChoices[0]?.name ?? '');
   const resolveHubId = (hubName: string) => (activeHubs.find((h) => h.name === hubName) ?? hubs.find((h) => h.name === hubName))?.id;
   const selectedHubId = resolveHubId(selectedHub);
 
@@ -335,7 +339,7 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
   return {
     newSale, setNewSale, touched, setTouched, validationErrors, firstError,
     customerId, setCustomerId, customers, customersFetching, setCustomerSearch, selectedCustomer, customerCredit,
-    selectedHub, setHub, activeHubs: hubScope.activeHubs,
+    selectedHub, setHub, activeHubs: outletChoices,
     inventory, selectedProductId, handleProductChange, selectedInventoryItem, isMealSale, isCartonProduct, isVolumeProduct,
     listUnitPriceForSale, quantity, handleQuantityChange, saleUnit, handleSaleUnitChange, saleWeightKg, handleSaleWeightChange,
     productDetailsText, setProductDetailsText, isHistoricalSale, repriced,

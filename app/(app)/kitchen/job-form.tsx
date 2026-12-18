@@ -1,32 +1,26 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { PanelSkeleton } from '@/components/ui/loading-skeletons';
 import { EntityDrawer, FormSection, FormSheet } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
-import { useCreateKitchenJob, useKitchenJob, useKitchenJobAction, useUpdateKitchenJob } from '@/hooks/use-kitchen';
+import { useActiveKitchens, useCreateKitchenJob, useKitchenJob, useKitchenJobAction, useKitchenStockItems, useUpdateKitchenJob } from '@/hooks/use-kitchen';
 import type { KitchenMode } from '@/lib/kitchen-costing';
 import { isEditableStage, MODE_LABELS, type KitchenJob, type KitchenJobInput, type KitchenLabourLine, type KitchenOverheadLine } from '@/lib/kitchen-types';
 import { btnGhost, btnSecondary } from './kitchen-ui';
 import { useJobCosting } from './use-job-costing';
-import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MAX_PER_UNIT, MenuFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
+import { BillPreview, CostingWarnings, CostsFields, CustomerFields, DishesFields, MAX_PER_UNIT, MenuFields, PACKAGING_CATEGORY, PackagingFields, PriceFields, ServiceFields, TicketLine } from './job-form-sections';
 
 export type JobFormMode = 'new' | 'quick' | 'edit';
 
+/** Typed-in job costs by service. Packaging is no longer typed in: it is packaging lines from stock. */
 export function defaultOverheads(mode: KitchenMode): KitchenOverheadLine[] {
   if (mode === 'chef') return [{ name: 'Transport (to & fro)', qty: 2, unit_cost: 0, per: 'job' }];
   const o: KitchenOverheadLine[] = [{ name: 'Market run / transport', qty: 1, unit_cost: 0, per: 'job' }];
-  if (mode === 'packs' || mode === 'trays') {
-    o.unshift(
-      { name: mode === 'packs' ? 'Takeaway pack' : 'Tray / bowl', qty: 1, unit_cost: 0, per: 'unit' },
-      { name: 'Branded sticker', qty: 1, unit_cost: 0, per: 'unit' },
-      { name: 'Serviette & cutlery', qty: 1, unit_cost: 0, per: 'unit' },
-    );
-  }
   if (mode === 'packs') o.push({ name: 'Delivery', qty: 1, unit_cost: 0, per: 'job' });
-  if (mode === 'buffet') o.push({ name: 'Serviettes & toothpicks', qty: 1, unit_cost: 0, per: 'unit' }, { name: 'Fuel burner / chafing fuel', qty: 1, unit_cost: 0, per: 'job' });
+  if (mode === 'buffet') o.push({ name: 'Fuel burner / chafing fuel', qty: 1, unit_cost: 0, per: 'job' });
   return o;
 }
 
@@ -54,6 +48,7 @@ function blankInput(mode: JobFormMode, hubId?: string): KitchenJobInput {
     due_at: (mode === 'quick' ? new Date(Date.now() + 36e5) : due).toISOString(),
     notes: '',
     menu: [],
+    packaging: [],
     overheads: mode === 'quick' ? [] : defaultOverheads(service),
     labour: mode === 'quick' ? [] : defaultLabour(service),
     include_running_costs: mode !== 'quick',
@@ -81,6 +76,7 @@ function fromJob(job: KitchenJob): KitchenJobInput {
     notes: job.notes,
     menu: job.menu.map((m) => ({ recipe: String(m.recipe), per_unit: m.per_unit })),
     overheads: job.overheads,
+    packaging: (job.packaging ?? []).map((p) => ({ item: String(p.item), name: p.name, unit: p.unit, qty: p.qty, per: p.per })),
     labour: job.labour,
     include_running_costs: job.include_running_costs,
     ops_days: job.ops_days,
@@ -110,11 +106,24 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const quick = mode === 'quick' || (mode === 'edit' && !!job?.custom_bill && !job.menu.length);
   // In the kitchen or ready: the menu and prices are locked, but customer and delivery details can still change.
   const detailsOnly = mode === 'edit' && !!job && !isEditableStage(job.stage);
-  const [input, setInput] = useState<KitchenJobInput>(() => (job ? fromJob(job) : blankInput(mode, hubScope.defaultHubId)));
+  const [input, setInput] = useState<KitchenJobInput>(() => (job ? fromJob(job) : blankInput(mode)));
+  // A job's location is a Kitchen: any active one, wherever the order is taken. Default to the user's own
+  // Kitchen, or the only one there is.
+  const kitchens = useActiveKitchens({ enabled: !job }).data ?? [];
+  const defaultKitchenId = kitchens.find((k) => k.id === hubScope.defaultHubId)?.id ?? (kitchens.length === 1 ? kitchens[0].id : undefined);
   const [touchedCosts, setTouchedCosts] = useState(!!job);
-  // Hubs can load after the form opens, so fall back to the default outlet at use time.
-  const hubId = job ? (typeof job.hub === 'string' ? job.hub : job.hub._id) : input.hub_id || hubScope.defaultHubId;
+  // Kitchens can load after the form opens, so fall back to the default Kitchen at use time.
+  const hubId = job ? (typeof job.hub === 'string' ? job.hub : job.hub._id) : input.hub_id || defaultKitchenId;
   const noOutlet = !job && !hubId;
+
+  // A packs job uses one pack per pack: start a new one with the Kitchen's first packaging item.
+  const stockItems = useKitchenStockItems(hubId, { enabled: mode === 'new' }).data;
+  const [touchedPackaging, setTouchedPackaging] = useState(mode !== 'new');
+  useEffect(() => {
+    if (touchedPackaging || input.mode !== 'packs' || input.packaging?.length) return;
+    const pack = stockItems?.find((i) => i.category === PACKAGING_CATEGORY);
+    if (pack) setInput((prev) => ({ ...prev, packaging: [{ item: pack.id, qty: 1, per: 'unit' }] }));
+  }, [touchedPackaging, input.mode, input.packaging?.length, stockItems]);
 
   const set = (patch: Partial<KitchenJobInput>) => setInput((prev) => ({ ...prev, ...patch }));
   const setMode = (m: KitchenMode) =>
@@ -142,6 +151,7 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
     // "Add labour" and "Add cost" start a blank row; one left blank is dropped, not sent (the API needs a role or name).
     if (input.overheads) out.overheads = input.overheads.filter((o) => o.name?.trim());
     if (input.labour) out.labour = input.labour.filter((l) => l.role?.trim());
+    if (input.packaging) out.packaging = input.packaging.filter((p) => p.item).map((p) => ({ item: p.item, qty: p.qty, per: p.per }));
     if (!canCosts) {
       // Without cost access the API keeps stored unit costs and rates; never send blanks over them.
       out.overheads = out.overheads?.map((o) => ({ name: o.name, qty: o.qty, per: o.per }));
@@ -155,7 +165,7 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
   const confirmBlocker = tooMuch
     ? `Each dish can have up to ${MAX_PER_UNIT.toLocaleString('en-NG')} ${MODE_LABELS[input.mode ?? 'packs'].per}. Check the amounts.`
     : noOutlet
-    ? 'Add an outlet (Settings › Hubs) before taking kitchen jobs.'
+    ? kitchens.length ? 'Choose the Kitchen for this job.' : 'There is no active Kitchen yet. An admin can add one in Settings › Locations.'
     : !(ticket.total > 0) ? 'Add a menu or dishes with a price first.' : !input.customer_name?.trim() && !input.customer_id ? 'Add the customer first.' : null;
 
   const save = async (then: 'draft' | 'quote' | 'confirm') => {
@@ -226,7 +236,7 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
       )}
 
       <FormSection title={quick || detailsOnly ? 'Customer and delivery' : 'Customer'}>
-        <CustomerFields input={input} set={set} hubScope={hubScope} lockedHub={!!job} />
+        <CustomerFields input={input} set={set} kitchens={kitchens} kitchenId={hubId} lockedHub={!!job} />
       </FormSection>
 
       {!detailsOnly && (quick ? (
@@ -239,8 +249,14 @@ function JobFormInner({ mode, job, hubScope, onClose, onSaved }: { mode: JobForm
         </FormSection>
       ))}
 
+      {!detailsOnly && !quick && (
+        <FormSection title="Packaging" optional description={`Packs, bowls or foil from the Kitchen's stock, used up when cooking starts. Quantities are in each item's stock unit.`}>
+          <PackagingFields input={input} set={(p) => { setTouchedPackaging(true); set(p); }} kitchenId={hubId} />
+        </FormSection>
+      )}
+
       {!detailsOnly && !quick && canCosts && (
-        <FormSection title="Packaging and costs" optional description="Defaults for the service are filled in. Add unit costs to price the job fully.">
+        <FormSection title="Other costs" optional description="Defaults for the service are filled in. Add unit costs to price the job fully.">
           <CostsFields input={input} set={(p) => { setTouchedCosts(true); set(p); }} />
         </FormSection>
       )}

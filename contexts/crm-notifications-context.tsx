@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { AlarmClock, Bell, BellRing, CheckCheck, ChefHat, FileCheck2, FileDown, Hourglass, Settings2, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
+import { AlarmClock, Bell, BellRing, CheckCheck, ChefHat, FileCheck2, FileDown, Hourglass, PackageMinus, Settings2, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
 import { axiosGet, axiosPost } from '@/lib/api';
 import { HAS_API, REAL_API } from '@/lib/require-api';
 import { cn } from '@/lib/utils';
@@ -164,6 +164,7 @@ const TYPE_STYLE: Record<string, { icon: LucideIcon; tone: string }> = {
   overdue: { icon: TriangleAlert, tone: 'bg-destructive/15 text-destructive' },
   quote_confirmed: { icon: FileCheck2, tone: 'bg-primary/10 text-primary' },
   completed_with_balance: { icon: Wallet, tone: 'bg-sky-500/15 text-sky-600 dark:text-sky-400' },
+  low_stock: { icon: PackageMinus, tone: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
   bulk_job: { icon: FileDown, tone: 'bg-muted text-muted-foreground' },
 };
 

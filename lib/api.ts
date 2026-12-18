@@ -18,6 +18,14 @@ const TIMEOUT_MESSAGE = 'Sales OS took too long to respond. Check your connectio
 /** The same for uploads, where a smaller file is a real way out. */
 const UPLOAD_TIMEOUT_MESSAGE = 'The upload took too long. Check your connection, or try a smaller file.';
 
+/** An error from the API that keeps the response body, for callers that need more than the message. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number, readonly data?: unknown) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 /** Prefer Nest `message` (string or validation array); fall back for timeouts/network. */
 function axiosErrorMessage(error: AxiosError, fallback = 'An error occurred', timeoutMessage = TIMEOUT_MESSAGE): string {
   const data = error.response?.data as { message?: string | string[] } | string | undefined;
@@ -74,7 +82,7 @@ export const axiosPost = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error));
+      throw new ApiError(axiosErrorMessage(error), error.response?.status, error.response?.data);
     }
     throw error;
   }

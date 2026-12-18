@@ -18,6 +18,7 @@ import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 
 import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
+import { outletsOnly } from '@/lib/location-kinds';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
 import { PAYMENT_CHANNEL_LABEL, type SalePayment } from '@/lib/sale-payments';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -297,7 +298,7 @@ function OverviewTab({
               onChange={(e) => setEditForm({ ...editForm, hubName: e.target.value })}
               className="h-8 rounded-md border bg-background px-2 text-sm"
             >
-              {activeHubs.map((h) => (
+              {outletsOnly(activeHubs).map((h) => (
                 <option key={h.id} value={h.name}>{hubOptionLabel(h)}</option>
               ))}
             </select>
