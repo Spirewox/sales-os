@@ -3,8 +3,10 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { StatusBadge, type Tone } from '@/components/app';
+import { Button } from '@/components/ui/button';
+import { ModalDialog } from '@/components/ui/modal-dialog';
 import { cn } from '@/lib/utils';
-import { formatMoneyInput, parseMoney, paymentState, STAGE_LABELS, type KitchenJob, type KitchenStage } from '@/lib/kitchen-types';
+import { formatMoneyInput, parseMoney, paymentState, STAGE_LABELS, type KitchenJob, type KitchenStage, type KitchenStockShortfall } from '@/lib/kitchen-types';
 
 export const btnPrimary = 'inline-flex items-center justify-center gap-1.5 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 disabled:opacity-50 disabled:pointer-events-none';
 export const btnSecondary = 'inline-flex items-center justify-center gap-1.5 rounded-md text-sm font-medium border bg-card hover:bg-muted h-9 px-4 disabled:opacity-50 disabled:pointer-events-none';
@@ -159,3 +161,44 @@ export function RowField({ index, noun, label, htmlFor, children, stacked = fals
   );
 }
 
+
+/**
+ * Why cooking couldn't start: each item short, with what the job needs and what the Kitchen has.
+ * A dialog, not a toast, so the list stays up while the cook requests, buys or corrects stock.
+ */
+export function ShortfallDialog({ code, shortfall, onClose }: { code: string; shortfall: KitchenStockShortfall[]; onClose: () => void }) {
+  const fmt = (n: number) => n.toLocaleString('en-NG', { maximumFractionDigits: 3 });
+  return (
+    <ModalDialog onClose={onClose} labelledBy="shortfall-title">
+      <div className="relative z-10 w-full max-w-md rounded-xl border bg-card p-6 shadow-lg">
+        <h2 id="shortfall-title" className="flex items-center gap-2 text-base font-semibold">
+          <AlertTriangle size={16} className="text-warning" aria-hidden /> Not enough stock to start cooking
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">{code} stays accepted and nothing was taken from stock. Request, buy or correct these items, then start cooking again.</p>
+        <div className="mt-4 overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/30 text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3 py-2 text-left font-medium">Item</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Needed</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">On hand</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {shortfall.map((s) => (
+                <tr key={s.item}>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">{s.item}</th>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{fmt(s.needed)} {s.unit}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{fmt(s.on_hand)} {s.unit}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-6 flex justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
+        </div>
+      </div>
+    </ModalDialog>
+  );
+}

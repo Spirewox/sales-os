@@ -44,6 +44,12 @@ export const MODE_LABELS: Record<KitchenMode, { label: string; unit: string; per
 
 export interface KitchenMenuLine { recipe: string; per_unit: number }
 export interface KitchenOverheadLine { name: string; qty: number; unit_cost?: number; per: 'unit' | 'job' }
+/** A packaging item from the Kitchen's stock: qty in its stock unit, per pack/guest/tray ("unit") or once ("job"). */
+export interface KitchenPackagingLine { item: string; name?: string; unit?: string; qty: number; per: 'unit' | 'job' }
+/** One item a job used from stock when cooking started, at the FIFO cost of its batches. */
+export interface KitchenStockUsed { kind: 'food' | 'packaging'; item: string; name: string; unit: string; qty: number; cost: number }
+/** What the stock a job used really cost, beside the quote (users with view_kitchen_costs). */
+export interface KitchenActualCosting { food: number; packaging: number; cost: number; price: number; profit: number; margin: number; used: KitchenStockUsed[]; computed_at: string }
 export interface KitchenLabourLine { role: string; people: number; days: number; rate?: number }
 export interface KitchenBillLine { desc: string; qty: number; unit_price: number; recipe?: string | null }
 export interface KitchenPayment { _id: string; amount: number; method: KitchenPaymentMethod; at: string; by: string; by_name: string; note?: string }
@@ -60,7 +66,10 @@ export type KitchenCostingSnapshot = Partial<CostingResult> & {
 export interface KitchenJob {
   _id: string;
   code: string;
+  /** The Kitchen that cooks the job and owns its Sale and credit. */
   hub: string | { _id: string; hub_name: string };
+  /** Where the order was taken (an Outlet or a Kitchen), for reporting. */
+  taken_at?: string | { _id: string; hub_name: string } | null;
   stage: KitchenStage;
   title: string;
   mode: KitchenMode;
@@ -75,6 +84,7 @@ export interface KitchenJob {
   notes: string;
   menu: KitchenMenuLine[];
   overheads: KitchenOverheadLine[];
+  packaging?: KitchenPackagingLine[];
   labour: KitchenLabourLine[];
   include_running_costs: boolean;
   ops_days: number;
@@ -87,6 +97,8 @@ export interface KitchenJob {
   payments: KitchenPayment[];
   paid: number;
   costing: KitchenCostingSnapshot | null;
+  /** Set when cooking starts: the FIFO cost of the stock used. */
+  actual_costing?: KitchenActualCosting | null;
   costs_hidden?: boolean;
   quoted_at: string | null;
   confirmed_at: string | null;
@@ -144,6 +156,7 @@ export interface KitchenJobInput {
   notes?: string;
   menu?: KitchenMenuLine[];
   overheads?: KitchenOverheadLine[];
+  packaging?: KitchenPackagingLine[];
   labour?: KitchenLabourLine[];
   include_running_costs?: boolean;
   ops_days?: number;
@@ -165,10 +178,41 @@ export interface KitchenIngredient {
   price_date: string | null;
   source: string;
   from_fudfarmer_stock: boolean;
-  retail_per_unit: number | null;
   price_history: { pack_price: number; at: string; source: string }[];
   unit_cost: number | null;
   archived: boolean;
+}
+
+export interface KitchenRecipeLine {
+  ingredient?: string | { _id: string; name: string; unit: string; pack_qty: number; pack_price: number } | null;
+  item_name?: string;
+  item_category?: string;
+  unit?: string;
+  qty: number;
+}
+
+export interface KitchenCostedLine {
+  name: string;
+  stock_qty: number;
+  stock_unit: string;
+  /** False when the Kitchen has no such item, or it can't be measured in the recipe's unit. */
+  stocked: boolean;
+  unit_cost?: number | null;
+  cost?: number | null;
+}
+
+/** An item in a Kitchen's stock, for recipe lines (GET kitchen/stock-items). */
+export interface KitchenStockItem {
+  id: string;
+  name: string;
+  category: string;
+  unit: string;
+  size_qty: number | null;
+  size_unit: string | null;
+  carton_weight: number | null;
+  kitchen_only: boolean;
+  current_stock: number;
+  avg_unit_cost?: number;
 }
 
 export interface KitchenRecipe {
@@ -177,7 +221,15 @@ export interface KitchenRecipe {
   category: string;
   yield_qty: number;
   yield_unit: string;
-  lines: { ingredient: string | { _id: string; name: string; unit: string; pack_qty: number; pack_price: number }; qty: number }[];
+  /**
+   * A line is a Kitchen stock item (item_name, item_category, unit), resolved by name at the Kitchen
+   * that costs it, or an old price-list ingredient the migration has not matched yet.
+   */
+  lines: KitchenRecipeLine[];
+  /** From GET kitchen/recipes/:id: each line as costed at the Kitchen, in stock units. */
+  costed_lines?: KitchenCostedLine[];
+  /** The Kitchen the costs are from. */
+  costed_at?: string | null;
   notes: string;
   archived: boolean;
   batch_cost?: number;
@@ -186,6 +238,11 @@ export interface KitchenRecipe {
   price_at_100_markup?: number | null;
   unpriced_ingredients?: string[];
   open_jobs?: number;
+  /**
+   * The price list is retired and a line still names an old price-list ingredient: the Recipe needs rebuilding
+   * on Kitchen stock before a new job can use it. Jobs that already have it carry on.
+   */
+  needs_rebuild?: boolean;
 }
 
 export interface KitchenDefaults {
@@ -194,9 +251,7 @@ export interface KitchenDefaults {
   markup_trays: number;
   food_cost_pct: number;
   round_to: number;
-  buffer_pct: number;
   service_charge_pct: number;
-  protein_basis: 'cost' | 'retail';
   min_profit_job: number;
   ack_minutes: number;
   due_soon_minutes: number;
@@ -206,7 +261,7 @@ export interface KitchenDefaults {
   credit_days: number;
 }
 
-export type KitchenAlertType = 'job_confirmed' | 'not_accepted' | 'due_soon' | 'overdue' | 'quote_confirmed' | 'completed_with_balance';
+export type KitchenAlertType = 'job_confirmed' | 'not_accepted' | 'due_soon' | 'overdue' | 'quote_confirmed' | 'completed_with_balance' | 'low_stock';
 export interface KitchenAlertRecipient {
   kind: 'kitchen_staff' | 'kitchen_managers' | 'outlet_admins' | 'outlet_role' | 'company_role' | 'user' | 'creator' | 'quote_author';
   role?: string;
@@ -333,4 +388,13 @@ export function parseMoney(text: string): number {
 export function formatMoneyInput(v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v) || v === 0) return '';
   return v.toLocaleString('en-NG', { maximumFractionDigits: 2 });
+}
+
+/** One item a job is short of when cooking would start (the API refuses the move with these). */
+export interface KitchenStockShortfall { item: string; unit: string; needed: number; on_hand: number }
+
+/** The shortfall list from a refused "Start cooking", or null for any other error. */
+export function shortfallOf(error: unknown): KitchenStockShortfall[] | null {
+  const data = (error as { data?: { shortfall?: unknown } } | null)?.data;
+  return Array.isArray(data?.shortfall) && data.shortfall.length ? (data.shortfall as KitchenStockShortfall[]) : null;
 }

@@ -3,9 +3,9 @@
 import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, ChefHat, Plus, Trash2, UserPlus } from 'lucide-react';
-import type { HubScopeFilter } from '@/hooks/use-hub-scope';
-import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes } from '@/hooks/use-kitchen';
-import { DateTimeField, EmptyState } from '@/components/app';
+import { useCreateKitchenCustomer, useKitchenCustomerSearch, useKitchenRecipes, useKitchenStockItems, type KitchenOption } from '@/hooks/use-kitchen';
+import { DateTimeField, EmptyState, FilterSelect } from '@/components/app';
+import { Button } from '@/components/ui/button';
 import type { KitchenMode, PricingMethod } from '@/lib/kitchen-costing';
 import { cn } from '@/lib/utils';
 import { KITCHEN_CHANNELS, MODE_LABELS, naira, pct, type KitchenBillLine, type KitchenJobInput } from '@/lib/kitchen-types';
@@ -56,7 +56,7 @@ export function ServiceFields({ input, set, setMode }: { input: KitchenJobInput;
   );
 }
 
-export function CustomerFields({ input, set, hubScope, lockedHub }: { input: KitchenJobInput; set: SetInput; hubScope: HubScopeFilter; lockedHub: boolean }) {
+export function CustomerFields({ input, set, kitchens, kitchenId, lockedHub }: { input: KitchenJobInput; set: SetInput; kitchens: KitchenOption[]; kitchenId?: string; lockedHub: boolean }) {
   const [search, setSearch] = useState('');
   const results = useKitchenCustomerSearch(search);
   const createCustomer = useCreateKitchenCustomer();
@@ -118,7 +118,7 @@ export function CustomerFields({ input, set, hubScope, lockedHub }: { input: Kit
             disabled={!input.customer_name?.trim() || !input.phone?.trim() || createCustomer.isPending}
             onClick={() =>
               createCustomer.mutate(
-                { customer_name: input.customer_name!.trim(), customer_phone: input.phone!.trim(), hub_id: input.hub_id },
+                { customer_name: input.customer_name!.trim(), customer_phone: input.phone!.trim(), hub_id: kitchenId },
                 {
                   onSuccess: (r) => {
                     set({ customer_id: r.data._id, customer_name: r.data.customer_name, phone: r.data.customer_phone });
@@ -156,10 +156,11 @@ export function CustomerFields({ input, set, hubScope, lockedHub }: { input: Kit
             ))}
           </div>
         </Field>
-        {hubScope.canSwitchHubs && !lockedHub && (
-          <Field label="Outlet" htmlFor="outlet">
-            <select id="outlet" className={inputClass} value={input.hub_id || hubScope.defaultHubId || ''} onChange={(e) => set({ hub_id: e.target.value })}>
-              {hubScope.activeHubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+        {kitchens.length > 1 && !lockedHub && (
+          <Field label="Kitchen" htmlFor="kitchen">
+            <select id="kitchen" className={inputClass} value={kitchenId ?? ''} onChange={(e) => set({ hub_id: e.target.value || undefined })}>
+              {!kitchenId && <option value="">Choose a Kitchen</option>}
+              {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}{k.code ? ` (${k.code})` : ''}</option>)}
             </select>
           </Field>
         )}
@@ -169,6 +170,10 @@ export function CustomerFields({ input, set, hubScope, lockedHub }: { input: Kit
     </>
   );
 }
+
+/** Why a Recipe still on the old price list can't be picked for a new job. */
+export const REBUILD_HINT = 'Needs rebuilding on Kitchen stock';
+const REBUILD_NOTE = 'needs rebuilding on Kitchen stock';
 
 function NoRecipes() {
   return (
@@ -200,6 +205,7 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
   const menu = input.menu ?? [];
   const per = MODE_LABELS[input.mode ?? 'packs'].per;
   const options = recipes.data ?? [];
+  const usable = options.filter((o) => !o.needs_rebuild);
   const update = (i: number, patch: Partial<(typeof menu)[number]>) => set({ menu: menu.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   return (
     <>
@@ -214,7 +220,12 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
               <div className="flex items-end gap-2">
                 <RowField index={i} noun="Dish" label="Dish" htmlFor={`dish-${i}`} className="min-w-0 flex-1">
                   <select id={`dish-${i}`} className={inputClass} value={m.recipe} onChange={(e) => update(i, { recipe: e.target.value })}>
-                    {options.map((o) => <option key={o._id} value={o._id}>{o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}</option>)}
+                    {options.map((o) => (
+                      // A job that already has the recipe keeps it; new picks wait until it is rebuilt.
+                      <option key={o._id} value={o._id} disabled={o.needs_rebuild && o._id !== m.recipe}>
+                        {o.name}{o.yield_unit ? ` (${o.yield_unit})` : ''}{o.needs_rebuild ? `, ${REBUILD_NOTE}` : ''}
+                      </option>
+                    ))}
                   </select>
                 </RowField>
                 <RowField index={i} noun="Dish" label={`Amount ${per}`} htmlFor={`per-${i}`} className="w-36 shrink-0">
@@ -223,11 +234,12 @@ export function MenuFields({ input, set }: { input: KitchenJobInput; set: SetInp
                 <button type="button" className={btnGhost} aria-label={`Remove dish ${i + 1}${r ? `, ${r.name}` : ''}`} onClick={() => set({ menu: menu.filter((_, j) => j !== i) })}><Trash2 size={14} aria-hidden /></button>
               </div>
               {check && <p className="text-xs text-warning" aria-live="polite">{check}</p>}
+              {r?.needs_rebuild && <p className="text-xs text-muted-foreground">{REBUILD_HINT}. This job keeps it as it was.</p>}
             </div>
           );
         })}
       </div>
-      <button type="button" className={btnSecondary} disabled={!options.length} onClick={() => set({ menu: [...menu, { recipe: options[0]._id, per_unit: 1 }] })}><Plus size={14} aria-hidden /> Add dish</button>
+      <button type="button" className={btnSecondary} disabled={!usable.length} onClick={() => set({ menu: [...menu, { recipe: usable[0]._id, per_unit: 1 }] })}><Plus size={14} aria-hidden /> Add dish</button>
     </>
   );
 }
@@ -253,7 +265,9 @@ export function DishesFields({ input, set, canCosts }: { input: KitchenJobInput;
               }}
             >
               <option value="">Not linked</option>
-              {options.map((o) => <option key={o._id} value={o._id}>{o.name}</option>)}
+              {options.map((o) => (
+                <option key={o._id} value={o._id} disabled={o.needs_rebuild && o._id !== b.recipe}>{o.name}{o.needs_rebuild ? `, ${REBUILD_NOTE}` : ''}</option>
+              ))}
             </select>
           </RowField>
           <RowField index={i} stacked noun="Item" label="Name on the bill" htmlFor={`desc-${i}`}><input id={`desc-${i}`} className={inputClass} value={b.desc} onChange={(e) => update(i, { desc: e.target.value })} maxLength={200} /></RowField>
@@ -269,6 +283,56 @@ export function DishesFields({ input, set, canCosts }: { input: KitchenJobInput;
 
 const lineRow = 'grid grid-cols-2 gap-2 rounded-md border p-3 sm:items-end sm:border-0 sm:p-0';
 
+/** The category Kitchen-only packaging is kept under (units/kitchen-categories.ts on the API). */
+export const PACKAGING_CATEGORY = 'Packaging';
+
+/**
+ * Packaging from the Kitchen's stock (packs, bowls, foil): used up when cooking starts, with the
+ * recipes' ingredients. Quantities are in each item's stock unit.
+ */
+export function PackagingFields({ input, set, kitchenId }: { input: KitchenJobInput; set: SetInput; kitchenId?: string }) {
+  const stock = useKitchenStockItems(kitchenId);
+  const lines = input.packaging ?? [];
+  const per = MODE_LABELS[input.mode ?? 'packs'].per;
+  const items = stock.data ?? [];
+  // Packaging first, then anything else the Kitchen stocks.
+  const options = [...items.filter((i) => i.category === PACKAGING_CATEGORY), ...items.filter((i) => i.category !== PACKAGING_CATEGORY)];
+  const setLine = (i: number, patch: Partial<(typeof lines)[number]>) => set({ packaging: lines.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  if (!kitchenId) return <p className="text-sm text-muted-foreground">Choose the Kitchen first: packaging comes from its stock.</p>;
+  if (stock.isSuccess && !items.length) {
+    return <EmptyState size="compact" title="No stock at this Kitchen yet" description="Packaging comes from the Kitchen's stock. Add packs, bowls or foil in Inventory first." />;
+  }
+  return (
+    <div className="space-y-2">
+      {lines.map((l, i) => {
+        const item = items.find((x) => x.id === l.item);
+        const name = item?.name ?? l.name ?? '';
+        return (
+          <div key={i} className="grid grid-cols-2 gap-2 rounded-md border p-3 sm:flex sm:items-end sm:border-0 sm:p-0">
+            <RowField index={i} stacked noun="Packaging" label="Item" htmlFor={`pk-${i}`} className="col-span-2 sm:min-w-0 sm:flex-1">
+              <FilterSelect
+                id={`pk-${i}`}
+                value={l.item}
+                onChange={(v) => setLine(i, { item: v })}
+                options={[
+                  ...(l.item ? [] : [{ value: '', label: 'Choose an item' }]),
+                  ...options.map((o) => ({ value: o.id, label: `${o.name} (${o.current_stock.toLocaleString('en-NG')} ${o.unit} on hand)` })),
+                ]}
+              />
+            </RowField>
+            <RowField index={i} stacked noun="Packaging" label={item ? `Qty (${item.unit})` : 'Qty'} htmlFor={`pkq-${i}`} className="sm:w-24"><NumberInput id={`pkq-${i}`} value={l.qty} step={0.5} onChange={(v) => setLine(i, { qty: v })} /></RowField>
+            <RowField index={i} stacked noun="Packaging" label="Used" htmlFor={`pkp-${i}`} className="sm:w-32">
+              <FilterSelect id={`pkp-${i}`} value={l.per} onChange={(v) => setLine(i, { per: v as 'unit' | 'job' })} options={[{ value: 'unit', label: per }, { value: 'job', label: 'per job' }]} />
+            </RowField>
+            <Button type="button" variant="ghost" size="icon" className="justify-self-end" aria-label={`Remove packaging ${i + 1}${name ? `, ${name}` : ''}`} onClick={() => set({ packaging: lines.filter((_, j) => j !== i) })}><Trash2 aria-hidden /></Button>
+          </div>
+        );
+      })}
+      <Button type="button" variant="outline" disabled={!options.length} onClick={() => set({ packaging: [...lines, { item: options[0]?.id ?? '', qty: 1, per: 'unit' }] })}><Plus aria-hidden /> Add packaging</Button>
+    </div>
+  );
+}
+
 export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetInput }) {
   const overheads = input.overheads ?? [];
   const labour = input.labour ?? [];
@@ -280,7 +344,7 @@ export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetIn
   return (
     <>
       <div className="space-y-2">
-        <h4 className="text-sm font-medium">Packaging and job costs</h4>
+        <h4 className="text-sm font-medium">Job costs</h4>
         {overheads.map((o, i) => (
           <div key={i} className={cn(lineRow, 'sm:grid-cols-[1fr_5rem_7rem_8rem_auto]')}>
             <RowField index={i} stacked noun="Cost" label="Item" htmlFor={`oh-${i}`} className="col-span-2 sm:col-span-1"><input id={`oh-${i}`} className={inputClass} value={o.name} onChange={(e) => setOh(i, { name: e.target.value })} /></RowField>
@@ -316,7 +380,7 @@ export function CostsFields({ input, set }: { input: KitchenJobInput; set: SetIn
         <div className="space-y-2 rounded-lg border p-4">
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={input.include_running_costs ?? true} onChange={(e) => set({ include_running_costs: e.target.checked })} />
-            Include the outlet&apos;s running costs (power, gas, water, rent, salaries)
+            Include the Kitchen&apos;s running costs (power, gas, water, rent, salaries)
           </label>
           <Field label="Kitchen days (when running costs are shared per day)" htmlFor="ops-days" className="max-w-xs">
             <NumberInput id="ops-days" value={input.ops_days} step={0.5} onChange={(v) => set({ ops_days: v })} />

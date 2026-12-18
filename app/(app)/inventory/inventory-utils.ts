@@ -176,6 +176,7 @@ export function buildFifoBatches(allLogs: StockLog[], itemId: string, options?: 
       creditToBatch(log);
     } else if (
       log.type === StockMovementType.SALE ||
+      log.type === StockMovementType.KITCHEN_USE ||
       (log.type === StockMovementType.TRANSFER && log.quantity < 0) ||
       (log.type === StockMovementType.ADJUSTMENT && log.quantity < 0)
     ) {

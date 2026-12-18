@@ -7,7 +7,7 @@ import { FilterSelect } from '@/components/filter-select';
 import { SubmitButton } from '@/components/submit-button';
 import { DataTable, EmptyState, FilterBar, FormSection, FormSheet, StatusBadge, type Column, type FilterChip } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useArchiveKitchenIngredient, useBulkKitchenPrices, useKitchenIngredients, useSaveKitchenIngredient } from '@/hooks/use-kitchen';
+import { useIngredientListRetired, useArchiveKitchenIngredient, useBulkKitchenPrices, useKitchenIngredients, useSaveKitchenIngredient } from '@/hooks/use-kitchen';
 import { cn } from '@/lib/utils';
 import { naira, type KitchenIngredient } from '@/lib/kitchen-types';
 import { btnDanger, btnPrimary, btnSecondary, ErrorPanel, Field, inputClass, MoneyInput, NumberInput } from './kitchen-ui';
@@ -20,7 +20,10 @@ const daysSince = (iso: string | null) => (iso ? Math.floor((Date.now() - Date.p
 
 export function KitchenIngredients({ initialFilter = '' }: { initialFilter?: Filter }) {
   const { can } = usePermissions();
-  const canEdit = can('kitchen.manage_pricing');
+  // Once the ingredient migration has run, the price list is kept for reference only:
+  // these goods are Kitchen stock now, bought and counted in Inventory.
+  const retired = useIngredientListRetired().data === true;
+  const canEdit = can('kitchen.manage_pricing') && !retired;
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const list = useKitchenIngredients({ q: q.trim() || undefined, filter });
@@ -93,6 +96,11 @@ export function KitchenIngredients({ initialFilter = '' }: { initialFilter?: Fil
 
   return (
     <div className="space-y-4">
+      {retired && (
+        <p className="rounded-xl border bg-muted/40 p-3 text-sm">
+          This price list is read-only. Its goods are now Kitchen stock: record purchases, waste and counts in Inventory, and recipes cost from the Kitchen&apos;s stock.
+        </p>
+      )}
       <FilterBar
         search={{ value: q, onChange: setQ, placeholder: 'Search ingredients', label: 'Search ingredients' }}
         filters={<FilterSelect ariaLabel="Price filter" value={filter || 'all'} onChange={(v) => setFilter(v === 'all' ? '' : (v as Filter))} options={FILTER_OPTIONS} className="h-9 w-auto min-w-40 data-[size=default]:h-9" />}
@@ -162,15 +170,13 @@ function IngredientDialog({ ingredient, onClose }: { ingredient: KitchenIngredie
     unit: ingredient?.unit ?? ('kg' as KitchenIngredient['unit']),
     pack_price: ingredient?.pack_price ?? 0,
     source: ingredient?.source ?? '',
-    from_fudfarmer_stock: ingredient?.from_fudfarmer_stock ?? false,
-    retail_per_unit: ingredient?.retail_per_unit ?? null,
   });
   const unitCost = form.pack_qty > 0 && form.pack_price > 0 ? form.pack_price / form.pack_qty : null;
   const history = [...(ingredient?.price_history ?? [])].reverse();
 
   const submit = () =>
     save.mutate(
-      { id: ingredient?._id, input: { ...form, retail_per_unit: form.from_fudfarmer_stock ? form.retail_per_unit : null } },
+      { id: ingredient?._id, input: form },
       { onSuccess: () => { toast.success(ingredient ? 'Ingredient saved' : 'Ingredient added'); onClose(); }, onError: (err) => toast.error(err.message) },
     );
 
@@ -205,17 +211,6 @@ function IngredientDialog({ ingredient, onClose }: { ingredient: KitchenIngredie
           <Field label="Pack price" htmlFor="i-price" hint={unitCost != null ? `${naira(unitCost)} per ${form.unit}` : 'Set a price to cost recipes'}><MoneyInput id="i-price" value={form.pack_price} onChange={(v) => setForm({ ...form, pack_price: v })} /></Field>
           <Field label="Price source" htmlFor="i-src" hint="e.g. Price Tracker, Mile 12 market"><input id="i-src" className={inputClass} value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} maxLength={120} /></Field>
         </div>
-      </FormSection>
-      <FormSection title="Own stock" optional defaultOpen={form.from_fudfarmer_stock} description="For protein that comes from Fudfarmer's own stock.">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" checked={form.from_fudfarmer_stock} onChange={(e) => setForm({ ...form, from_fudfarmer_stock: e.target.checked })} />
-          Comes from Fudfarmer&apos;s own stock (protein)
-        </label>
-        {form.from_fudfarmer_stock && (
-          <Field label={`Fudfarmer retail price per ${form.unit}`} htmlFor="i-retail" hint="Used instead of purchase cost when Settings › protein costing is set to retail." className="max-w-xs">
-            <MoneyInput id="i-retail" value={form.retail_per_unit} onChange={(v) => setForm({ ...form, retail_per_unit: v || null })} />
-          </Field>
-        )}
       </FormSection>
       {!!history.length && (
         <section className="space-y-2">

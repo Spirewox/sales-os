@@ -17,6 +17,7 @@ import { RecordSaleSheet } from './add-sale-modal';
 import { SalesImportModal, SalesImportReceipt } from './sales-import-modal';
 import { SalesImportHistory } from './sales-import-history';
 import { useCreditReviews } from '@/hooks/use-credit-reviews';
+import { useHasOutlet } from '@/hooks/use-hub-scope';
 import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
 import type { CreditReview } from '@/lib/credit-reviews';
 import { PaymentReviewSection } from '@/components/payment-reviews/payment-review-section';
@@ -103,7 +104,9 @@ function salesColumns(today: string): Column<Sale>[] {
 function Sales() {
   const { importInputRef, ...p } = useSalesPage();
   const { can, filters, kpis, salesMeta, recordSale } = p;
-  const canCreate = can('sales.create');
+  const hasOutlet = useHasOutlet();
+  // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
+  const canCreate = can('sales.create') && hasOutlet;
   const canImport = can('sales.import');
   const saleReviews = useCreditReviews({ status: 'open', kind: 'sale' }, { enabled: can('sales.view') });
   const openSaleReviews = saleReviews.data?.reviews ?? [];

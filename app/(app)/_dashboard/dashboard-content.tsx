@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { BarChart3, MessageSquarePlus, PackagePlus, Plus, UserPlus, Wallet } from 'lucide-react';
 import { FilterBar, LocationSelect, OverflowMenu, PageHeader, SectionErrorBoundary, type OverflowItem } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { useHasOutlet, useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useDashboardMetrics, useDashboardRevenueByCategory, useDashboardSalesSummary, useSalesSummary } from '@/hooks/use-queries';
 import { formatDate } from '@/lib/format';
@@ -28,6 +28,9 @@ export function DashboardContent() {
   const router = useRouter();
   const { params, set } = useUrlState();
   const { can, isAdmin, user } = usePermissions();
+  // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
+  const hasOutlet = useHasOutlet();
+  const canSell = can('sales.create') && hasOutlet;
   const scope = useHubScopeFilter();
 
   // One period and one location for every section.
@@ -87,7 +90,7 @@ export function DashboardContent() {
                 <UserPlus size={16} aria-hidden /> Add customer
               </Link>
             )}
-            {can('sales.create') && (
+            {canSell && (
               <Link href="/sales?new=1" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 active:translate-y-px">
                 <Plus size={16} aria-hidden /> Record sale
               </Link>

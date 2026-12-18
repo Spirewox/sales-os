@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { PosPaymentSettings } from '@/components/pos-payment-settings';
 import { EntityDrawer, RowAction, StatusBadge } from '@/components/app';
 import type { Agent, Hub } from '@/types';
+import { locationTypeLabel } from '@/lib/location-kinds';
 
 function Detail({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
@@ -20,18 +21,19 @@ export function LocationDrawer({ hub, agents, canManage, canConfigurePos, onEdit
 }>) {
   const team = agents.filter((a) => a.location === hub.name);
   const isHub = hub.locationType === 'hub';
-  const ownership = isHub ? null : hub.ownershipType === 'RO' ? 'Retail owned' : hub.ownershipType === 'RF' ? 'Retail franchise' : null;
+  const isKitchen = hub.locationType === 'kitchen';
+  const ownership = isHub || isKitchen ? null : hub.ownershipType === 'RO' ? 'Retail owned' : hub.ownershipType === 'RF' ? 'Retail franchise' : null;
   return (
     <EntityDrawer
       onClose={onClose}
       title={hub.name}
-      subtitle={[isHub ? 'Hub' : 'RSP', hub.code, ownership].filter(Boolean).join(', ')}
+      subtitle={[locationTypeLabel(hub.locationType), hub.code, ownership].filter(Boolean).join(', ')}
       status={hub.isActive ? <StatusBadge tone="good">Active</StatusBadge> : <StatusBadge tone="neutral">Inactive</StatusBadge>}
       actions={canManage ? <RowAction tone="primary" onClick={onEdit}>Edit</RowAction> : undefined}
       overflow={canManage ? overflow : undefined}
       stats={[
         { label: 'Team', value: team.length },
-        isHub ? { label: 'RSPs', value: hub.childRspCount ?? 0 } : { label: 'Parent hub', value: hub.parentHubName ?? 'Standalone' },
+        isHub ? { label: 'RSPs', value: hub.childRspCount ?? 0 } : isKitchen ? { label: 'Till', value: 'None' } : { label: 'Parent hub', value: hub.parentHubName ?? 'Standalone' },
       ]}
     >
       <div className="space-y-6">
@@ -41,7 +43,7 @@ export function LocationDrawer({ hub, agents, canManage, canConfigurePos, onEdit
           <div className="sm:col-span-2"><Detail label="Address">{hub.address || '-'}</Detail></div>
         </dl>
 
-        {canConfigurePos && (
+        {canConfigurePos && !isKitchen && (
           <section aria-labelledby="location-pos" className="space-y-3 border-t pt-4">
             <h3 id="location-pos" className="text-sm font-semibold">POS payments</h3>
             <PosPaymentSettings hubId={hub.id} />

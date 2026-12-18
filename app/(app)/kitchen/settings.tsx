@@ -21,12 +21,13 @@ const ALERT_LABELS: Record<KitchenAlertType, { label: string; when: string }> = 
   overdue: { label: 'Overdue', when: 'At the due time' },
   quote_confirmed: { label: 'Quote confirmed', when: 'When a quote becomes an order' },
   completed_with_balance: { label: 'Completed with balance owing', when: 'When the job is completed' },
+  low_stock: { label: 'Low stock', when: 'When a Kitchen item drops below its minimum stock level' },
 };
 const RECIPIENT_LABELS: Record<KitchenAlertRecipient['kind'], string> = {
-  kitchen_staff: 'Kitchen staff at the outlet',
-  kitchen_managers: 'Kitchen managers at the outlet',
-  outlet_admins: 'Kitchen admins',
-  outlet_role: 'A role at the outlet',
+  kitchen_staff: 'Kitchen staff at the Kitchen',
+  kitchen_managers: 'Kitchen managers at the Kitchen',
+  outlet_admins: "Kitchen admins (company admins and the Kitchen's managers)",
+  outlet_role: 'A role at the Kitchen',
   company_role: 'A role company-wide',
   user: 'A named person',
   creator: 'Whoever took the job',
@@ -57,8 +58,8 @@ function ReadValue({ label, value }: { label: string; value: React.ReactNode }) 
 
 export function KitchenSettingsSection({ hubScope }: { hubScope: HubScopeFilter }) {
   const { can } = usePermissions();
-  // Outlet-bound users (e.g. a Kitchen manager) start on their own outlet's running costs.
-  // Hubs load after the first render, so derive the default until the user picks an outlet.
+  // Settings are kept per Kitchen. Kitchen-bound users (e.g. a Kitchen manager) start on their own
+  // Kitchen's settings. Locations load after the first render, so derive the default until one is picked.
   const [pickedHub, setCostHub] = useState<string | null>(null);
   const costHub = pickedHub ?? (hubScope.canSwitchHubs ? '' : hubScope.defaultHubId ?? '');
   const settings = useKitchenSettings(costHub || undefined);
@@ -68,10 +69,24 @@ export function KitchenSettingsSection({ hubScope }: { hubScope: HubScopeFilter 
   const s = settings.data;
   const canEdit = s.can_edit && can('kitchen.manage_pricing');
 
+  const kitchenName = hubScope.activeHubs.find((h) => h.id === costHub)?.name;
+  const ownSettings = !!costHub && s.hubs_with_override.includes(costHub);
   return (
+    <div className="space-y-4">
+    <div className="flex flex-wrap items-end gap-3">
+      <Field label="Settings for" htmlFor="settings-kitchen">
+        <select id="settings-kitchen" className={inputClass} value={costHub} onChange={(e) => setCostHub(e.target.value)}>
+          <option value="">Company defaults</option>
+          {hubScope.activeHubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+        </select>
+      </Field>
+      <p className="pb-2 text-xs text-muted-foreground">
+        {costHub ? (ownSettings ? `${kitchenName} has its own settings. Anything it has not set comes from the company defaults.` : `${kitchenName} uses the company defaults. Saving here gives it its own.`) : 'Used by every Kitchen that has not set its own.'}
+      </p>
+    </div>
     <div className="grid gap-6 xl:grid-cols-2">
-      <DefaultsCard key={`d-${JSON.stringify(s.defaults)}`} defaults={s.defaults} canEdit={canEdit} />
-      <TimingCard key={`t-${JSON.stringify(s.defaults)}`} defaults={s.defaults} canEdit={canEdit} />
+      <DefaultsCard key={`d-${costHub}-${JSON.stringify(s.defaults)}`} defaults={s.defaults} canEdit={canEdit} hubId={costHub} />
+      <TimingCard key={`t-${costHub}-${JSON.stringify(s.defaults)}`} defaults={s.defaults} canEdit={canEdit} hubId={costHub} />
       <RunningCostsCard
         key={`r-${costHub}-${JSON.stringify(s.running_costs)}`}
         running={s.running_costs}
@@ -82,27 +97,28 @@ export function KitchenSettingsSection({ hubScope }: { hubScope: HubScopeFilter 
         hasOverride={!!costHub && s.hubs_with_override.includes(costHub)}
         canEdit={canEdit}
       />
-      <AlertRulesCard key={`a-${JSON.stringify(s.alert_rules)}`} rules={s.alert_rules} canEdit={canEdit} canListUsers={can('settings.manage_users')} />
+      <AlertRulesCard key={`a-${costHub}-${JSON.stringify(s.alert_rules)}`} rules={s.alert_rules} canEdit={canEdit} canListUsers={can('settings.manage_users')} hubId={costHub} />
       {canEdit && <ImportCard hubScope={hubScope} />}
+    </div>
     </div>
   );
 }
 
-function useSave() {
+/** Saves to the chosen Kitchen's own settings, or the company defaults when none is chosen. */
+function useSave(hubId = '') {
   const update = useUpdateKitchenSettings();
-  const save = (body: object, done: string) => update.mutate(body, { onSuccess: () => toast.success(done), onError: (e) => toast.error(e.message) });
+  const save = (body: object, done: string) => update.mutate(hubId ? { hub_id: hubId, ...body } : body, { onSuccess: () => toast.success(done), onError: (e) => toast.error(e.message) });
   return { save, saving: update.isPending };
 }
 
-function DefaultsCard({ defaults, canEdit }: { defaults: KitchenDefaults; canEdit: boolean }) {
+function DefaultsCard({ defaults, canEdit, hubId }: { defaults: KitchenDefaults; canEdit: boolean; hubId: string }) {
   const [d, setD] = useState(defaults);
-  const { save, saving } = useSave();
+  const { save, saving } = useSave(hubId);
   const fields: [keyof KitchenDefaults, string, string][] = [
     ['markup_packs', 'Markup: food packs', '%'],
     ['markup_buffet', 'Markup: buffet', '%'],
     ['markup_trays', 'Markup: trays & bowls', '%'],
     ['food_cost_pct', 'Target food cost', '%'],
-    ['buffer_pct', 'Cooking buffer on ingredients', '%'],
     ['service_charge_pct', 'Private chef service charge', '%'],
     ['round_to', 'Round prices up to', '₦'],
   ];
@@ -120,12 +136,6 @@ function DefaultsCard({ defaults, canEdit }: { defaults: KitchenDefaults; canEdi
             </Field>
           ))}
           <Field label="Minimum profit per job (warning)" htmlFor="d-min"><MoneyInput id="d-min" value={d.min_profit_job} onChange={(v) => setD({ ...d, min_profit_job: v })} /></Field>
-          <Field label="Cost proteins from our stock at" htmlFor="d-protein">
-            <select id="d-protein" className={inputClass} value={d.protein_basis} onChange={(e) => setD({ ...d, protein_basis: e.target.value as 'cost' | 'retail' })}>
-              <option value="cost">Purchase cost</option>
-              <option value="retail">Fudfarmer retail price</option>
-            </select>
-          </Field>
           <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
             <input type="checkbox" checked={d.post_sales_on_complete} onChange={(e) => setD({ ...d, post_sales_on_complete: e.target.checked })} />
             Post a Sale when a job is completed (unpaid balances go to Credits)
@@ -136,7 +146,6 @@ function DefaultsCard({ defaults, canEdit }: { defaults: KitchenDefaults; canEdi
         <dl className="divide-y">
           {fields.map(([k, label, suffix]) => <ReadValue key={k} label={label} value={suffix === '₦' ? naira(defaults[k] as number) : `${defaults[k]}%`} />)}
           <ReadValue label="Minimum profit per job" value={defaults.min_profit_job ? naira(defaults.min_profit_job) : 'Off'} />
-          <ReadValue label="Proteins from our stock" value={defaults.protein_basis === 'retail' ? 'Retail price' : 'Purchase cost'} />
           <ReadValue label="Completed jobs post a Sale" value={defaults.post_sales_on_complete ? 'Yes' : 'No'} />
           <ReadValue label="Unpaid balance due after" value={`${defaults.credit_days} days`} />
         </dl>
@@ -145,9 +154,9 @@ function DefaultsCard({ defaults, canEdit }: { defaults: KitchenDefaults; canEdi
   );
 }
 
-function TimingCard({ defaults, canEdit }: { defaults: KitchenDefaults; canEdit: boolean }) {
+function TimingCard({ defaults, canEdit, hubId }: { defaults: KitchenDefaults; canEdit: boolean; hubId: string }) {
   const [d, setD] = useState(defaults);
-  const { save, saving } = useSave();
+  const { save, saving } = useSave(hubId);
   const fields: [keyof KitchenDefaults, string, string][] = [
     ['ack_minutes', 'Remind if not accepted within', 'min'],
     ['escalate_after_reminders', 'Add kitchen admins after', 'reminders'],
@@ -185,12 +194,12 @@ function RunningCostsCard({ running, source, hubId, setHubId, hubScope, hasOverr
   return (
     <Card
       title="Running costs"
-      description="Monthly costs shared across every job, per outlet. An outlet without its own figures uses the company defaults."
+      description="Monthly costs shared across every job, per Kitchen. A Kitchen without its own figures uses the company defaults."
       footer={
         canEdit && r && (
           <>
             {hubId && hasOverride && (
-              <button type="button" className={btnGhost} disabled={saving} onClick={() => save({ hub_id: hubId, clear_hub_override: true }, `${hubName} now uses the company defaults`)}>Use company defaults</button>
+              <button type="button" className={btnGhost} disabled={saving} onClick={() => save({ hub_id: hubId, clear_hub_override: true }, `${hubName} now uses the company defaults`)}>Use company defaults for everything</button>
             )}
             <SubmitButton type="button" loading={saving} className="h-9 px-4 text-sm" onClick={() => save({ running_costs: r, ...(hubId ? { hub_id: hubId } : {}) }, hubId ? `Running costs saved for ${hubName}` : 'Company running costs saved')}>
               {hubId && !hasOverride ? `Save for ${hubName}` : 'Save'}
@@ -199,12 +208,6 @@ function RunningCostsCard({ running, source, hubId, setHubId, hubScope, hasOverr
         )
       }
     >
-      <Field label="Outlet" htmlFor="rc-hub">
-        <select id="rc-hub" className={inputClass} value={hubId} onChange={(e) => setHubId(e.target.value)}>
-          <option value="">Company defaults</option>
-          {hubScope.activeHubs.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
-        </select>
-      </Field>
       <p className="text-xs text-muted-foreground">{scopeLabel}{source === 'company' && hubId && canEdit ? '. Saving creates its own figures.' : '.'}</p>
       {!r ? (
         <p className="text-sm text-muted-foreground">Running costs are only shown to people who can see costs.</p>
@@ -266,9 +269,9 @@ function RunningCostsCard({ running, source, hubId, setHubId, hubScope, hasOverr
   );
 }
 
-function AlertRulesCard({ rules, canEdit, canListUsers }: { rules: KitchenAlertRule[]; canEdit: boolean; canListUsers: boolean }) {
+function AlertRulesCard({ rules, canEdit, canListUsers, hubId }: { rules: KitchenAlertRule[]; canEdit: boolean; canListUsers: boolean; hubId: string }) {
   const [list, setList] = useState(rules);
-  const { save, saving } = useSave();
+  const { save, saving } = useSave(hubId);
   const roles = useRoles();
   const agents = useAgents(undefined, { enabled: canEdit && canListUsers });
   const roleOptions = (roles.data ?? []).map((r) => ({ name: r.name, label: r.label || r.name }));
@@ -277,7 +280,7 @@ function AlertRulesCard({ rules, canEdit, canListUsers }: { rules: KitchenAlertR
     roleOptions.find((r) => r.name === name)?.label ?? (name ?? '').split('_').map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
   const userName = (id?: string) => agents.data?.find((a) => a.id === id)?.name ?? 'Named person';
   const recipientText = (r: KitchenAlertRecipient) =>
-    r.kind === 'outlet_role' ? `${roleLabel(r.role)} at the outlet` : r.kind === 'company_role' ? `${roleLabel(r.role)} (company-wide)` : r.kind === 'user' ? userName(r.user) : RECIPIENT_LABELS[r.kind];
+    r.kind === 'outlet_role' ? `${roleLabel(r.role)} at the Kitchen` : r.kind === 'company_role' ? `${roleLabel(r.role)} (company-wide)` : r.kind === 'user' ? userName(r.user) : RECIPIENT_LABELS[r.kind];
   const updateRule = (type: KitchenAlertType, patch: Partial<KitchenAlertRule>) => setList((l) => l.map((x) => (x.type === type ? { ...x, ...patch } : x)));
 
   return (
@@ -439,7 +442,7 @@ function ImportCard({ hubScope }: { hubScope: HubScopeFilter }) {
             <li>Ingredients: {summary.ingredients.created} new, {summary.ingredients.updated} updated</li>
             <li>Recipes: {summary.recipes.created} new, {summary.recipes.updated} updated</li>
             {summary.settings && <li>Pricing defaults from the prototype</li>}
-            {summary.running_costs && <li>Running costs for {summary.running_costs === 'hub' ? 'the chosen outlet' : 'the company defaults'}</li>}
+            {summary.running_costs && <li>Running costs for {summary.running_costs === 'hub' ? 'the chosen Kitchen' : 'the company defaults'}</li>}
             {(summary.skipped.quotes > 0 || summary.skipped.orders > 0) && <li className="text-muted-foreground">Skipped {summary.skipped.orders} orders and {summary.skipped.quotes} quotes (not imported)</li>}
           </ul>
           {!!summary.warnings.length && (

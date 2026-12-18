@@ -43,7 +43,7 @@ function PosWorkspace() {
   const { can } = usePermissions();
   const { isAssignedScoped } = useDataScope();
   const { params, set } = useUrlState();
-  const scope = useHubScopeFilter();
+  const scope = useHubScopeFilter('outlets');
   const qc = useQueryClient();
   const tabs: SectionTab<PosTab>[] = [...TABS, { id: 'reconciliation', label: 'Reconciliation', hidden: isAssignedScoped }];
   const tab = useSectionTab(tabs, 'overview');

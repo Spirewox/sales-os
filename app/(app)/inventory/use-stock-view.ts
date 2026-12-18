@@ -105,9 +105,15 @@ export function useStockView(allItems: InventoryItem[], logs: StockLog[]) {
   };
   const setStatus = (v: string) => set({ status: v === 'active' ? null : v });
 
+  // Kitchen-only items use the kitchen categories, which the Outlet category list doesn't hold.
+  const kitchenCategories = useMemo(
+    () => [...new Set(listItems.filter((i) => i.kitchenOnly).map((i) => String(i.category)))].sort(),
+    [listItems],
+  );
+
   return {
     search, setSearch, urlSearch,
-    category, setCategory, showKitchen,
+    category, setCategory, showKitchen, kitchenCategories,
     stockFilter, toggleStockFilter, clearStockFilter: () => set({ stock: null }),
     skuIds, setSkuIds, skuOptions,
     status, setStatus,

@@ -8,6 +8,7 @@ import { useHubContext } from '@/contexts/hub-context';
 
 import { HAS_API } from '@/lib/require-api';
 import { allLocationsLabel, resolveFilterHub, visibleHubs } from '@/lib/hub-visibility';
+import { hasOutlet, locationsFor, type LocationKind } from '@/lib/location-kinds';
 
 /** The URL key a page's own location filter is kept in. */
 export const PAGE_LOCATION_PARAM = 'loc';
@@ -16,14 +17,31 @@ export const PAGE_LOCATION_PARAM = 'loc';
  * A page's location filter. It starts from the app-wide location (the sidebar switcher), and a
  * choice made on the page only narrows that page: it is kept in the URL (?loc=), so it survives a
  * refresh or a shared link, and never changes the app-wide location or other pages.
+ *
+ * `kind` says which locations the page's picker offers: stock and finance pages include Kitchens,
+ * Outlet-only pages (POS) leave them out, kitchen pages offer only Kitchens (see lib/location-kinds).
  */
-export function useHubScopeFilter() {
+/**
+ * Whether the signed-in person has an Outlet to record a manual sale at. Company-wide users always do;
+ * someone who works only at a Kitchen does not (Kitchen sales come from Kitchen jobs).
+ */
+export function useHasOutlet(): boolean {
+  const { canSwitchHubs: isGlobal, hubId, visibleHubIds } = useDataScope();
+  const { data: hubs } = useHubs();
+  const visibleKey = visibleHubIds.join(',');
+  return useMemo(
+    () => isGlobal || hasOutlet(visibleHubs(hubs ?? [], { isGlobal, hubId, visibleHubIds: visibleKey ? visibleKey.split(',') : [] })),
+    [hubs, isGlobal, hubId, visibleKey],
+  );
+}
+
+export function useHubScopeFilter(kind: LocationKind = 'stock') {
   const shared = useHubContext();
   const { get, set } = useUrlState();
   const fromUrl = get(PAGE_LOCATION_PARAM);
   const selected = fromUrl ?? shared?.selectedHub ?? 'All';
   const setSelected = useCallback((name: string) => set({ [PAGE_LOCATION_PARAM]: name }), [set]);
-  return useHubScope(selected, setSelected);
+  return useHubScope(selected, setSelected, kind);
 }
 
 /** The app-wide location, for the sidebar switcher: choosing here scopes every page. */
@@ -33,15 +51,15 @@ export function useAppHubScopeFilter() {
   return useHubScope(shared?.selectedHub ?? localHub, shared?.setSelectedHub ?? setLocalHub);
 }
 
-function useHubScope(selectedHub: string, setFilterHub: (name: string) => void) {
+function useHubScope(selectedHub: string, setFilterHub: (name: string) => void, kind: LocationKind = 'stock') {
   const { canSwitchHubs: isGlobal, hubId, hubName, visibleHubIds } = useDataScope();
   const { data: hubs = [] } = useHubs();
   // The API returns permitted locations. Also constrain cached results while a session changes:
   // a manager of several locations sees exactly those, others their hub and its RSPs.
   const visibleKey = visibleHubIds.join(',');
   const activeHubs = useMemo(
-    () => visibleHubs(hubs, { isGlobal, hubId, visibleHubIds: visibleKey ? visibleKey.split(',') : [] }),
-    [hubs, isGlobal, hubId, visibleKey],
+    () => locationsFor(kind, visibleHubs(hubs, { isGlobal, hubId, visibleHubIds: visibleKey ? visibleKey.split(',') : [] })),
+    [hubs, isGlobal, hubId, visibleKey, kind],
   );
   const canSwitchHubs = isGlobal || activeHubs.length > 1;
 

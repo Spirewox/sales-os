@@ -131,10 +131,11 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
       sortValue: (i) => nextExpiryByItem.get(i.id) ?? null,
     },
     { id: 'cost', header: 'Avg cost', align: 'right', hideBelow: 'xl', cell: (i) => formatMoney(i.avgUnitCost), sortValue: (i) => i.avgUnitCost },
-    { id: 'price', header: 'Price', align: 'right', hideBelow: 'xl', cell: (i) => formatMoney(sellingPriceForMargin(i)), sortValue: (i) => sellingPriceForMargin(i) },
+    { id: 'price', header: 'Price', align: 'right', hideBelow: 'xl', cell: (i) => (i.kitchenOnly ? <span className="text-muted-foreground">Not sold</span> : formatMoney(sellingPriceForMargin(i))), sortValue: (i) => sellingPriceForMargin(i) },
     {
       id: 'margin', header: 'Margin', align: 'right', hideBelow: 'lg',
       cell: (i) => {
+        if (i.kitchenOnly) return <span className="text-muted-foreground">-</span>;
         const m = marginPct(i);
         return <span className={m < 0 ? 'text-destructive' : m < 15 ? 'text-warning' : ''}>{m.toFixed(1)}%</span>;
       },
@@ -164,7 +165,11 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
     </>
   ));
 
-  const categoryOptions = [{ value: 'All', label: 'All categories' }, ...PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))];
+  const categoryOptions = [
+    { value: 'All', label: 'All categories' },
+    ...PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c })),
+    ...view.kitchenCategories.filter((c) => !(PRODUCT_CATEGORIES as string[]).includes(c)).map((c) => ({ value: c, label: c })),
+  ];
   const chips: FilterChip[] = [
     ...(view.status !== 'active' ? [{ key: 'status', label: view.status === 'archived' ? 'Archived' : 'Active and archived', onRemove: () => view.setStatus('active') }] : []),
     ...(stockFilter ? [{ key: 'stock', label: STOCK_LABEL[stockFilter], onRemove: view.clearStockFilter }] : []),

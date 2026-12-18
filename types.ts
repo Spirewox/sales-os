@@ -50,7 +50,7 @@ export enum Location {
   NASARAWA = 'Nasarawa',
 }
 
-export type LocationType = 'hub' | 'rsp';
+export type LocationType = 'hub' | 'rsp' | 'kitchen';
 export type OwnershipType = 'RO' | 'RF';
 
 export interface Hub {
@@ -150,6 +150,14 @@ export enum StockMovementType {
   ADJUSTMENT = 'ADJUSTMENT',
   TRANSFER = 'TRANSFER',
   RETURN = 'RETURN',
+  /** Stock a Kitchen job used when cooking started; the reference is the job. */
+  KITCHEN_USE = 'KITCHEN_USE',
+}
+
+/** How a movement type reads on screen: "Purchase", "Kitchen use". */
+export function movementTypeLabel(type: StockMovementType | string): string {
+  if (type === StockMovementType.KITCHEN_USE) return 'Kitchen use';
+  return type.charAt(0) + type.slice(1).toLowerCase();
 }
 
 export type AuditChange = { field: string; before: string | number | boolean | null; after: string | number | boolean | null };
@@ -220,7 +228,7 @@ export interface InventoryItem {
   sku: string;
   name: string;
   category: ProductCategory;
-  unitOfMeasure: 'Cartons' | 'Units' | 'Kg' | 'Liters' | 'ml';
+  unitOfMeasure: 'Cartons' | 'Units' | 'Kg' | 'Liters' | 'ml' | (string & {});
   minStockLevel: number;
   currentStock: number;
   avgUnitCost: number;
@@ -242,6 +250,11 @@ export interface InventoryItem {
   archivedByName?: string;
   priceHistory?: { date: string; cost: number; price: number }[];
   isExpensed?: boolean;
+  /** Stocked at a Kitchen only: never sold and never sent to an Outlet. */
+  kitchenOnly?: boolean;
+  /** For a count unit such as a pack: what one holds, e.g. 25 Kg. */
+  sizeQty?: number;
+  sizeUnit?: string;
   expenseMode?: 'percent' | 'count';
   expenseValue?: number;
   expenseCountUnit?: 'carton' | 'kg';

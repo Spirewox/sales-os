@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { outletsOnly } from '@/lib/location-kinds';
 import { ShieldAlert } from 'lucide-react';
 import type { InventoryItem } from '@/types';
 import { useCreateProduct, useHubs, useSuppliers } from '@/hooks/use-queries';
@@ -54,7 +55,9 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
   const activeSuppliers = supplierList?.items ?? [];
 
   const [newProduct, setNewProduct] = useState<NewProductForm>(() => {
-    const picked = hubScope.activeHubs.find((h) => h.name === hubScope.filterHub);
+    // Kitchen stock has its own form (Add Kitchen item), so this one offers Outlets only.
+    const outlets = outletsOnly(hubScope.activeHubs);
+    const picked = outlets.find((h) => h.name === hubScope.filterHub) ?? outlets.find((h) => h.id === hubScope.defaultHubId) ?? outlets[0];
     return emptyNewProduct(picked?.id ?? hubScope.defaultHubId, picked?.name ?? hubScope.defaultHubName);
   });
   const [initialStockDraft, setInitialStockDraft] = useState('');
@@ -300,7 +303,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
                 const hub = hubScope.activeHubs.find((h) => h.id === v);
                 setNewProduct({ ...newProduct, hubId: hub?.id, location: hub?.name || '' });
               }}
-              options={hubScope.activeHubs.map((h) => ({ value: h.id, label: hubOptionLabel(h) }))}
+              options={outletsOnly(hubScope.activeHubs).map((h) => ({ value: h.id, label: hubOptionLabel(h) }))}
             />
           ) : (
             <input id="sku-location" type="text" readOnly disabled value={hubScope.hubName} className={fieldClass} />

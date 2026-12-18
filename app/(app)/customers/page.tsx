@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { FileSpreadsheet, Plus, Upload, Users } from 'lucide-react';
 import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import { useUrlState } from '@/hooks/use-url-state';
+import { useHasOutlet } from '@/hooks/use-hub-scope';
 import { usePageSize } from '@/hooks/use-page-size';
 import { fetchCustomers, useCreditSummary, useCustomer, useCustomers, useSegments } from '@/hooks/use-queries';
 import { useExport } from '@/hooks/use-export';
@@ -44,6 +45,7 @@ export default function CustomersPage() {
 function Customers() {
   const router = useRouter();
   const { can } = usePermissions();
+  const hasOutlet = useHasOutlet();
   const hubScope = useHubScopeFilter();
   // Match review is temporary, until duplicate customers are sorted. Settings > Roles: Review customer matches.
   const canReviewMatches = can('customers.review_matches');
@@ -137,7 +139,8 @@ function Customers() {
     },
   ];
 
-  const canSell = can('sales.create');
+  // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
+  const canSell = can('sales.create') && hasOutlet;
   const canLog = can('interactions.create');
   const columns = customerColumns(creditByCustomer, f.segmentNames, meta.outletScoped === true);
   const filtered = f.chips.length > 0;

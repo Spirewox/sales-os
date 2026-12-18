@@ -17,10 +17,12 @@ import {
   isEditableStage,
   MODE_LABELS,
   naira,
+  shortfallOf,
   STAGE_LABELS,
   type KitchenJob,
+  type KitchenStockShortfall,
 } from '@/lib/kitchen-types';
-import { btnSecondary, ErrorPanel, inputClass, labelClass, PaymentBadge, StageBadge } from './kitchen-ui';
+import { btnSecondary, ErrorPanel, inputClass, labelClass, PaymentBadge, ShortfallDialog, StageBadge } from './kitchen-ui';
 import { CostingTab, PaymentsTab, ShoppingTab, SummaryTab, TimelineTab } from './job-panel-tabs';
 
 type Tab = 'summary' | 'costing' | 'shopping' | 'payments' | 'timeline';
@@ -66,6 +68,7 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
   const archive = useArchiveKitchenJob();
   const [confirming, setConfirming] = useState<null | 'cancel' | 'void' | 'decline'>(null);
   const [reason, setReason] = useState('');
+  const [shortfall, setShortfall] = useState<KitchenStockShortfall[] | null>(null);
   const due = dueState(job, dueSoonMinutes);
   const busy = action.isPending;
   const quoteStage = job.stage === 'draft' || job.stage === 'quoted';
@@ -85,7 +88,11 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
           setReason('');
           if (name === 'duplicate') onOpenJob(j._id);
         },
-        onError: (e) => toast.error(e.message),
+        onError: (e) => {
+          const short = shortfallOf(e);
+          if (short) setShortfall(short);
+          else toast.error(e.message);
+        },
       },
     );
 
@@ -140,10 +147,12 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
   const activeTab = tabs.some((t) => t.id === tab && !t.hidden) ? tab : 'summary';
 
   return (
+    <>
+    {shortfall && <ShortfallDialog code={job.code} shortfall={shortfall} onClose={() => setShortfall(null)} />}
     <EntityDrawer
       onClose={onClose}
       width="lg"
-      dismissible={!confirming}
+      dismissible={!confirming && !shortfall}
       title={job.customer_name || 'Walk-in customer'}
       status={<><StageBadge stage={job.stage} /><PaymentBadge job={job} /></>}
       subtitle={
@@ -207,5 +216,6 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
         {activeTab === 'timeline' && <TimelineTab job={job} canManage={canManage} />}
       </div>
     </EntityDrawer>
+    </>
   );
 }
