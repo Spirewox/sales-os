@@ -31,6 +31,12 @@ const APPLYING: Record<string, string> = {
   reject: 'Applying the rejection: the till is being asked to send the payment again.',
   cancel: 'Cancelling the sale: the held stock is being released.',
 };
+/** Offline sales (offline mode phase 4): the sale is already recorded and the customer has the goods; nothing is held. */
+const APPLYING_OFFLINE: Record<string, string> = {
+  approve: 'Applying the approval: the sale is being marked paid.',
+  reject: 'Applying the rejection: the till is being asked to collect the payment again.',
+  cancel: 'Cancelling the sale: it is being voided and its stock returned.',
+};
 
 function CopyValue({ value, label }: Readonly<{ value: string; label: string }>) {
   const [copied, setCopied] = useState(false);
@@ -251,7 +257,7 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
           {review.state === 'deciding' && (
             <p role="status" className={cn(notice, 'flex items-center gap-2')}>
               <Loader2 size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />
-              {(review.pendingAction && APPLYING[review.pendingAction]) || 'Applying…'}
+              {(review.pendingAction && (review.offline ? APPLYING_OFFLINE : APPLYING)[review.pendingAction]) || 'Applying…'}
             </p>
           )}
           {review.error && review.state === 'waiting' && (
@@ -266,7 +272,9 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
                 : 'Waiting for someone who can review payments.'}
             </p>
           )}
-          {review.state === 'rejected' && <p className={notice}>Rejected and sent back to the till. The stock stays held until the till sends the payment again or the sale is cancelled.</p>}
+          {review.state === 'rejected' && <p className={notice}>{review.offline
+            ? 'Rejected and sent back to the till. The customer already has the goods, and the sale stays unpaid until the cashier collects the payment again or the sale is cancelled.'
+            : 'Rejected and sent back to the till. The stock stays held until the till sends the payment again or the sale is cancelled.'}</p>}
 
           {openOnes.length > 1 && (
             <section className="space-y-2" aria-labelledby="pr-choose">
@@ -382,8 +390,8 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
         <ConfirmDialog
           title="Approve this payment?"
           message={split
-            ? <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. This part counts as paid. The sale is recorded once all {formatKoboExact(review.dueKobo)} is in{others.length ? <>; the other parts are {others.map((p) => `${p.method ?? 'payment'} ${formatKoboExact(p.amountKobo)}`).join(', ')}</> : null}.</>
-            : <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. The sale is recorded, the held stock is used, and the till is told the payment is confirmed.</>}
+            ? <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. This part counts as paid. {review.offline ? <>The customer already has the goods; the sale is marked paid once all {formatKoboExact(review.dueKobo)} is in</> : <>The sale is recorded once all {formatKoboExact(review.dueKobo)} is in</>}{others.length ? <>; the other parts are {others.map((p) => `${p.method ?? 'payment'} ${formatKoboExact(p.amountKobo)}`).join(', ')}</> : null}.</>
+            : <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. {review.offline ? 'The customer already has the goods. The sale is marked paid and the till is told the payment is confirmed.' : 'The sale is recorded, the held stock is used, and the till is told the payment is confirmed.'}</>}
           confirmLabel="Approve"
           tone="default"
           busy={decide.isPending}
@@ -432,12 +440,16 @@ function ReasonForm({ kind, review, submission, split, busy, onClose, onSubmit }
       disabledReason={reason.trim() ? null : reject ? 'Say why it is rejected' : 'Say why the sale is cancelled'}
     >
       <p className="rounded-md border bg-muted/40 p-3 text-sm">
-        {reject
+        {reject && review.offline
+          ? (split
+            ? 'Only this part goes back to the till. The customer already has the goods, money already taken still counts, and the cashier collects this part again. The cashier sees your reason.'
+            : 'The customer already has the goods. The sale stays unpaid and the cashier collects this payment again. The cashier sees your reason.')
+          : reject
           ? (split
             ? 'Only this part goes back to the till. Money already taken still counts, the stock stays held, and the cashier collects this part again. The cashier sees your reason.'
             : 'The stock stays held and the till is asked to send the payment again. The cashier sees your reason.')
           : review.offline
-            ? `This voids the sale and puts its stock back.${review.paidKobo > 0 ? ` ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it.` : ' The customer already took the goods, so record that loss separately.'} The cashier sees your reason.`
+            ? `The customer already has the goods. Cancelling voids the sale and returns its stock.${review.paidKobo > 0 ? ` ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it.` : ' Record the goods the customer took as a loss separately.'} The cashier sees your reason.`
           : (review.paidKobo > 0
             ? `This releases the held stock and no sale is recorded. ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it. The cashier sees your reason.`
             : 'This releases the held stock and no sale is recorded. The customer already took the goods, so record that loss separately. The cashier sees your reason.')}
