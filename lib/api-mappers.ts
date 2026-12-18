@@ -1,3 +1,4 @@
+import { mapSalePayments } from './sale-payments';
 import {
   ApiHub,
   ApiCustomer,
@@ -304,6 +305,7 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
     deliveryStatus: s.delivery_status as DeliveryStatus | undefined,
     deliveryAddress: s.delivery_address,
     paymentType: s.payment_type,
+    payments: mapSalePayments(s.payments),
     paymentMode,
     amountPaid: s.amount_paid,
     dueDate: s.due_date ? toDateStr(s.due_date) : undefined,

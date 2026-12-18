@@ -1,6 +1,7 @@
 import type { Sale } from '@/types';
 import { formatDate, formatMoney } from '@/lib/format';
 import { saleBalance, saleItemsLabel, saleRef } from './sales-utils';
+import { isSplitSale } from '@/lib/sale-payments';
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -32,7 +33,7 @@ ${sale.discount ? row('Discount', formatMoney(sale.discount)) : ''}
 ${row('Total', formatMoney(sale.amount), true)}
 ${row('Paid', formatMoney(paid))}
 ${balance > 0 ? row('Balance due', formatMoney(balance), true) : ''}
-${sale.paymentType ? row('Method', sale.paymentType) : ''}
+${isSplitSale(sale) ? sale.payments!.map((p) => row(p.reference ? `${p.method} (${p.reference})` : p.method, formatMoney(p.amount))).join('') : sale.paymentType ? row('Method', sale.paymentType) : ''}
 </table>
 ${sale.status === 'Voided' ? '<p style="margin-top:12px;color:#b91c1c;font-weight:600">VOIDED</p>' : ''}
 <p style="margin-top:16px">Served by ${esc(sale.agentName || '-')}. Thank you.</p>

@@ -482,6 +482,8 @@ export interface Sale {
   customerPhone?: string;
   acceptanceConfirmed?: boolean;
   paymentType?: string;
+  /** Split payments: each part of a till sale paid in more than one way (naira). */
+  payments?: import('./lib/sale-payments').SalePayment[];
   paymentMode?: string;
   amountPaid?: number;
   /** Credit due date (YYYY-MM-DD) when the API returns one on the sale. */

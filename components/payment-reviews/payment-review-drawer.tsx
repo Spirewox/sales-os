@@ -11,6 +11,10 @@ import { useDecidePaymentReview, usePaymentReview, usePaymentReviewPhoto } from 
 import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
+  otherLiveParts,
+  PAYMENT_PART_CHANNEL_LABEL,
+  PAYMENT_PART_STATUS_LABEL,
+  paymentPartTone,
   PAYMENT_REVIEW_STATE_LABEL,
   paymentReviewTone,
   SUBMISSION_DECISION_LABEL,
@@ -155,6 +159,8 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
   const decide = useDecidePaymentReview();
   const [approving, setApproving] = useState(false);
   const [form, setForm] = useState<'reject' | 'cancel' | null>(null);
+  // Split payments: more than one part can wait for a decision; the reviewer picks which one to check.
+  const [chosenId, setChosenId] = useState<string | null>(null);
 
   if (!review) {
     return (
@@ -164,11 +170,14 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
     );
   }
 
-  const open = review.submissions.find((s) => s.id === review.openSubmissionId) ?? null;
+  const openOnes = review.submissions.filter((s) => review.openSubmissionIds.includes(s.id) && !s.decision);
+  const open = openOnes.find((s) => s.id === chosenId) ?? openOnes.find((s) => s.id === review.openSubmissionId) ?? openOnes[0] ?? null;
   const latest = review.submissions.at(-1) ?? null;
   const shown = open ?? latest;
   const earlier = review.submissions.filter((s) => s !== shown).reverse();
-  const canAct = review.canDecide && !!open;
+  const canAct = !!open && open.canDecide;
+  const split = review.parts.length > 1;
+  const others = otherLiveParts(review, shown?.id ?? null);
 
   const run = async (action: 'approve' | 'reject' | 'cancel', reason: string | undefined, done: () => void) => {
     if (!open) return;
@@ -209,10 +218,14 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
           />
         ) : undefined}
         stats={[
-          { label: 'Amount due', value: formatKoboExact(review.amountDueKobo) },
+          split
+            ? { label: 'This part', value: formatKoboExact(shown?.amountKobo ?? review.amountDueKobo) }
+            : { label: 'Amount due', value: formatKoboExact(review.amountDueKobo) },
+          ...(split ? [{ label: 'Sale total', value: formatKoboExact(review.totalKobo) }] : []),
           { label: 'Method', value: review.method ?? '-' },
           { label: 'Customer', value: review.customerName ?? 'Walk-in' },
-          { label: 'Submissions', value: plural(review.submissionCount, 'try', 'tries') },
+          // A split sale lists every submission under Payment parts and Other submissions.
+          ...(split ? [] : [{ label: 'Submissions', value: plural(review.submissionCount, 'try', 'tries') }]),
         ]}
       >
         <div className="space-y-6 text-sm">
@@ -223,6 +236,11 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
               The till could not confirm this {review.method ? review.method.toLowerCase() : ''} payment itself. The customer has the goods and the stock is held.
               Check that the money arrived, then approve, reject or cancel the sale.
             </p>
+            {split && (
+              <p className="text-muted-foreground">
+                The customer paid this sale in parts. Only the part below is for you to check: approving it does not approve the other parts, and rejecting it sends back only this part.
+              </p>
+            )}
           </section>
 
           {review.state === 'deciding' && (
@@ -245,9 +263,24 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
           )}
           {review.state === 'rejected' && <p className={notice}>Rejected and sent back to the till. The stock stays held until the till sends the payment again or the sale is cancelled.</p>}
 
+          {openOnes.length > 1 && (
+            <section className="space-y-2" aria-labelledby="pr-choose">
+              <h3 id="pr-choose" className={sectionTitle}>Parts to check ({openOnes.length})</h3>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Choose the part to check">
+                {openOnes.map((s) => (
+                  <Button key={s.id} type="button" size="sm" variant={s === open ? 'default' : 'outline'} aria-pressed={s === open} onClick={() => setChosenId(s.id)}>
+                    {s.method ?? 'Payment'} {formatKoboExact(s.amountKobo)}
+                  </Button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {split && <SalePaymentParts review={review} currentId={shown?.id ?? null} />}
+
           {shown && (
             <section className="space-y-2" aria-labelledby="pr-current">
-              <h3 id="pr-current" className={sectionTitle}>{open ? 'Payment to check' : 'Latest submission'}</h3>
+              <h3 id="pr-current" className={sectionTitle}>{open ? (split ? 'Part to check' : 'Payment to check') : 'Latest submission'}</h3>
               {!open && shown.decision && <DecisionLine submission={shown} />}
               <SubmissionDetails review={review} submission={shown} />
             </section>
@@ -255,7 +288,7 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
 
           {earlier.length > 0 && (
             <section className="space-y-3" aria-labelledby="pr-earlier">
-              <h3 id="pr-earlier" className={sectionTitle}>Earlier submissions ({earlier.length})</h3>
+              <h3 id="pr-earlier" className={sectionTitle}>{split ? 'Other submissions' : 'Earlier submissions'} ({earlier.length})</h3>
               <ul className="space-y-3">
                 {earlier.map((s) => (
                   <li key={s.id} className="space-y-2 rounded-lg border p-3">
@@ -343,7 +376,9 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
       {approving && open && (
         <ConfirmDialog
           title="Approve this payment?"
-          message={<>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. The sale is recorded, the held stock is used, and the till is told the payment is confirmed.</>}
+          message={split
+            ? <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. This part counts as paid. The sale is recorded once all {formatKoboExact(review.dueKobo)} is in{others.length ? <>; the other parts are {others.map((p) => `${p.method ?? 'payment'} ${formatKoboExact(p.amountKobo)}`).join(', ')}</> : null}.</>
+            : <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. The sale is recorded, the held stock is used, and the till is told the payment is confirmed.</>}
           confirmLabel="Approve"
           tone="default"
           busy={decide.isPending}
@@ -355,6 +390,8 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
         <ReasonForm
           kind={form}
           review={review}
+          submission={open}
+          split={split}
           busy={decide.isPending}
           onClose={() => setForm(null)}
           onSubmit={(reason) => run(form, reason, () => setForm(null))}
@@ -374,13 +411,15 @@ function DecisionLine({ submission: s }: Readonly<{ submission: PaymentSubmissio
   );
 }
 
-function ReasonForm({ kind, review, busy, onClose, onSubmit }: Readonly<{ kind: 'reject' | 'cancel'; review: PaymentReview; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void }>) {
+function ReasonForm({ kind, review, submission, split, busy, onClose, onSubmit }: Readonly<{ kind: 'reject' | 'cancel'; review: PaymentReview; submission: PaymentSubmission; split: boolean; busy: boolean; onClose: () => void; onSubmit: (reason: string) => void }>) {
   const [reason, setReason] = useState('');
   const reject = kind === 'reject';
   return (
     <FormSheet
       title={reject ? 'Reject the payment' : 'Cancel the sale'}
-      description={`Sale ${review.saleRef}, ${formatKoboExact(review.amountDueKobo)}${review.method ? ` by ${review.method.toLowerCase()}` : ''}`}
+      description={split
+        ? `Sale ${review.saleRef}, this part ${formatKoboExact(submission.amountKobo)}${submission.method ? ` by ${submission.method.toLowerCase()}` : ''} of ${formatKoboExact(review.totalKobo)}`
+        : `Sale ${review.saleRef}, ${formatKoboExact(review.amountDueKobo)}${review.method ? ` by ${review.method.toLowerCase()}` : ''}`}
       onClose={onClose}
       onSubmit={() => onSubmit(reason.trim())}
       submitLabel={reject ? 'Reject payment' : 'Cancel sale'}
@@ -389,12 +428,49 @@ function ReasonForm({ kind, review, busy, onClose, onSubmit }: Readonly<{ kind: 
     >
       <p className="rounded-md border bg-muted/40 p-3 text-sm">
         {reject
-          ? 'The stock stays held and the till is asked to send the payment again. The cashier sees your reason.'
-          : 'This releases the held stock and no sale is recorded. The customer already took the goods, so record that loss separately. The cashier sees your reason.'}
+          ? (split
+            ? 'Only this part goes back to the till. Money already taken still counts, the stock stays held, and the cashier collects this part again. The cashier sees your reason.'
+            : 'The stock stays held and the till is asked to send the payment again. The cashier sees your reason.')
+          : (review.paidKobo > 0
+            ? `This releases the held stock and no sale is recorded. ${formatKoboExact(review.paidKobo)} already taken is listed under Money to give back until someone returns it. The cashier sees your reason.`
+            : 'This releases the held stock and no sale is recorded. The customer already took the goods, so record that loss separately. The cashier sees your reason.')}
       </p>
       <FormField label={reject ? 'Why it is rejected' : 'Why the sale is cancelled'} htmlFor="payment-review-reason" required>
         <Textarea id="payment-review-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} />
       </FormField>
     </FormSheet>
+  );
+}
+
+/** Split payments: every part of the sale's payment, with what is paid and what is still to pay. */
+function SalePaymentParts({ review, currentId }: Readonly<{ review: PaymentReview; currentId: string | null }>) {
+  return (
+    <section className="space-y-2" aria-labelledby="pr-parts">
+      <h3 id="pr-parts" className={sectionTitle}>Payment parts</h3>
+      <ul className="divide-y rounded-lg border">
+        {review.parts.map((p) => (
+          <li key={p.id} className={cn('flex flex-wrap items-center justify-between gap-2 px-3 py-2', p.submissionId && p.submissionId === currentId && 'bg-muted/40')}>
+            <span className="min-w-0">
+              <span className="font-medium">{p.method ?? 'Payment'}</span>
+              {p.submissionId && p.submissionId === currentId && <span className="text-muted-foreground"> (this part)</span>}
+              <span className="block text-xs text-muted-foreground">
+                {[p.channel ? PAYMENT_PART_CHANNEL_LABEL[p.channel] : null, p.reference, p.confirmedByName ? `confirmed by ${p.confirmedByName}` : null].filter(Boolean).join(', ')}
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span className="tabular-nums">{formatKoboExact(p.amountKobo)}</span>
+              {p.status && <StatusBadge tone={paymentPartTone(p.status)}>{PAYMENT_PART_STATUS_LABEL[p.status]}</StatusBadge>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <dl className="divide-y">
+        <Row label="Sale total"><span className="tabular-nums">{formatKoboExact(review.totalKobo)}</span></Row>
+        {review.dueKobo !== review.totalKobo && <Row label="To pay now"><span className="tabular-nums">{formatKoboExact(review.dueKobo)}</span></Row>}
+        <Row label="Paid"><span className="tabular-nums">{formatKoboExact(review.paidKobo)}</span></Row>
+        <Row label="Waiting"><span className="tabular-nums">{formatKoboExact(review.heldKobo)}</span></Row>
+        <Row label="Still to pay"><span className="tabular-nums">{formatKoboExact(review.remainingKobo)}</span></Row>
+      </dl>
+    </section>
   );
 }

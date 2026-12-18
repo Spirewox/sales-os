@@ -68,6 +68,40 @@ export type PaymentSubmission = {
   decisionReason: string | null;
   decidedByName: string | null;
   decidedAt: string | null;
+  /** Split payments: the part this submission is for, and whether this person can decide it. */
+  partId: string | null;
+  canDecide: boolean;
+};
+
+/** One part of a split till payment: cash counted, a Moniepoint request, or a transfer/card sent for review. */
+export type PaymentPartStatus = 'confirmed' | 'pending' | 'under_review' | 'rejected' | 'cancelled';
+export type PaymentPart = {
+  id: string;
+  method: string | null;
+  channel: 'manual' | 'moniepoint' | 'review' | null;
+  amountKobo: number;
+  status: PaymentPartStatus | null;
+  reference: string | null;
+  submissionId: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+};
+
+export const PAYMENT_PART_STATUS_LABEL: Record<PaymentPartStatus, string> = {
+  confirmed: 'Paid',
+  pending: 'Waiting on terminal',
+  under_review: 'Under review',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+};
+
+export const paymentPartTone = (s: PaymentPartStatus | null) =>
+  s === 'confirmed' ? 'good' : s === 'pending' || s === 'under_review' ? 'warning' : 'neutral';
+
+export const PAYMENT_PART_CHANNEL_LABEL: Record<NonNullable<PaymentPart['channel']>, string> = {
+  manual: 'Cash at the till',
+  moniepoint: 'Moniepoint',
+  review: 'Sent for review',
 };
 
 export type PaymentReviewLine = { name: string; unit: string | null; qty: number; unitPriceKobo: number; discountKobo: number; lineTotalKobo: number };
@@ -88,6 +122,14 @@ export type PaymentAttempt = {
 export type PaymentReview = PaymentReviewRow & {
   totalKobo: number;
   openSubmissionId: string | null;
+  /** Split payments: every submission still waiting for a decision, and every part of the payment. */
+  openSubmissionIds: string[];
+  parts: PaymentPart[];
+  /** What the till collects now: the sale total, less any part on credit. */
+  dueKobo: number;
+  paidKobo: number;
+  heldKobo: number;
+  remainingKobo: number;
   pendingAction: PaymentReviewAction | null;
   submissions: PaymentSubmission[];
   lines: PaymentReviewLine[];
@@ -108,11 +150,21 @@ export type ApiPaymentReviewRow = {
 export type ApiPaymentReview = ApiPaymentReviewRow & {
   total_kobo: number;
   open_submission_id: Nullable<string>;
+  open_submission_ids?: string[];
+  parts?: {
+    id: string; method: Nullable<string>; channel: Nullable<'manual' | 'moniepoint' | 'review'>; amount_kobo: number; status: Nullable<PaymentPartStatus>;
+    reference: Nullable<string>; submission_id: Nullable<string>; confirmed_by_name: Nullable<string>; confirmed_at: Nullable<string>;
+  }[];
+  due_kobo?: number;
+  paid_kobo?: number;
+  held_kobo?: number;
+  remaining_kobo?: number;
   pending_decision: Nullable<{ action: PaymentReviewAction }>;
   submissions: {
     id: string; method: Nullable<string>; amount_kobo: number; reference: Nullable<string>; note: Nullable<string>; has_photo: boolean;
     submitted_by_name: Nullable<string>; submitted_by_me?: boolean; submitted_at: Nullable<string>;
     decision: Nullable<'approved' | 'rejected' | 'cancelled'>; decision_reason: Nullable<string>; decided_by_name: Nullable<string>; decided_at: Nullable<string>;
+    part_id?: Nullable<string>; can_decide?: boolean;
   }[];
   lines: { name: string; unit: Nullable<string>; qty: number; unit_price_kobo: number; discount_kobo: number; line_total_kobo: number }[];
   attempts: {
@@ -149,6 +201,9 @@ export function mapPaymentReview(r: ApiPaymentReview): PaymentReview {
     ...mapPaymentReviewRow(r),
     totalKobo: r.total_kobo ?? 0,
     openSubmissionId: r.open_submission_id ?? null,
+    openSubmissionIds: r.open_submission_ids ?? (r.open_submission_id ? [r.open_submission_id] : []),
+    dueKobo: r.due_kobo ?? r.total_kobo ?? 0,
+    ...paymentParts(r),
     pendingAction: r.pending_decision?.action ?? null,
     submissions: (r.submissions ?? []).map((s) => ({
       id: s.id,
@@ -164,6 +219,9 @@ export function mapPaymentReview(r: ApiPaymentReview): PaymentReview {
       decisionReason: s.decision_reason ?? null,
       decidedByName: s.decided_by_name ?? null,
       decidedAt: s.decided_at ?? null,
+      partId: s.part_id ?? null,
+      // An older API sends no per-submission flag: only the open submission could be decided.
+      canDecide: s.can_decide ?? (!!r.can_decide && s.id === r.open_submission_id),
     })),
     lines: (r.lines ?? []).map((l) => ({
       name: l.name, unit: l.unit ?? null, qty: l.qty ?? 0, unitPriceKobo: l.unit_price_kobo ?? 0, discountKobo: l.discount_kobo ?? 0, lineTotalKobo: l.line_total_kobo ?? 0,
@@ -190,3 +248,34 @@ export function formatKoboExact(kobo: number | null | undefined): string {
 /** The photo endpoint for one submission (served by the CRM backend; never a bucket URL). */
 export const paymentReviewPhotoPath = (reviewId: string, submissionId: string) =>
   `payment-reviews/${encodeURIComponent(reviewId)}/submissions/${encodeURIComponent(submissionId)}/photo`;
+
+/**
+ * The parts of the payment. An API from before split payments sends none: then each submission is a part
+ * of the whole amount due, and an approved one paid it.
+ */
+function paymentParts(r: ApiPaymentReview): Pick<PaymentReview, 'parts' | 'paidKobo' | 'heldKobo' | 'remainingKobo'> {
+  if (r.parts) {
+    return {
+      parts: r.parts.map((p) => ({
+        id: p.id, method: p.method ?? null, channel: p.channel ?? null, amountKobo: p.amount_kobo ?? 0, status: p.status ?? null, reference: p.reference ?? null,
+        submissionId: p.submission_id ?? null, confirmedByName: p.confirmed_by_name ?? null, confirmedAt: p.confirmed_at ?? null,
+      })),
+      paidKobo: r.paid_kobo ?? 0,
+      heldKobo: r.held_kobo ?? 0,
+      remainingKobo: r.remaining_kobo ?? 0,
+    };
+  }
+  const parts: PaymentPart[] = (r.submissions ?? []).map((s) => ({
+    id: s.id, method: s.method ?? null, channel: 'review', amountKobo: s.amount_kobo ?? 0,
+    status: s.decision === 'approved' ? 'confirmed' : s.decision ?? 'under_review', reference: s.reference ?? null, submissionId: s.id,
+    confirmedByName: s.decision === 'approved' ? s.decided_by_name ?? null : null, confirmedAt: s.decision === 'approved' ? s.decided_at ?? null : null,
+  }));
+  const sum = (st: PaymentPartStatus) => parts.filter((p) => p.status === st).reduce((a, p) => a + p.amountKobo, 0);
+  const paid = sum('confirmed');
+  const held = sum('under_review') + sum('pending');
+  return { parts, paidKobo: paid, heldKobo: held, remainingKobo: Math.max(0, (r.amount_due_kobo ?? 0) - paid - held) };
+}
+
+/** Parts other than the one a submission is for, that count towards the sale (paid or waiting). */
+export const otherLiveParts = (review: Pick<PaymentReview, 'parts'>, submissionId: string | null) =>
+  review.parts.filter((p) => p.submissionId !== submissionId && (p.status === 'confirmed' || p.status === 'pending' || p.status === 'under_review'));

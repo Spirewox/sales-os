@@ -12,6 +12,7 @@ import {
   type PaymentReviewAction,
   type PaymentReviewFilter,
 } from '@/lib/payment-reviews';
+import { mapGiveBackRow, type ApiGiveBackRow, type GiveBackFilter } from '@/lib/cash-to-give-back';
 
 export const PAYMENT_REVIEWS_KEY = ['paymentReviews'] as const;
 
@@ -97,5 +98,44 @@ export function useDecidePaymentReview() {
       void qc.invalidateQueries({ queryKey: PAYMENT_REVIEWS_KEY });
       void qc.invalidateQueries({ queryKey: ['sales'] });
     },
+  });
+}
+
+export const CASH_TO_GIVE_BACK_KEY = [...PAYMENT_REVIEWS_KEY, 'giveBack'] as const;
+
+/** Split sales a reviewer cancelled after part of the money was taken: money owed back to the customer. */
+export function useCashToGiveBack(filters: { state: GiveBackFilter; hubId?: string; page: number; limit: number }, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...CASH_TO_GIVE_BACK_KEY, filters],
+    enabled: HAS_API && (options.enabled ?? true),
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const params = new URLSearchParams({ state: filters.state, page: String(filters.page), limit: String(filters.limit) });
+      if (filters.hubId) params.set('hub_id', filters.hubId);
+      const res = await axiosGet(`payment-reviews/cash-to-give-back?${params}`, true) as {
+        data?: ApiGiveBackRow[]; meta?: { page: number; total: number; total_pages: number };
+        open?: { count: number; amount_kobo: number }; can_mark?: boolean;
+      };
+      return {
+        rows: (res.data ?? []).map(mapGiveBackRow),
+        meta: { page: res.meta?.page ?? filters.page, total: res.meta?.total ?? 0, totalPages: res.meta?.total_pages ?? 1 },
+        open: { count: res.open?.count ?? 0, amountKobo: res.open?.amount_kobo ?? 0 },
+        canMark: !!res.can_mark,
+      };
+    },
+  });
+}
+
+export function useMarkGivenBack() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; note?: string }) => {
+      requireApi();
+      const res = await axiosPost(`payment-reviews/cash-to-give-back/${encodeURIComponent(input.id)}/given-back`, { note: input.note || undefined }, true) as {
+        message?: string; data: ApiGiveBackRow;
+      };
+      return { row: mapGiveBackRow(res.data), message: res.message };
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: CASH_TO_GIVE_BACK_KEY }),
   });
 }

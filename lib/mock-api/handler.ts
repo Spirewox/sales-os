@@ -341,7 +341,8 @@ function analyticsOverview(q: URLSearchParams): AnalyticsOverviewData {
       }),
       channelBreakdown: groupBy(rows, (s) => s.channel ?? 'Walk-In').map(([name, list]) => ({ name, revenue: sum(list.map((s) => s.amount)), count: list.length })),
       paymentModeSplit: split((s) => s.payment_mode ?? 'Full Payment'),
-      paymentTypeSplit: split((s) => s.payment_type ?? 'Cash'),
+      // Split payments: each part counts under its own method.
+      paymentTypeSplit: groupBy(rows.flatMap(saleParts), (p) => p.method).map(([name, list]) => ({ name, value: sum(list.map((p) => p.amount)), count: list.length })),
       collectedVsOutstanding: { collected: totalRevenue - outstanding, outstanding, total: totalRevenue },
       aovTrend: monthlyTrend.map((m) => ({ key: m.key, month: m.month, aov: Math.round(m.revenue / Math.max(1, m.orders)) })),
       aovWeeklyTrend: trend(byWeek, weekLabel).map((m) => ({ key: m.key, month: m.month, aov: Math.round(m.revenue / Math.max(1, m.orders)) })),
@@ -565,6 +566,7 @@ const GET_ROUTES: Route[] = [
   [/^suppliers\/([^/]+)$/, (m) => db.suppliers.find((s) => s._id === m[1]) ?? db.suppliers[0]],
   [/^credits\/summary$/, (_m, q) => creditSummary(q)],
   [/^payment-reviews$/, (_m, q) => paymentReviews.list(q)],
+  [/^payment-reviews\/cash-to-give-back$/, (_m, q) => paymentReviews.giveBackList(q)],
   [/^payment-reviews\/([^/]+)$/, (m) => paymentReviews.get(m[1], reviewer()).data],
   [/^credit-reviews$/, (_m, q) => creditReviews.list(q, reviewer())],
   [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
@@ -616,7 +618,7 @@ const GET_ROUTES: Route[] = [
       tillCount: loc.length * 2, registeredCount: loc.length * 2,
       netSales: sum(pos.map((s) => s.amount)), transactions: pos.length, refunds: 0,
       locations: loc,
-      payments: groupBy(pos, (s) => s.payment_type ?? 'Cash').map(([method, list]) => ({ method, netSales: sum(list.map((s) => s.amount)), transactions: list.length })),
+      payments: groupBy(pos.flatMap(saleParts), (p) => p.method).map(([method, list]) => ({ method, netSales: sum(list.map((p) => p.amount)), transactions: list.length })),
     });
   }],
   [/^notifications$/, () => ({ data: db.notifications, unread: db.notifications.filter((n) => !n.readAt).length, live: false })],
@@ -661,6 +663,8 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   // Till payments sent for review: decide (one is read in GET_ROUTES, the photo in mockAdapter).
   const paymentDecision = path.match(/^payment-reviews\/([^/]+)\/decision$/);
   if (method === 'post' && paymentDecision) return paymentReviews.decide(paymentDecision[1], (body ?? {}) as never, reviewer());
+  const givenBack = path.match(/^payment-reviews\/cash-to-give-back\/([^/]+)\/given-back$/);
+  if (method === 'post' && givenBack) return paymentReviews.markGivenBack(givenBack[1], (body ?? {}) as never, reviewer());
   // Flagged-credit reviews: read one, raise, decide, withdraw.
   if (path.startsWith('credit-reviews/') || path === 'credit-reviews') {
     const one = path.match(/^credit-reviews\/([^/]+)$/);
@@ -761,3 +765,8 @@ export const mockAdapter: AxiosAdapter = async (config: InternalAxiosRequestConf
   if (res.status >= 400) throw new AxiosError(`Request failed with status code ${res.status}`, AxiosError.ERR_BAD_REQUEST, config, {}, response);
   return response;
 };
+
+/** Split payments: a sale's parts, or one part for a sale from before split payments. */
+function saleParts(s: ApiSale): { method: string; amount: number }[] {
+  return s.payments?.length ? s.payments.map((p) => ({ method: p.method ?? 'Cash', amount: Number(p.amount) || 0 })) : [{ method: s.payment_type ?? 'Cash', amount: s.amount }];
+}
