@@ -567,6 +567,7 @@ const GET_ROUTES: Route[] = [
   [/^credits\/summary$/, (_m, q) => creditSummary(q)],
   [/^payment-reviews$/, (_m, q) => paymentReviews.list(q)],
   [/^payment-reviews\/cash-to-give-back$/, (_m, q) => paymentReviews.giveBackList(q)],
+  [/^payment-reviews\/unfinished$/, () => paymentReviews.unfinishedList()],
   [/^payment-reviews\/([^/]+)$/, (m) => paymentReviews.get(m[1], reviewer()).data],
   [/^credit-reviews$/, (_m, q) => creditReviews.list(q, reviewer())],
   [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
@@ -665,6 +666,8 @@ function route(method: string, path: string, q: URLSearchParams, body: unknown):
   if (method === 'post' && paymentDecision) return paymentReviews.decide(paymentDecision[1], (body ?? {}) as never, reviewer());
   const givenBack = path.match(/^payment-reviews\/cash-to-give-back\/([^/]+)\/given-back$/);
   if (method === 'post' && givenBack) return paymentReviews.markGivenBack(givenBack[1], (body ?? {}) as never, reviewer());
+  const cancelUnfinished = path.match(/^payment-reviews\/unfinished\/([^/]+)\/cancel$/);
+  if (method === 'post' && cancelUnfinished) return paymentReviews.cancelUnfinished(cancelUnfinished[1], (body ?? {}) as never, reviewer());
   // Flagged-credit reviews: read one, raise, decide, withdraw.
   if (path.startsWith('credit-reviews/') || path === 'credit-reviews') {
     const one = path.match(/^credit-reviews\/([^/]+)$/);

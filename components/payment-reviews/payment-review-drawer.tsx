@@ -16,11 +16,11 @@ import {
   PAYMENT_PART_STATUS_LABEL,
   paymentPartTone,
   PAYMENT_REVIEW_STATE_LABEL,
-  paymentReviewTone,
   SUBMISSION_DECISION_LABEL,
   type PaymentReview,
   type PaymentSubmission,
 } from '@/lib/payment-reviews';
+import { reviewCheckoutStatus } from '@/lib/checkout-status';
 import { cn } from '@/lib/utils';
 
 const sectionTitle = 'text-sm font-semibold';
@@ -199,9 +199,9 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
         title={`Sale ${review.saleRef}`}
         subtitle={[review.hubName, review.cashierName ? `Cashier ${review.cashierName}` : null, review.createdAt ? formatDateTime(review.createdAt) : null].filter(Boolean).join(' · ')}
         status={(
-          <StatusBadge tone={paymentReviewTone(review.state)}>
+          <StatusBadge tone={reviewCheckoutStatus(review.state).tone}>
             {review.state === 'deciding' && <Loader2 aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
-            {PAYMENT_REVIEW_STATE_LABEL[review.state]}
+            {review.state === 'deciding' ? PAYMENT_REVIEW_STATE_LABEL.deciding : reviewCheckoutStatus(review.state).label}
           </StatusBadge>
         )}
         actions={canAct ? (

@@ -9,11 +9,10 @@ import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
   PAYMENT_REVIEW_FILTERS,
-  PAYMENT_REVIEW_STATE_LABEL,
-  paymentReviewTone,
   type PaymentReviewFilter,
   type PaymentReviewRow,
 } from '@/lib/payment-reviews';
+import { reviewCheckoutStatus } from '@/lib/checkout-status';
 
 const columns: Column<PaymentReviewRow>[] = [
   {
@@ -45,7 +44,8 @@ const columns: Column<PaymentReviewRow>[] = [
     id: 'state', header: 'State', mobile: 'meta',
     cell: (r) => (
       <span className="inline-flex flex-col items-start gap-0.5">
-        <StatusBadge tone={paymentReviewTone(r.state)}>{PAYMENT_REVIEW_STATE_LABEL[r.state]}</StatusBadge>
+        <StatusBadge tone={reviewCheckoutStatus(r.state).tone}>{reviewCheckoutStatus(r.state).label}</StatusBadge>
+        {r.state === 'deciding' && <span className="text-xs text-muted-foreground">Applying the decision</span>}
         {r.submissionCount > 1 && <span className="text-xs text-muted-foreground">{plural(r.submissionCount, 'try', 'tries')}</span>}
       </span>
     ),

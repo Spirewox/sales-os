@@ -4,6 +4,7 @@
  */
 import type { ApiPaymentReview, PaymentReviewAction, PaymentReviewState } from '@/lib/payment-reviews';
 import type { ApiGiveBackRow } from '@/lib/cash-to-give-back';
+import type { ApiUnfinishedRow } from '@/lib/unfinished-checkouts';
 
 type Me = { id: string; name: string; role?: string };
 type Stored = Omit<ApiPaymentReview, 'can_decide' | 'cannot_decide_reason'> & { submitted_by: string };
@@ -62,6 +63,20 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
     cancelled_by_name: 'Seun Ola', reason: 'The transfer for the rest never arrived.', status: 'open', created_at: at(120),
     given_back_by_name: null, given_back_at: null, given_back_note: null,
   }];
+  // Unfinished split sales: cash taken and the customer gone (over 30 minutes), and one with a Moniepoint request still live.
+  const unfinishedBase = { hub_name: hub?.name ?? 'Lekki', cancel_requested: false, cancel_error: null, status: 'awaiting', payment_review_state: null };
+  const unfinished: ApiUnfinishedRow[] = [
+    {
+      ...unfinishedBase, id: 'uc_seed_1', client_sale_id: 'LEK-T1-0107', cashier_name: 'Bisi Ade', customer_name: 'Mama Put Kitchen',
+      total_kobo: 1_500_000, due_kobo: 1_500_000, paid_kobo: 500_000, remaining_kobo: 1_000_000, created_at: at(52),
+      parts: [{ method: 'Cash', amount_kobo: 500_000, status: 'confirmed' }], stale: true, moniepoint_live: false, can_cancel: true,
+    },
+    {
+      ...unfinishedBase, id: 'uc_seed_2', client_sale_id: 'LEK-T2-0111', cashier_name: 'Tayo Bello', customer_name: null,
+      total_kobo: 800_000, due_kobo: 800_000, paid_kobo: 300_000, remaining_kobo: 0, created_at: at(6),
+      parts: [{ method: 'Cash', amount_kobo: 300_000, status: 'confirmed' }, { method: 'Card', amount_kobo: 500_000, status: 'pending' }], stale: false, moniepoint_live: true, can_cancel: false,
+    },
+  ];
 
   const view = (r: Stored, me: Me): ApiPaymentReview => {
     const openSubs = r.state === 'waiting' ? r.submissions.filter((s) => !s.decision) : [];
@@ -129,6 +144,32 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
       }, 2_000);
       const messages = { approve: 'Approved. The sale is being recorded.', reject: 'Rejected. The till is asked to send the payment again; the stock stays held.', cancel: 'Sale cancelled. The held stock is being released and no sale is recorded.' };
       return { status: 200, data: { message: messages[action], data: view(r, me) } };
+    },
+    unfinishedList() {
+      return { data: unfinished, stale_count: unfinished.filter((u) => u.stale).length, can_cancel: true };
+    },
+    cancelUnfinished(id: string, body: { reason?: string }, me: Me) {
+      const u = unfinished.find((x) => x.id === id);
+      if (!u) return { status: 404, data: { message: 'Checkout not found' } };
+      const reason = body.reason?.trim();
+      if (!reason) return { status: 400, data: { message: 'Say why the sale is cancelled.' } };
+      if (u.moniepoint_live) return { status: 409, data: { message: 'A Moniepoint payment is still in progress on the terminal. Wait for it to finish (up to 5 minutes) or check the terminal, then try again.' } };
+      if (u.cancel_requested) return { status: 200, data: { message: 'This sale is already cancelled or being cancelled.', data: { id, cancel_requested: true } } };
+      u.cancel_requested = true;
+      u.can_cancel = false;
+      // The POS worker applies it within seconds: the sale leaves the list and the money taken is owed back.
+      setTimeout(() => {
+        unfinished.splice(unfinished.indexOf(u), 1);
+        const taken = (u.parts ?? []).filter((p) => p.status === 'confirmed');
+        if (taken.length) {
+          giveBack.unshift({
+            id: `gb_${u.id}`, sale_ref: u.client_sale_id, hub_name: u.hub_name, customer_name: u.customer_name, cashier_name: u.cashier_name, total_kobo: u.total_kobo, amount_kobo: u.paid_kobo,
+            parts: taken.map((p) => ({ method: p.method, amount_kobo: p.amount_kobo, reference: null, confirmed_by_name: u.cashier_name })),
+            cancelled_by_name: me.name, reason, status: 'open', created_at: new Date().toISOString(), given_back_by_name: null, given_back_at: null, given_back_note: null,
+          });
+        }
+      }, 2_000);
+      return { status: 200, data: { message: 'Sale cancelled. The till releases the held stock and the money taken is listed to give back.', data: { id, cancel_requested: true } } };
     },
     giveBackList(q: URLSearchParams) {
       const state = q.get('state') ?? 'open';
