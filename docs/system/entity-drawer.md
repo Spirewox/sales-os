@@ -17,20 +17,20 @@ Foundation: `hand-rolled`, on the team's `ModalDialog` (`components/ui/modal-dia
 ## Examples
 Default: `docs/system/examples/entity-drawer/default.tsx`.
 
-Real uses, 19 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
+Real uses, 21 call sites (`rg -n "<EntityDrawer(\s|/|>|$)" app components lib --glob '*.tsx' --glob '!components/app/**'`):
 - Customers, customer drawer, opened from a list row, md, with stats and tabs: `app/(app)/customers/customer-detail-panel.tsx:107`
 - Credits, customer credit sheet, lg: `components/credits/customer-credit-sheet.tsx:107`
 - Credits, flagged credit review, md, with a loading shell titled "Loading review…" or "Review unavailable": `components/credits/credit-review-drawer.tsx:78`, `components/credits/credit-review-drawer.tsx:57`
 - Inventory, request drawer, md: `app/(app)/inventory/request-drawer.tsx:27`
 - Inventory, product drawer, lg, with tabs: `app/(app)/inventory/product-drawer.tsx:85`
 - Kitchen, job form loading or failed shell, md: `app/(app)/kitchen/job-form.tsx:99`
-- Kitchen, recipe loading or failed shell, md: `app/(app)/kitchen/recipes.tsx:110`
-- Kitchen, recipe drawer, md: `app/(app)/kitchen/recipes.tsx:151`
+- Kitchen, recipe loading or failed shell, md: `app/(app)/kitchen/recipes.tsx:111`
+- Kitchen, recipe drawer, md: `app/(app)/kitchen/recipes.tsx:152`
 - Kitchen, job loading or failed shell, lg: `app/(app)/kitchen/job-panel.tsx:41`
 - Kitchen, job drawer, lg, locked while a confirm is open: `app/(app)/kitchen/job-panel.tsx:134`
 - Audit, audit entry drawer, md or lg for bulk uploads: `app/(app)/audit/audit-drawer.tsx:53`
 - Sales, sale drawer, lg, with tabs: `app/(app)/sales/sale-detail-panel.tsx:102`
-- POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:11`
+- POS, transaction drawer, md: `app/(app)/pos/transaction-drawer.tsx:12`
 - Engagement, compensation drawer, md: `app/(app)/engagement/compensation-drawer.tsx:39`
 - Suppliers, supplier drawer, md, locked while an issue is being resolved: `app/(app)/suppliers/supplier-drawer.tsx:64`
 - Settings, location drawer, md: `app/(app)/settings/location-drawer.tsx:25`
@@ -99,7 +99,7 @@ gen-docs writes the table from `EntityDrawerProps` in `components/app/entity-dra
   - Do: `<EntityDrawer onClose={onClose} title="Sale S-10482" overflow={<OverflowMenu items={[{ label: 'Void sale', destructive: true, onSelect: askToVoid }]} />}>{body}</EntityDrawer>`
 
 ### Content
-- `rule/entity-drawer-loading-title`: When the record has not loaded, the title reads "Loading {object}…", and when it failed it reads "{Object} unavailable", instead of an empty title or the record id, because the title is the dialog's accessible name and is all a screen reader hears on open. Evidence: app 3/3 loading shells, `app/(app)/kitchen/job-form.tsx:99`, `app/(app)/kitchen/recipes.tsx:110`, `app/(app)/kitchen/job-panel.tsx:41`. Check: review.
+- `rule/entity-drawer-loading-title`: When the record has not loaded, the title reads "Loading {object}…", and when it failed it reads "{Object} unavailable", instead of an empty title or the record id, because the title is the dialog's accessible name and is all a screen reader hears on open. Evidence: app 3/3 loading shells, `app/(app)/kitchen/job-form.tsx:99`, `app/(app)/kitchen/recipes.tsx:111`, `app/(app)/kitchen/job-panel.tsx:41`. Check: review.
   - Don't: `<EntityDrawer onClose={onClose} title="">{spinner}</EntityDrawer>`
   - Do: `<EntityDrawer onClose={onClose} title={job.isError ? 'Job unavailable' : 'Loading job…'}>{body}</EntityDrawer>`
 

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { fieldClass } from '@/components/app';
 import { fmt } from './sales-utils';
 import { MEAL_PRODUCT_ID } from './use-record-sale';
+import { formatStockQuantity } from '@/lib/format-carton-stock';
 
 const MEAL_LABEL = 'Record a meal';
 
@@ -30,7 +31,7 @@ export function ProductCombobox({ id, items, value, onChange, invalid, described
   const matches = items.filter((i) => !term || i.name.toLowerCase().includes(term) || (i.sku ?? '').toLowerCase().includes(term) || (i.category ?? '').toLowerCase().includes(term));
   const options: { id: string; label: string; hint?: string }[] = [
     ...(!term || MEAL_LABEL.toLowerCase().includes(term) ? [{ id: MEAL_PRODUCT_ID, label: MEAL_LABEL, hint: 'Kitchen, food plate' }] : []),
-    ...matches.slice(0, 50).map((i) => ({ id: i.id, label: i.name, hint: [i.sku, `${i.currentStock} ${i.unitOfMeasure}`, `${fmt(i.baseSellingPrice)}/${i.unitOfMeasure}`].filter(Boolean).join(', ') })),
+    ...matches.slice(0, 50).map((i) => ({ id: i.id, label: i.name, hint: [i.sku, `${formatStockQuantity(i.currentStock, i.unitOfMeasure)} ${i.unitOfMeasure}`, `${fmt(i.baseSellingPrice)}/${i.unitOfMeasure}`].filter(Boolean).join(', ') })),
   ];
 
   const pick = (pid: string) => {

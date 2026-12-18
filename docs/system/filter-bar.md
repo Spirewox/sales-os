@@ -16,19 +16,19 @@ Foundation: `@base-ui/react Popover` for the "More filters" panel, the rest hand
 ## Examples
 Default: `docs/system/examples/filter-bar/default.tsx`, search for ingredients with one inline status filter and "24 ingredients".
 
-Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
+Real uses, 21 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{tsx,jsx}' --glob '!components/app/**'`):
 - Credits, customers owing: `app/(app)/credits/page.tsx:168`, search, filters, chips, Clear all, result count.
 - Sales list, through the sales wrapper: `app/(app)/sales/sales-filter-bar.tsx:24`, search, period, five fields in `more`.
 - Kitchen jobs: `app/(app)/kitchen/jobs.tsx:161`, search, filters, chips, Clear all, count, trailing.
 - Kitchen ingredients: `app/(app)/kitchen/ingredients.tsx:96`, search, chips, count, trailing.
 - Customers: `app/(app)/customers/page.tsx:214`, search, period, `more` from `CustomerMoreFilters`, count.
-- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:60`, search, count, trailing.
+- Kitchen recipes: `app/(app)/kitchen/recipes.tsx:61`, search, count, trailing.
 - Suppliers: `app/(app)/suppliers/page.tsx:183`, search, period, three fields in `more`.
 - Settings, locations: `app/(app)/settings/locations-section.tsx:119`, search, filters, chips, Clear all.
 - Engagement, churn: `app/(app)/engagement/churn.tsx:124`, search, filters, one field in `more`.
-- Settings, users: `app/(app)/settings/users-section.tsx:129`, search, one field in `more`, chips.
+- Settings, users: `app/(app)/settings/users-section.tsx:133`, search, one field in `more`, chips.
 - Engagement, compensation: `app/(app)/engagement/compensation-table.tsx:48`, search, chips, count, trailing.
-- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:130`, search, period, type filter.
+- Inventory, movements: `app/(app)/inventory/movements-tab.tsx:131`, search, period, type filter.
 - Dashboard: `app/(app)/_dashboard/dashboard-content.tsx:113`, filters only (location and period).
 - Inventory, requests: `app/(app)/inventory/requests-tab.tsx:151`, filters, chips, count.
 - Engagement, enquiries: `app/(app)/engagement/enquiry-table.tsx:73`, search, filters, chips, count, trailing.
@@ -107,7 +107,7 @@ Real uses, 20 call sites (`rg -n "<FilterBar\b" app components lib --glob '*.{ts
 - `rule/filter-bar-more-count`: When `more` is passed, pass `moreActiveCount` with the number of fields in it that differ from their default, because a closed panel otherwise hides that rows are being filtered out. Evidence: app 8/8 bars with `more` pass `moreActiveCount`, such as `app/(app)/audit/page.tsx:210`; principle heuristic: visibility of system status. Check: review that `more=` and `moreActiveCount=` appear together.
   - Don't: `<FilterBar more={tillField} />`
   - Do: `<FilterBar more={tillField} moreActiveCount={till ? 1 : 0} />`
-- `rule/filter-bar-clear-all`: When `chips` can hold 2 or more chips, pass `onClearAll` too, because "Clear all" renders only when both are set and removing chips one by one takes one press each. Evidence: app 8/11 bars with chips pass `onClearAll`, strays `app/(app)/inventory/requests-tab.tsx:144`, `app/(app)/inventory/stock-tab.tsx:186` and `app/(app)/settings/users-section.tsx:122`. Check: review.
+- `rule/filter-bar-clear-all`: When `chips` can hold 2 or more chips, pass `onClearAll` too, because "Clear all" renders only when both are set and removing chips one by one takes one press each. Evidence: app 8/11 bars with chips pass `onClearAll`, strays `app/(app)/inventory/requests-tab.tsx:144`, `app/(app)/inventory/stock-tab.tsx:186` and `app/(app)/settings/users-section.tsx:126`. Check: review.
   - Don't: `<FilterBar chips={chips} />`
   - Do: `<FilterBar chips={chips} onClearAll={() => set({ till: null, cashier_id: null, q: null })} />`
 

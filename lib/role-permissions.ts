@@ -45,6 +45,7 @@ export const BACKEND_MODULE_SUBMODULES: Record<string, string[]> = {
     'update_delivery_status',
     'import_sales_csv',
     'view_sales_costs',
+    'review_payments',
   ],
   credit: ['view_credit', 'record_payment', 'set_due_date', 'review_credit_flags'],
   interactions: ['view_interactions', 'log_interaction', 'resolve_interaction'],

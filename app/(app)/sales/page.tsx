@@ -19,6 +19,9 @@ import { SalesImportHistory } from './sales-import-history';
 import { useCreditReviews } from '@/hooks/use-credit-reviews';
 import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
 import type { CreditReview } from '@/lib/credit-reviews';
+import { PaymentReviewSection } from '@/components/payment-reviews/payment-review-section';
+import { PaymentReviewDrawer } from '@/components/payment-reviews/payment-review-drawer';
+import { useUrlState } from '@/hooks/use-url-state';
 
 /** Flagged sales (no credit) waiting for a reviewer. Flagged credit sales are listed on Credits. */
 const saleReviewColumns: Column<CreditReview>[] = [
@@ -105,6 +108,10 @@ function Sales() {
   const saleReviews = useCreditReviews({ status: 'open', kind: 'sale' }, { enabled: can('sales.view') });
   const openSaleReviews = saleReviews.data?.reviews ?? [];
   const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
+  // Till payments sent for review: /sales?payment=<checkout id> opens one (notification links).
+  const canReviewPayments = can('sales.review_payments');
+  const url = useUrlState();
+  const paymentReviewId = canReviewPayments ? url.get('payment') : null;
   const tableLoading = p.salesLoading || p.salesFetching;
   const columns = salesColumns(lagosDay());
   const period = periodLabel(filters.period).toLowerCase();
@@ -186,6 +193,9 @@ function Sales() {
         ]}
       />
 
+      {/* Till payments to check, for people with Review payments. Follows the app-wide location. */}
+      {canReviewPayments && <PaymentReviewSection hubId={p.hubScope.hubIdForApi} onOpen={(id) => url.set({ payment: id })} />}
+
       <SalesFilterBar
         filters={filters}
         hubScope={p.hubScope}
@@ -214,6 +224,7 @@ function Sales() {
           </SectionErrorBoundary>
         </section>
       )}
+      <PaymentReviewDrawer reviewId={paymentReviewId} onClose={() => url.set({ payment: null })} />
       <CreditReviewDrawer saleId={reviewSaleId} onClose={() => setReviewSaleId(null)} />
 
       <SectionErrorBoundary label="Sales">

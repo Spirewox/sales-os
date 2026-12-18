@@ -144,6 +144,24 @@ export const axiosGetBlob = async (
   }
 };
 
+/** A file the API streams (an image), as a Blob typed by the server, for an object URL. */
+export const axiosGetFile = async (endpoint: string, withAuth?: boolean, timeoutMs = 20_000) => {
+  try {
+    const res = await axios.get(`${base_url}${endpoint}`, { ...authConfig(withAuth), responseType: 'blob', timeout: timeoutMs });
+    return res.data as Blob;
+  } catch (error) {
+    if (isAxiosError(error)) {
+      // A blob error body holds the JSON message; read it so the person sees why.
+      const body = error.response?.data;
+      if (body instanceof Blob) {
+        try { error.response!.data = JSON.parse(await body.text()); } catch { /* keep the status message */ }
+      }
+      throw new Error(axiosErrorMessage(error));
+    }
+    throw error;
+  }
+};
+
 export const axiosPostForm = async (
   endpoint: string,
   formData: FormData,

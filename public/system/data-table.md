@@ -19,11 +19,11 @@ Foundation: hand-rolled on the native `table` element, with `Skeleton` from `com
 ## Examples
 Default: `docs/system/examples/data-table/default.tsx`.
 
-Real uses, 40 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 43 call sites in total. The newest is the Sales page's flagged sales waiting for review, `app/(app)/sales/page.tsx:205`, next to the Credits page's flagged credits.
+Real uses, 41 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!components/app/**'`, the check's own pattern). Three more tags pass a type argument, `<DataTable<OverdueRow>`, `<DataTable<StockRow>` and `<DataTable<TicketRow>` at `app/(app)/_dashboard/needs-attention.tsx:48`, `app/(app)/_dashboard/needs-attention.tsx:63` and `app/(app)/_dashboard/needs-attention.tsx:80`, which the count misses, for 43 call sites in total. The newest is the Sales page's flagged sales waiting for review, `app/(app)/sales/page.tsx:215`, next to the Credits page's flagged credits.
 
 - Credits, customers with credit, rows open the customer, WhatsApp and Record payment actions: `app/(app)/credits/page.tsx:183`
 - Customers, server pages and server sort: `app/(app)/customers/page.tsx:242`
-- Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:170`
+- Sales, server pages and sort, rows open the sale: `app/(app)/sales/page.tsx:177`
 - Inventory stock, the one table with bulk selection: `app/(app)/inventory/stock-tab.tsx:231`
 - Inventory movements and requests: `app/(app)/inventory/movements-tab.tsx:150`, `app/(app)/inventory/requests-tab.tsx:168`
 - Suppliers list and a supplier's product performance (fixed 10 rows): `app/(app)/suppliers/page.tsx:234`, `app/(app)/suppliers/supplier-performance-tab.tsx:180`
@@ -31,7 +31,7 @@ Real uses, 40 call sites (`rg -n "<DataTable[\s/>]" app components lib -g '!comp
 - Kitchen: `app/(app)/kitchen/jobs.tsx:178` (server pages), `app/(app)/kitchen/ingredients.tsx:123`, `app/(app)/kitchen/recipes.tsx:74`, `components/kitchen-analytics-tab.tsx:124`
 - POS: `app/(app)/pos/overview.tsx:77`, `app/(app)/pos/tills.tsx:70`, `app/(app)/pos/transactions.tsx:98`, `app/(app)/pos/shifts-reviews.tsx:60`, `app/(app)/pos/shifts-reviews.tsx:100`, `components/live-pos-panel.tsx:55` (fixed page size)
 - Analytics tabs, rows from the Analytics page query: `app/(app)/analytics/customers-tab.tsx:152`, `app/(app)/analytics/sales-tab.tsx:217`, `app/(app)/analytics/credit-tab.tsx:127`, `app/(app)/analytics/inventory-tab.tsx:189`, `app/(app)/analytics/suppliers-tab.tsx:239`, `app/(app)/analytics/products-tab.tsx:132`, `app/(app)/analytics/products-tab.tsx:150`
-- Settings and audit: `app/(app)/settings/locations-section.tsx:127`, `app/(app)/settings/users-section.tsx:149`, `app/(app)/audit/page.tsx:219`
+- Settings and audit: `app/(app)/settings/locations-section.tsx:127`, `app/(app)/settings/users-section.tsx:153`, `app/(app)/audit/page.tsx:219`
 - Dashboard needs attention, the three typed tables above
 
 Prop use across the 32 counted tags, from the props of each `<DataTable` tag: `onRowClick` 24, `loading` 24, `empty` 28, `defaultSort` 22, `pageSize` 16, `rowActions` 14, `resetPageKey` 12, `pagination` 8, `manualSort` 3, `fixedPageSize` 2, `bulkActions` 1.
@@ -360,7 +360,7 @@ export default function Example() {
 |---|---|---|---|---|
 | Row hover in and out | announce | `transition-colors` (Tailwind default 150ms, no app preset) | background-color | same, colour only |
 | RowAction hover in and out | announce | `transition-colors` (Tailwind default 150ms, no app preset) | background-color, border-color, color | same, colour only |
-| Skeleton rows while loading | announce | `animate-pulse` with `skeleton-shimmer` | opacity | static muted blocks: `.skeleton-shimmer { animation: none }` under `prefers-reduced-motion: reduce` in `app/globals.css:301` |
+| Skeleton rows while loading | announce | `animate-pulse` with `skeleton-shimmer` | opacity | static muted blocks: `.skeleton-shimmer { animation: none }` under `prefers-reduced-motion: reduce` in `app/globals.css:330` |
 
 ## Props
 
