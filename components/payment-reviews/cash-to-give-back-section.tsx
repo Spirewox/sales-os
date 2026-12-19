@@ -4,12 +4,15 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { HandCoins } from 'lucide-react';
 import { DataTable, EmptyState, FilterBar, FilterSelect, FormField, FormSheet, RowAction, SectionErrorBoundary, StatusBadge, type Column, type FilterChip } from '@/components/app';
+import type { GiveBackState } from '@/lib/cash-to-give-back';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useCashToGiveBack, useMarkGivenBack } from '@/hooks/use-payment-reviews';
 import { formatDateTime, plural } from '@/lib/format';
 import { formatKoboExact } from '@/lib/payment-reviews';
-import { GIVE_BACK_FILTERS, GIVE_BACK_STATE_LABEL, giveBackPartsLabel, type GiveBackFilter, type GiveBackRow } from '@/lib/cash-to-give-back';
+import { GIVE_BACK_FILTERS, GIVE_BACK_STATE_LABEL, giveBackPartsLabel, giveBackWhy, type GiveBackFilter, type GiveBackRow } from '@/lib/cash-to-give-back';
+
+const STATE_TONE: Record<GiveBackState, 'warning' | 'good' | 'neutral'> = { open: 'warning', given_back: 'good', kept: 'neutral' };
 
 const columns: Column<GiveBackRow>[] = [
   {
@@ -21,20 +24,31 @@ const columns: Column<GiveBackRow>[] = [
       </span>
     ),
   },
-  { id: 'date', header: 'Cancelled', mobile: 'meta', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
+  { id: 'date', header: 'Listed', mobile: 'meta', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
   { id: 'location', header: 'Location', hideBelow: 'xl', cell: (r) => <span className="text-muted-foreground">{r.hubName || '-'}</span> },
-  { id: 'taken', header: 'Money taken', mobile: 'subtitle', cell: (r) => giveBackPartsLabel(r.parts, formatKoboExact) },
   {
-    id: 'reason', header: 'Why cancelled', hideBelow: 'xl', className: 'max-w-xs',
-    cell: (r) => <span className="line-clamp-2">{r.reason || '-'}{r.cancelledByName ? <span className="text-muted-foreground">, {r.cancelledByName}</span> : null}</span>,
+    id: 'taken', header: 'Money taken', mobile: 'subtitle',
+    cell: (r) => (r.origin === 'overpaid' ? (
+      <span className="flex flex-col items-start gap-0.5">
+        <StatusBadge tone="warning">Overpaid</StatusBadge>
+        <span>{giveBackPartsLabel(r.parts, formatKoboExact)} extra</span>
+      </span>
+    ) : giveBackPartsLabel(r.parts, formatKoboExact)),
+  },
+  {
+    // A cancelled sale, or a transfer/card a little over what was owed (crm-pos-be specs/pos-overpayment.md).
+    id: 'reason', header: 'Why', hideBelow: 'xl', className: 'max-w-xs',
+    cell: (r) => (
+      <span className="line-clamp-2">{giveBackWhy(r, formatKoboExact)}</span>
+    ),
   },
   { id: 'amount', header: 'To give back', align: 'right', mobile: 'value', cell: (r) => <span className="font-semibold">{formatKoboExact(r.amountKobo)}</span> },
   {
     id: 'state', header: 'State', mobile: 'meta',
     cell: (r) => (
       <span className="inline-flex flex-col items-start gap-0.5">
-        <StatusBadge tone={r.state === 'open' ? 'warning' : 'good'}>{GIVE_BACK_STATE_LABEL[r.state]}</StatusBadge>
-        {r.state === 'given_back' && r.givenBackByName && <span className="text-xs text-muted-foreground">by {r.givenBackByName}</span>}
+        <StatusBadge tone={STATE_TONE[r.state]}>{GIVE_BACK_STATE_LABEL[r.state]}</StatusBadge>
+        {r.state !== 'open' && r.givenBackByName && <span className="text-xs text-muted-foreground">by {r.givenBackByName}</span>}
       </span>
     ),
   },
@@ -63,7 +77,7 @@ export function CashToGiveBackSection({ hubId }: Readonly<{ hubId?: string }>) {
         <h2 id="give-back-heading" className="text-base font-semibold">
           Money to give back {data ? <span className="font-normal text-muted-foreground">({data.open.count}, {formatKoboExact(data.open.amountKobo)})</span> : null}
         </h2>
-        <p className="text-sm text-muted-foreground">Till sales cancelled after part of the payment was taken. Return the money the way it was paid, then mark it given back.</p>
+        <p className="text-sm text-muted-foreground">Till sales cancelled after part of the payment was taken, and transfers or cards a customer overpaid. Return the money the way it was paid, then mark it given back. An overpayment can instead be kept for the customer.</p>
       </div>
       <FilterBar
         filters={(
@@ -93,7 +107,7 @@ export function CashToGiveBackSection({ hubId }: Readonly<{ hubId?: string }>) {
             loading={list.isLoading}
             getRowId={(r) => r.id}
             rowActions={(r) => (data?.canMark && r.state === 'open'
-              ? <RowAction onClick={() => setMarking(r)}>Mark given back<span className="sr-only"> for sale {r.saleRef}</span></RowAction>
+              ? <RowAction onClick={() => setMarking(r)}>{r.canKeep ? 'Give back or keep' : 'Mark given back'}<span className="sr-only"> for sale {r.saleRef}</span></RowAction>
               : null)}
             pagination={data ? { page: data.meta.page, totalPages: data.meta.totalPages, onPageChange: setPage, pageSize: limit, onPageSizeChange: (n) => { setLimit(n); setPage(1); }, total: data.meta.total } : undefined}
             empty={(
@@ -101,7 +115,7 @@ export function CashToGiveBackSection({ hubId }: Readonly<{ hubId?: string }>) {
                 size="compact"
                 icon={<HandCoins />}
                 title="No money to give back"
-                description="No cancelled till sales match this state."
+                description="No cancelled till sales or overpayments match this state."
                 action={state !== 'open' ? <Button type="button" variant="link" onClick={() => { setState('open'); setPage(1); }}>Clear filters</Button> : undefined}
               />
             )}
@@ -113,12 +127,20 @@ export function CashToGiveBackSection({ hubId }: Readonly<{ hubId?: string }>) {
   );
 }
 
+const OUTCOMES = [
+  { value: 'given_back', label: 'Given back to the customer' },
+  { value: 'kept', label: 'Kept for the customer' },
+];
+
 function MarkGivenBackForm({ row, onClose }: Readonly<{ row: GiveBackRow; onClose: () => void }>) {
   const [note, setNote] = useState('');
+  // An overpayment by a known customer may be kept for them: a record only, nothing is spent or taken off a debt.
+  const [outcome, setOutcome] = useState<'given_back' | 'kept'>('given_back');
+  const kept = row.canKeep && outcome === 'kept';
   const mark = useMarkGivenBack();
   const submit = async () => {
     try {
-      const { message } = await mark.mutateAsync({ id: row.id, note: note.trim() });
+      const { message } = await mark.mutateAsync({ id: row.id, note: note.trim(), outcome: kept ? 'kept' : 'given_back' });
       toast.success(message || 'Marked as given back.');
       onClose();
     } catch (e) {
@@ -127,18 +149,29 @@ function MarkGivenBackForm({ row, onClose }: Readonly<{ row: GiveBackRow; onClos
   };
   return (
     <FormSheet
-      title="Mark money given back"
+      title={row.canKeep ? 'Give back or keep the overpayment' : 'Mark money given back'}
       description={`Sale ${row.saleRef ?? ''}, ${formatKoboExact(row.amountKobo)} to ${row.customerName || 'the customer'}`}
       onClose={onClose}
       onSubmit={() => void submit()}
-      submitLabel="Mark given back"
+      submitLabel={kept ? 'Mark kept' : 'Mark given back'}
       submitting={mark.isPending}
     >
       <p className="rounded-md border bg-muted/40 p-3 text-sm">
-        Only mark it once the customer has the money. It was taken as {giveBackPartsLabel(row.parts, formatKoboExact)}.
+        {row.origin === 'overpaid'
+          ? <>{giveBackWhy(row, formatKoboExact)}. </>
+          : <>It was taken as {giveBackPartsLabel(row.parts, formatKoboExact)}. </>}
+        {kept
+          ? 'Keeping it is a record only: it is not taken off what the customer owes or spent at the till automatically.'
+          : 'Only mark it once the customer has the money.'}
       </p>
-      <FormField label="How it was given back" htmlFor="give-back-note">
-        <Textarea id="give-back-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder="For example: cash from the drawer, or a transfer to the customer's account" />
+      {row.canKeep && (
+        <FormField label="What happened to it" htmlFor="give-back-outcome">
+          <FilterSelect id="give-back-outcome" value={outcome} onChange={(v) => setOutcome(v as 'given_back' | 'kept')} options={OUTCOMES} />
+        </FormField>
+      )}
+      <FormField label={kept ? 'Note' : 'How it was given back'} htmlFor="give-back-note">
+        <Textarea id="give-back-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500}
+          placeholder={kept ? 'For example: the customer asked us to keep it towards the next order' : "For example: cash from the drawer, or a transfer to the customer's account"} />
       </FormField>
     </FormSheet>
   );

@@ -44,6 +44,12 @@ export type PaymentReviewRow = {
   cashierName: string | null;
   customerName: string | null;
   amountDueKobo: number;
+  /**
+   * A transfer or card over what was owed (crm-pos-be specs/pos-overpayment.md): only amountDueKobo counts,
+   * the rest is overpaid. sentKobo is what the reviewer should see arrive. Both 0/amountDueKobo when not overpaid.
+   */
+  overpaidKobo: number;
+  sentKobo: number;
   /** Split payments: the whole sale, and its other parts that count (paid or waiting). Empty for a one-part sale. */
   saleTotalKobo: number;
   otherParts: { method: string | null; amountKobo: number; status: PaymentPartStatus | null }[];
@@ -66,6 +72,8 @@ export type PaymentSubmission = {
   id: string;
   method: string | null;
   amountKobo: number;
+  /** What the customer sent beyond amountKobo (not counted towards the sale). */
+  overpaidKobo: number;
   reference: string | null;
   note: string | null;
   hasPhoto: boolean;
@@ -92,6 +100,7 @@ export type PaymentPart = {
   method: string | null;
   channel: 'manual' | 'moniepoint' | 'review' | null;
   amountKobo: number;
+  overpaidKobo: number;
   status: PaymentPartStatus | null;
   reference: string | null;
   submissionId: string | null;
@@ -160,6 +169,8 @@ export type ApiPaymentReviewRow = {
   offline?: boolean; recorded_at?: Nullable<string>; photo_pending?: boolean;
   sale_total_kobo?: number;
   other_parts?: { method: Nullable<string>; amount_kobo: number; status: Nullable<PaymentPartStatus> }[];
+  overpaid_kobo?: number;
+  sent_kobo?: number;
 };
 
 export type ApiPaymentReview = ApiPaymentReviewRow & {
@@ -167,7 +178,7 @@ export type ApiPaymentReview = ApiPaymentReviewRow & {
   open_submission_id: Nullable<string>;
   open_submission_ids?: string[];
   parts?: {
-    id: string; method: Nullable<string>; channel: Nullable<'manual' | 'moniepoint' | 'review'>; amount_kobo: number; status: Nullable<PaymentPartStatus>;
+    id: string; method: Nullable<string>; channel: Nullable<'manual' | 'moniepoint' | 'review'>; amount_kobo: number; overpaid_kobo?: number; status: Nullable<PaymentPartStatus>;
     reference: Nullable<string>; submission_id: Nullable<string>; confirmed_by_name: Nullable<string>; confirmed_at: Nullable<string>;
   }[];
   due_kobo?: number;
@@ -176,7 +187,7 @@ export type ApiPaymentReview = ApiPaymentReviewRow & {
   remaining_kobo?: number;
   pending_decision: Nullable<{ action: PaymentReviewAction }>;
   submissions: {
-    id: string; method: Nullable<string>; amount_kobo: number; reference: Nullable<string>; note: Nullable<string>; has_photo: boolean;
+    id: string; method: Nullable<string>; amount_kobo: number; overpaid_kobo?: number; reference: Nullable<string>; note: Nullable<string>; has_photo: boolean;
     submitted_by_name: Nullable<string>; submitted_by_me?: boolean; submitted_at: Nullable<string>;
     decision: Nullable<'approved' | 'rejected' | 'cancelled'>; decision_reason: Nullable<string>; decided_by_name: Nullable<string>; decided_at: Nullable<string>;
     part_id?: Nullable<string>; can_decide?: boolean;
@@ -201,6 +212,8 @@ export function mapPaymentReviewRow(r: ApiPaymentReviewRow): PaymentReviewRow {
     cashierName: r.cashier_name ?? null,
     customerName: r.customer_name ?? null,
     amountDueKobo: r.amount_due_kobo ?? 0,
+    overpaidKobo: r.overpaid_kobo ?? 0,
+    sentKobo: r.sent_kobo ?? (r.amount_due_kobo ?? 0) + (r.overpaid_kobo ?? 0),
     saleTotalKobo: r.sale_total_kobo ?? r.amount_due_kobo ?? 0,
     otherParts: (r.other_parts ?? []).map((p) => ({ method: p.method ?? null, amountKobo: p.amount_kobo ?? 0, status: p.status ?? null })),
     method: r.method ?? null,
@@ -230,6 +243,7 @@ export function mapPaymentReview(r: ApiPaymentReview): PaymentReview {
       id: s.id,
       method: s.method ?? null,
       amountKobo: s.amount_kobo ?? 0,
+      overpaidKobo: s.overpaid_kobo ?? 0,
       reference: s.reference ?? null,
       note: s.note ?? null,
       hasPhoto: !!s.has_photo,
@@ -269,6 +283,9 @@ export function formatKoboExact(kobo: number | null | undefined): string {
   return `${sign}₦${(abs / 100).toLocaleString('en-NG', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }
 
+/** "₦33.35 overpaid" for a transfer or card over what was owed, or null when it wasn't. */
+export const overpaidLabel = (kobo: number | null | undefined) => (kobo && kobo > 0 ? `${formatKoboExact(kobo)} overpaid` : null);
+
 /** The photo endpoint for one submission (served by the CRM backend; never a bucket URL). */
 export const paymentReviewPhotoPath = (reviewId: string, submissionId: string) =>
   `payment-reviews/${encodeURIComponent(reviewId)}/submissions/${encodeURIComponent(submissionId)}/photo`;
@@ -281,7 +298,7 @@ function paymentParts(r: ApiPaymentReview): Pick<PaymentReview, 'parts' | 'paidK
   if (r.parts) {
     return {
       parts: r.parts.map((p) => ({
-        id: p.id, method: p.method ?? null, channel: p.channel ?? null, amountKobo: p.amount_kobo ?? 0, status: p.status ?? null, reference: p.reference ?? null,
+        id: p.id, method: p.method ?? null, channel: p.channel ?? null, amountKobo: p.amount_kobo ?? 0, overpaidKobo: p.overpaid_kobo ?? 0, status: p.status ?? null, reference: p.reference ?? null,
         submissionId: p.submission_id ?? null, confirmedByName: p.confirmed_by_name ?? null, confirmedAt: p.confirmed_at ?? null,
       })),
       paidKobo: r.paid_kobo ?? 0,
@@ -290,7 +307,7 @@ function paymentParts(r: ApiPaymentReview): Pick<PaymentReview, 'parts' | 'paidK
     };
   }
   const parts: PaymentPart[] = (r.submissions ?? []).map((s) => ({
-    id: s.id, method: s.method ?? null, channel: 'review', amountKobo: s.amount_kobo ?? 0,
+    id: s.id, method: s.method ?? null, channel: 'review', amountKobo: s.amount_kobo ?? 0, overpaidKobo: s.overpaid_kobo ?? 0,
     status: s.decision === 'approved' ? 'confirmed' : s.decision ?? 'under_review', reference: s.reference ?? null, submissionId: s.id,
     confirmedByName: s.decision === 'approved' ? s.decided_by_name ?? null : null, confirmedAt: s.decision === 'approved' ? s.decided_at ?? null : null,
   }));

@@ -8,6 +8,7 @@ import { usePaymentReviews } from '@/hooks/use-payment-reviews';
 import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
+  overpaidLabel,
   PAYMENT_REVIEW_FILTERS,
   splitSummary,
   type PaymentReviewFilter,
@@ -34,6 +35,12 @@ const columns: Column<PaymentReviewRow>[] = [
       <span className="block">
         <span className="font-semibold">{formatKoboExact(r.amountDueKobo)}</span>
         {r.otherParts.length > 0 && <span className="block text-xs font-normal text-muted-foreground">of {formatKoboExact(r.saleTotalKobo)}</span>}
+        {r.overpaidKobo > 0 && (
+          <span className="mt-1 flex flex-col items-end gap-0.5">
+            <StatusBadge tone="warning">Overpaid</StatusBadge>
+            <span className="text-xs font-normal text-muted-foreground">Sent {formatKoboExact(r.sentKobo)}, {overpaidLabel(r.overpaidKobo)}</span>
+          </span>
+        )}
       </span>
     ),
   },

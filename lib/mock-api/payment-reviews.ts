@@ -39,20 +39,21 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
       lines: [{ name: 'Beef, boneless', unit: 'kg', qty: 1, unit_price_kobo: 850_000, discount_kobo: 0, line_total_kobo: 850_000 }],
       submissions: [{ id: 's1', method: 'Card', amount_kobo: 850_000, reference: null, note: null, has_photo: true, submitted_by_name: 'Tayo Bello', submitted_at: at(190), decision: 'approved', decision_reason: null, decided_by_name: 'Seun Ola', decided_at: at(150) }],
     },
-    // Split payment: ₦4,000 cash counted at the till, then two transfers sent for review.
+    // Split payment: ₦4,000 cash counted at the till, then two transfers sent for review. The first was a round
+    // ₦5,050 for the ₦5,000 owed on it: ₦50 overpaid (crm-pos-be specs/pos-overpayment.md).
     {
       ...base, id: 'pr_seed_3', sale_ref: 'LEK-T1-0051', created_at: at(20), cashier_name: 'Bisi Ade', customer_name: 'Ada Obi',
-      amount_due_kobo: 500_000, total_kobo: 1_000_000, due_kobo: 1_000_000, method: 'Transfer', reference: 'FT26352SPL1', has_photo: false, state: 'waiting', submission_count: 2,
+      amount_due_kobo: 500_000, overpaid_kobo: 5_000, sent_kobo: 505_000, total_kobo: 1_000_000, due_kobo: 1_000_000, method: 'Transfer', reference: 'FT26352SPL1', has_photo: false, state: 'waiting', submission_count: 2,
       opened_at: at(15), updated_at: at(10), submitted_by: 'cashier-1', attempts: [],
       lines: [{ name: 'Chicken wings, 10kg carton', unit: 'Carton', qty: 1, unit_price_kobo: 1_000_000, discount_kobo: 0, line_total_kobo: 1_000_000 }],
       parts: [
         { id: 'p-cash', method: 'Cash', channel: 'manual', amount_kobo: 400_000, status: 'confirmed', reference: null, submission_id: null, confirmed_by_name: 'Bisi Ade', confirmed_at: at(16) },
-        { id: 'p-t1', method: 'Transfer', channel: 'review', amount_kobo: 500_000, status: 'under_review', reference: 'FT26352SPL1', submission_id: 's1', confirmed_by_name: null, confirmed_at: null },
+        { id: 'p-t1', method: 'Transfer', channel: 'review', amount_kobo: 500_000, overpaid_kobo: 5_000, status: 'under_review', reference: 'FT26352SPL1', submission_id: 's1', confirmed_by_name: null, confirmed_at: null },
         { id: 'p-t2', method: 'Transfer', channel: 'review', amount_kobo: 100_000, status: 'under_review', reference: 'FT26352SPL2', submission_id: 's2', confirmed_by_name: null, confirmed_at: null },
       ],
       paid_kobo: 400_000, held_kobo: 600_000, remaining_kobo: 0,
       submissions: [
-        { id: 's1', part_id: 'p-t1', method: 'Transfer', amount_kobo: 500_000, reference: 'FT26352SPL1', note: null, has_photo: false, submitted_by_name: 'Bisi Ade', submitted_at: at(15), decision: null, decision_reason: null, decided_by_name: null, decided_at: null },
+        { id: 's1', part_id: 'p-t1', method: 'Transfer', amount_kobo: 500_000, overpaid_kobo: 5_000, reference: 'FT26352SPL1', note: null, has_photo: false, submitted_by_name: 'Bisi Ade', submitted_at: at(15), decision: null, decision_reason: null, decided_by_name: null, decided_at: null },
         { id: 's2', part_id: 'p-t2', method: 'Transfer', amount_kobo: 100_000, reference: 'FT26352SPL2', note: null, has_photo: false, submitted_by_name: 'Bisi Ade', submitted_at: at(10), decision: null, decision_reason: null, decided_by_name: null, decided_at: null },
       ],
     },
@@ -79,6 +80,12 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
     parts: [{ method: 'Cash', amount_kobo: 500_000, reference: null, confirmed_by_name: 'Tayo Bello' }],
     cancelled_by_name: 'Seun Ola', reason: 'The transfer for the rest never arrived.', status: 'open', created_at: at(120),
     given_back_by_name: null, given_back_at: null, given_back_note: null,
+  }, {
+    // A round ₦13,000 by card for the ₦12,966.65 owed: the ₦33.35 overpaid, after the reviewer approved it.
+    id: 'gb_seed_2', origin: 'overpaid', can_keep: true, approved_by_name: 'Seun Ola', sale_ref: 'LEK-T1-0060', hub_name: hub?.name ?? 'Lekki', customer_name: 'Mrs Atilola',
+    cashier_name: 'Bisi Ade', total_kobo: 1_466_665, amount_kobo: 3_335,
+    parts: [{ method: 'Card', amount_kobo: 3_335, sent_kobo: 1_300_000, reference: 'POS-88213', confirmed_by_name: 'Seun Ola' }],
+    cancelled_by_name: null, reason: null, status: 'open', created_at: at(60), given_back_by_name: null, given_back_at: null, given_back_note: null,
   }];
   // Unfinished split sales: cash taken and the customer gone (over 30 minutes), and one with a Moniepoint request still live.
   const unfinishedBase = { hub_name: hub?.name ?? 'Lekki', cancel_requested: false, cancel_error: null, status: 'awaiting', payment_review_state: null };
@@ -206,12 +213,14 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
         open: { count: open.length, amount_kobo: open.reduce((a, g) => a + g.amount_kobo, 0) }, can_mark: true,
       };
     },
-    markGivenBack(id: string, body: { note?: string }, me: Me) {
+    markGivenBack(id: string, body: { note?: string; outcome?: 'given_back' | 'kept' }, me: Me) {
       const g = giveBack.find((x) => x.id === id);
       if (!g) return { status: 404, data: { message: 'Record not found' } };
-      if (g.status !== 'open') return { status: 409, data: { message: 'This money was already marked as given back' } };
-      Object.assign(g, { status: 'given_back', given_back_by_name: me.name, given_back_at: new Date().toISOString(), given_back_note: body.note?.trim() || null });
-      return { status: 200, data: { message: 'Marked as given back.', data: g } };
+      const kept = body.outcome === 'kept';
+      if (kept && !g.can_keep) return { status: 400, data: { message: 'Only an overpayment by a known customer can be kept for them. Give this money back.' } };
+      if (g.status !== 'open') return { status: 409, data: { message: 'This money was already dealt with' } };
+      Object.assign(g, { status: kept ? 'kept' : 'given_back', can_keep: false, given_back_by_name: me.name, given_back_at: new Date().toISOString(), given_back_note: body.note?.trim() || null });
+      return { status: 200, data: { message: kept ? 'Kept for the customer.' : 'Marked as given back.', data: g } };
     },
   };
 }

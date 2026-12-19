@@ -130,9 +130,9 @@ export function useCashToGiveBack(filters: { state: GiveBackFilter; hubId?: stri
 export function useMarkGivenBack() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; note?: string }) => {
+    mutationFn: async (input: { id: string; note?: string; outcome?: 'given_back' | 'kept' }) => {
       requireApi();
-      const res = await axiosPost(`payment-reviews/cash-to-give-back/${encodeURIComponent(input.id)}/given-back`, { note: input.note || undefined }, true) as {
+      const res = await axiosPost(`payment-reviews/cash-to-give-back/${encodeURIComponent(input.id)}/given-back`, { note: input.note || undefined, outcome: input.outcome }, true) as {
         message?: string; data: ApiGiveBackRow;
       };
       return { row: mapGiveBackRow(res.data), message: res.message };

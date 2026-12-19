@@ -12,6 +12,7 @@ import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
   otherLiveParts,
+  overpaidLabel,
   PAYMENT_PART_CHANNEL_LABEL,
   PAYMENT_PART_STATUS_LABEL,
   paymentPartTone,
@@ -141,6 +142,19 @@ function SubmissionDetails({ review, submission }: Readonly<{ review: PaymentRev
       <dl className="divide-y">
         <Row label="Method">{submission.method ?? '-'}</Row>
         <Row label="Amount"><span className="tabular-nums">{formatKoboExact(submission.amountKobo)}</span></Row>
+        {submission.overpaidKobo > 0 && (
+          <Row label="Customer sent">
+            <span className="flex flex-col items-end gap-1">
+              <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                <span className="tabular-nums">{formatKoboExact(submission.amountKobo + submission.overpaidKobo)}</span>
+                <StatusBadge tone="warning">Overpaid</StatusBadge>
+              </span>
+              <span className="text-xs font-normal text-muted-foreground">
+                Only {formatKoboExact(submission.amountKobo)} counts towards the sale. Once approved, the {formatKoboExact(submission.overpaidKobo)} extra is listed on money to give back.
+              </span>
+            </span>
+          </Row>
+        )}
         <Row label="Reference">{submission.reference ? <CopyValue value={submission.reference} label="reference" /> : <span className="text-muted-foreground">None given</span>}</Row>
         {submission.note && <Row label="Cashier's note"><span className="font-normal">{submission.note}</span></Row>}
         <Row label="Sent by">{submission.submittedByName ?? '-'}{submission.submittedByMe ? ' (you)' : ''}</Row>
@@ -282,7 +296,7 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
               <div className="flex flex-wrap gap-2" role="group" aria-label="Choose the part to check">
                 {openOnes.map((s) => (
                   <Button key={s.id} type="button" size="sm" variant={s === open ? 'default' : 'outline'} aria-pressed={s === open} onClick={() => setChosenId(s.id)}>
-                    {s.method ?? 'Payment'} {formatKoboExact(s.amountKobo)}
+                    {s.method ?? 'Payment'} {formatKoboExact(s.amountKobo + s.overpaidKobo)}{s.overpaidKobo > 0 ? ', overpaid' : ''}
                   </Button>
                 ))}
               </div>
@@ -306,7 +320,7 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
                 {earlier.map((s) => (
                   <li key={s.id} className="space-y-2 rounded-lg border p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">{s.method ?? '-'}, {formatKoboExact(s.amountKobo)}</span>
+                      <span className="font-medium">{s.method ?? '-'}, {formatKoboExact(s.amountKobo)}{s.overpaidKobo > 0 ? ` (${overpaidLabel(s.overpaidKobo)})` : ''}</span>
                       {s.decision && <StatusBadge tone={s.decision === 'approved' ? 'good' : s.decision === 'cancelled' ? 'danger' : 'neutral'}>{SUBMISSION_DECISION_LABEL[s.decision]}</StatusBadge>}
                     </div>
                     <DecisionLine submission={s} />
@@ -390,8 +404,8 @@ function PaymentReviewBody({ reviewId, onClose }: Readonly<{ reviewId: string; o
         <ConfirmDialog
           title="Approve this payment?"
           message={split
-            ? <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. This part counts as paid. {review.offline ? <>The customer already has the goods; the sale is marked paid once all {formatKoboExact(review.dueKobo)} is in</> : <>The sale is recorded once all {formatKoboExact(review.dueKobo)} is in</>}{others.length ? <>; the other parts are {others.map((p) => `${p.method ?? 'payment'} ${formatKoboExact(p.amountKobo)}`).join(', ')}</> : null}.</>
-            : <>Only approve once you have seen {formatKoboExact(open.amountKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. {review.offline ? 'The customer already has the goods. The sale is marked paid and the till is told the payment is confirmed.' : 'The sale is recorded, the held stock is used, and the till is told the payment is confirmed.'}</>}
+            ? <>Only approve once you have seen {formatKoboExact(open.amountKobo + open.overpaidKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. This part counts as {formatKoboExact(open.amountKobo)} paid{open.overpaidKobo > 0 ? <>, and the {formatKoboExact(open.overpaidKobo)} overpaid goes on money to give back</> : null}. {review.offline ? <>The customer already has the goods; the sale is marked paid once all {formatKoboExact(review.dueKobo)} is in</> : <>The sale is recorded once all {formatKoboExact(review.dueKobo)} is in</>}{others.length ? <>; the other parts are {others.map((p) => `${p.method ?? 'payment'} ${formatKoboExact(p.amountKobo)}`).join(', ')}</> : null}.</>
+            : <>Only approve once you have seen {formatKoboExact(open.amountKobo + open.overpaidKobo)} arrive{open.reference ? <> with reference <span className="font-mono">{open.reference}</span></> : null}. {review.offline ? 'The customer already has the goods. The sale is marked paid and the till is told the payment is confirmed.' : 'The sale is recorded, the held stock is used, and the till is told the payment is confirmed.'}{open.overpaidKobo > 0 ? <> The {formatKoboExact(open.overpaidKobo)} overpaid goes on money to give back.</> : null}</>}
           confirmLabel="Approve"
           tone="default"
           busy={decide.isPending}
@@ -473,7 +487,7 @@ function SalePaymentParts({ review, currentId }: Readonly<{ review: PaymentRevie
               <span className="font-medium">{p.method ?? 'Payment'}</span>
               {p.submissionId && p.submissionId === currentId && <span className="text-muted-foreground"> (this part)</span>}
               <span className="block text-xs text-muted-foreground">
-                {[p.channel ? PAYMENT_PART_CHANNEL_LABEL[p.channel] : null, p.reference, p.confirmedByName ? `confirmed by ${p.confirmedByName}` : null].filter(Boolean).join(', ')}
+                {[p.channel ? PAYMENT_PART_CHANNEL_LABEL[p.channel] : null, p.reference, p.confirmedByName ? `confirmed by ${p.confirmedByName}` : null, overpaidLabel(p.overpaidKobo)].filter(Boolean).join(', ')}
               </span>
             </span>
             <span className="inline-flex items-center gap-2">
