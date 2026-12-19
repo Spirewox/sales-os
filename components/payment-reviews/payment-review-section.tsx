@@ -9,6 +9,7 @@ import { formatDateTime, plural } from '@/lib/format';
 import {
   formatKoboExact,
   PAYMENT_REVIEW_FILTERS,
+  splitSummary,
   type PaymentReviewFilter,
   type PaymentReviewRow,
 } from '@/lib/payment-reviews';
@@ -27,7 +28,15 @@ const columns: Column<PaymentReviewRow>[] = [
   { id: 'date', header: 'Date', mobile: 'meta', cell: (r) => <span className="whitespace-nowrap">{formatDateTime(r.createdAt)}</span> },
   { id: 'location', header: 'Location', hideBelow: 'xl', cell: (r) => <span className="text-muted-foreground">{r.hubName || '-'}</span> },
   { id: 'cashier', header: 'Cashier', hideBelow: 'lg', cell: (r) => r.cashierName || '-' },
-  { id: 'amount', header: 'Amount due', align: 'right', mobile: 'value', cell: (r) => <span className="font-semibold">{formatKoboExact(r.amountDueKobo)}</span> },
+  {
+    id: 'amount', header: 'Amount to check', align: 'right', mobile: 'value',
+    cell: (r) => (
+      <span className="block">
+        <span className="font-semibold">{formatKoboExact(r.amountDueKobo)}</span>
+        {r.otherParts.length > 0 && <span className="block text-xs font-normal text-muted-foreground">of {formatKoboExact(r.saleTotalKobo)}</span>}
+      </span>
+    ),
+  },
   {
     id: 'payment', header: 'Payment', mobile: 'subtitle',
     cell: (r) => (
@@ -38,6 +47,7 @@ const columns: Column<PaymentReviewRow>[] = [
         </span>
         <span className="block truncate font-mono text-xs text-muted-foreground">{r.reference || 'No reference'}</span>
         {r.photoPending && <span className="block text-xs text-muted-foreground">Photo still on the till</span>}
+        {splitSummary(r) && <span className="block whitespace-normal text-xs font-medium">{splitSummary(r)}</span>}
       </span>
     ),
   },

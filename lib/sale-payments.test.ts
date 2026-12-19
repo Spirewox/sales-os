@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isSplitSale, mapSalePayments, salePaymentSummary } from './sale-payments';
 import { giveBackPartsLabel, mapGiveBackRow } from './cash-to-give-back';
-import { formatKoboExact, mapPaymentReview, otherLiveParts, type ApiPaymentReview } from './payment-reviews';
+import { formatKoboExact, mapPaymentReview, mapPaymentReviewRow, otherLiveParts, splitSummary, type ApiPaymentReview } from './payment-reviews';
 
 describe('sale payment parts', () => {
   it('maps the parts of a split till sale and summarises them', () => {
@@ -78,5 +78,26 @@ describe('money to give back', () => {
     assert.equal(row.state, 'open');
     assert.equal(giveBackPartsLabel(row.parts, formatKoboExact), 'Cash ₦4,000, Transfer ₦500.50');
     assert.equal(giveBackPartsLabel([], formatKoboExact), '-');
+  });
+});
+
+describe('payment review list row of a split sale', () => {
+  it('names the other parts and keeps the sale total', () => {
+    const row = mapPaymentReviewRow({
+      id: 'c1', sale_ref: 'T-1', created_at: null, hub_id: null, hub_name: null, cashier_name: null, customer_name: 'Mrs Atilola', amount_due_kobo: 1_296_665,
+      method: 'Card', reference: null, has_photo: true, state: 'waiting', submission_count: 1, opened_at: null, updated_at: null, error: null,
+      sale_total_kobo: 1_466_665, other_parts: [{ method: 'Cash', amount_kobo: 170_000, status: 'confirmed' }],
+    });
+    assert.equal(row.saleTotalKobo, 1_466_665);
+    assert.equal(splitSummary(row), 'Split sale: Cash ₦1,700 paid');
+  });
+
+  it('says nothing for a sale paid in one part, or from an older API', () => {
+    const row = mapPaymentReviewRow({
+      id: 'c2', sale_ref: 'T-2', created_at: null, hub_id: null, hub_name: null, cashier_name: null, customer_name: null, amount_due_kobo: 152_000,
+      method: 'Transfer', reference: null, has_photo: true, state: 'waiting', submission_count: 1, opened_at: null, updated_at: null, error: null,
+    });
+    assert.equal(row.saleTotalKobo, 152_000);
+    assert.equal(splitSummary(row), null);
   });
 });

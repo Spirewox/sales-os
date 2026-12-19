@@ -115,7 +115,14 @@ export function createPaymentReviewStore(hub: { id: string; name: string } | und
         .filter((r) => !term || [r.sale_ref, r.cashier_name, r.customer_name, r.reference].some((v) => v?.toLowerCase().includes(term)));
       const limit = Number(q.get('limit') ?? 25);
       const page = Number(q.get('page') ?? 1);
-      return { data: rows.slice((page - 1) * limit, page * limit), meta: { page, limit, total: rows.length, total_pages: Math.max(1, Math.ceil(rows.length / limit)) } };
+      // As the API: a split sale's row names its other live parts.
+      const withParts = rows.map((r) => {
+        const open = r.submissions.find((s) => !s.decision) ?? r.submissions.at(-1);
+        const other_parts = (r.parts ?? []).filter((p) => p.submission_id !== open?.id && ['confirmed', 'under_review', 'pending'].includes(p.status ?? ''))
+          .map((p) => ({ method: p.method, amount_kobo: p.amount_kobo, status: p.status }));
+        return { ...r, sale_total_kobo: r.total_kobo, other_parts };
+      });
+      return { data: withParts.slice((page - 1) * limit, page * limit), meta: { page, limit, total: rows.length, total_pages: Math.max(1, Math.ceil(rows.length / limit)) } };
     },
     get(id: string, me: Me) {
       const r = reviews.find((x) => x.id === id);
