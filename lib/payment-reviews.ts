@@ -44,6 +44,9 @@ export type PaymentReviewRow = {
   cashierName: string | null;
   customerName: string | null;
   amountDueKobo: number;
+  /** Split payments: the whole sale, and its other parts that count (paid or waiting). Empty for a one-part sale. */
+  saleTotalKobo: number;
+  otherParts: { method: string | null; amountKobo: number; status: PaymentPartStatus | null }[];
   method: string | null;
   reference: string | null;
   hasPhoto: boolean;
@@ -155,6 +158,8 @@ export type ApiPaymentReviewRow = {
   reference: Nullable<string>; has_photo: boolean; state: PaymentReviewState; submission_count: number;
   opened_at: Nullable<string>; updated_at: Nullable<string>; error: Nullable<string>;
   offline?: boolean; recorded_at?: Nullable<string>; photo_pending?: boolean;
+  sale_total_kobo?: number;
+  other_parts?: { method: Nullable<string>; amount_kobo: number; status: Nullable<PaymentPartStatus> }[];
 };
 
 export type ApiPaymentReview = ApiPaymentReviewRow & {
@@ -196,6 +201,8 @@ export function mapPaymentReviewRow(r: ApiPaymentReviewRow): PaymentReviewRow {
     cashierName: r.cashier_name ?? null,
     customerName: r.customer_name ?? null,
     amountDueKobo: r.amount_due_kobo ?? 0,
+    saleTotalKobo: r.sale_total_kobo ?? r.amount_due_kobo ?? 0,
+    otherParts: (r.other_parts ?? []).map((p) => ({ method: p.method ?? null, amountKobo: p.amount_kobo ?? 0, status: p.status ?? null })),
     method: r.method ?? null,
     reference: r.reference ?? null,
     hasPhoto: !!r.has_photo,
@@ -291,6 +298,19 @@ function paymentParts(r: ApiPaymentReview): Pick<PaymentReview, 'parts' | 'paidK
   const paid = sum('confirmed');
   const held = sum('under_review') + sum('pending');
   return { parts, paidKobo: paid, heldKobo: held, remainingKobo: Math.max(0, (r.amount_due_kobo ?? 0) - paid - held) };
+}
+
+/**
+ * A list row's other parts, so a split sale reads as one sale: "Split sale: Cash ₦1,700 paid".
+ * Null for a sale paid in one part.
+ */
+export function splitSummary(row: Pick<PaymentReviewRow, 'otherParts'>): string | null {
+  if (!row.otherParts.length) return null;
+  const parts = row.otherParts.map((p) => {
+    const state = p.status ? PAYMENT_PART_STATUS_LABEL[p.status].toLowerCase() : null;
+    return [p.method ?? 'Payment', formatKoboExact(p.amountKobo), state].filter(Boolean).join(' ');
+  });
+  return `Split sale: ${parts.join(', ')}`;
 }
 
 /** Parts other than the one a submission is for, that count towards the sale (paid or waiting). */
