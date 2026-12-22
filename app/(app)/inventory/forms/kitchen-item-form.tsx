@@ -27,8 +27,8 @@ const sizeLabel = (unit: string, sizeQty?: number, sizeUnit?: string, cartonWeig
 
 /**
  * Add an item to a Kitchen's stock, in one of two ways. Goods taken from our Outlets are picked from the
- * Outlet products, so the item keeps the Outlet's exact name, category and unit and a request an Outlet
- * fulfils lands on it. Goods bought elsewhere or not sold at the Outlets (yam, spices, gas) are the
+ * Outlet products, so the item keeps the Outlet's exact name and category and a request an Outlet
+ * fulfils lands on it, converted when the Kitchen stocks it in another unit of the same kind (g for Kg). Goods bought elsewhere or not sold at the Outlets (yam, spices, gas) are the
  * Kitchen's own Kitchen-only items, with a kitchen category.
  */
 export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<{
@@ -46,6 +46,7 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
   const [hubId, setHubId] = useState(picked?.id ?? '');
   const [source, setSource] = useState<Source>('outlet');
   const [productKey, setProductKey] = useState('');
+  const [outletUnit, setOutletUnit] = useState('');
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
   const [unit, setUnit] = useState('Kg');
@@ -59,7 +60,11 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
   const product = fromOutlet ? outletProducts.data?.find((p) => outletKey(p) === productKey) : undefined;
   const activeUnits = units.filter((u) => u.is_active);
   const ownUnit = unit;
-  const stockUnit = fromOutlet ? product?.unitOfMeasure ?? '' : ownUnit;
+  // Goods the Outlets weigh or measure can be stocked in another unit of that kind (g for Kg). Transfers convert.
+  const productUnit = activeUnits.find((u) => u.name === product?.unitOfMeasure);
+  const productUnits = productUnit && productUnit.kind !== 'count' ? activeUnits.filter((u) => u.kind === productUnit.kind) : [];
+  const pickedUnit = productUnits.find((u) => u.name === outletUnit) ?? productUnit;
+  const stockUnit = fromOutlet ? pickedUnit?.name ?? product?.unitOfMeasure ?? '' : ownUnit;
   const isCount = activeUnits.find((u) => u.name === ownUnit)?.kind === 'count';
   const measureUnits = activeUnits.filter((u) => u.kind !== 'count');
   const categories = kitchenCategories.filter((c) => c.is_active).map((c) => c.name);
@@ -67,6 +72,11 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
   const openingQty = Number(opening) || 0;
   const cost = Number(unitCost) || 0;
   const size = Number(sizeQty) || 0;
+  const unitsDiffer = fromOutlet && !!product && stockUnit !== product.unitOfMeasure;
+  // The cost in the Outlet's unit, so grams priced as kilograms (or the reverse) stand out before saving.
+  const outletUnitCost = unitsDiffer && cost > 0 && pickedUnit?.factor && productUnit?.factor
+    ? `₦${fmtMoney(roundMoney2((cost * productUnit.factor) / pickedUnit.factor))} per ${product.unitOfMeasure}`
+    : null;
 
   const disabledReason = !hubId
     ? 'Choose a Kitchen'
@@ -88,7 +98,7 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
           ...common,
           name: product.name,
           category: product.category,
-          unit_of_measure: product.unitOfMeasure,
+          unit_of_measure: stockUnit,
           kitchen_only: false,
           ...(product.sizeQty ? { size_qty: product.sizeQty, size_unit: product.sizeUnit } : {}),
           ...(product.cartonWeight ? { carton_weight: product.cartonWeight } : {}),
@@ -102,18 +112,18 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
           ...(isCount && size > 0 ? { size_qty: size, size_unit: sizeUnit } : {}),
         };
     const unitText = fromOutlet && product
-      ? sizeLabel(product.unitOfMeasure, product.sizeQty, product.sizeUnit, product.cartonWeight)
+      ? sizeLabel(stockUnit, product.sizeQty, product.sizeUnit, unitsDiffer ? undefined : product.cartonWeight)
       : isCount && size > 0 ? `${ownUnit} of ${size} ${sizeUnit}` : ownUnit;
     requestConfirm({
       title: 'Review and add',
       subtitle: payload.name,
       rows: [
         { label: 'Kitchen', value: kitchenName },
-        { label: 'Comes from', value: fromOutlet ? 'An Outlet product, same name and unit' : 'The Kitchen’s own item, never sold' },
+        { label: 'Comes from', value: fromOutlet ? unitsDiffer ? `An Outlet product, sold there in ${product?.unitOfMeasure}` : 'An Outlet product, same name and unit' : 'The Kitchen’s own item, never sold' },
         { label: 'Category', value: payload.category },
         { label: 'Unit', value: unitText },
         { label: 'Opening stock', value: `${openingQty} ${payload.unit_of_measure}` },
-        { label: 'Unit cost', value: `₦${fmtMoney(payload.avg_unit_cost)}` },
+        { label: 'Unit cost', value: `₦${fmtMoney(payload.avg_unit_cost)} per ${payload.unit_of_measure}${outletUnitCost ? ` (${outletUnitCost})` : ''}` },
       ],
       confirmLabel: 'Add item',
       run: async () => {
@@ -148,7 +158,7 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
           <Segmented<Source> label="Where the item comes from" value={source} onChange={setSource} options={SOURCES} />
           <p className="text-xs text-muted-foreground">
             {fromOutlet
-              ? 'Goods taken from our Outlets keep the Outlet’s name, category and unit.'
+              ? 'Goods taken from our Outlets keep the Outlet’s name and category.'
               : 'Goods bought elsewhere or not sold at the Outlets, such as yam, spices or gas. Never sold, never sent to an Outlet.'}
           </p>
         </div>
@@ -156,13 +166,13 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
         {fromOutlet ? (
           <>
             <FormField label="Outlet product" htmlFor="kitem-product" required hint={outletProducts.isError ? 'Could not load the Outlet products. Close and try again.' : undefined}>
-              <OutletProductPicker id="kitem-product" items={outletProducts.data ?? []} loading={outletProducts.isPending} value={productKey} onChange={setProductKey} />
+              <OutletProductPicker id="kitem-product" items={outletProducts.data ?? []} loading={outletProducts.isPending} value={productKey} onChange={(key) => { setProductKey(key); setOutletUnit(''); }} />
             </FormField>
             {product && (
               <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-lg border bg-border text-sm" aria-label="Picked Outlet product">
                 <div className="bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">Name</dt><dd className="font-medium">{product.name}</dd></div>
                 <div className="bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">Category</dt><dd>{product.category}</dd></div>
-                <div className="bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">Unit</dt><dd>{sizeLabel(product.unitOfMeasure, product.sizeQty, product.sizeUnit, product.cartonWeight)}</dd></div>
+                <div className="bg-background px-3 py-2"><dt className="text-xs text-muted-foreground">Outlet unit</dt><dd>{sizeLabel(product.unitOfMeasure, product.sizeQty, product.sizeUnit, product.cartonWeight)}</dd></div>
               </dl>
             )}
           </>
@@ -184,6 +194,17 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
       </FormSection>
 
       <FormSection title="Measure">
+        {fromOutlet && product && productUnits.length > 1 && (
+          <FormField
+            label="Stock unit"
+            htmlFor="kitem-outlet-unit"
+            hint={unitsDiffer
+              ? `Enter every amount in ${stockUnit}. Goods sent from an Outlet in ${product.unitOfMeasure} are converted.`
+              : `Enter every amount in ${stockUnit}, or choose the unit the Kitchen counts in.`}
+          >
+            <FilterSelect id="kitem-outlet-unit" value={stockUnit} onChange={setOutletUnit} options={productUnits.map((u) => ({ value: u.name, label: u.name }))} />
+          </FormField>
+        )}
         {!fromOutlet && (
           <>
             <FormField label="Stock unit" htmlFor="kitem-unit" hint="Recipes can use any unit that converts to this one.">
@@ -211,7 +232,7 @@ export function KitchenItemForm({ hubScope, onClose, requestConfirm }: Readonly<
           <FormField label={stockUnit ? `Quantity (${stockUnit})` : 'Quantity'} htmlFor="kitem-opening" hint="What is on the shelf today.">
             <Input id="kitem-opening" type="number" inputMode="decimal" min={0} step="any" value={opening} onChange={(e) => setOpening(e.target.value)} />
           </FormField>
-          <FormField label={stockUnit ? `Cost per ${stockUnit} (₦)` : 'Unit cost (₦)'} htmlFor="kitem-cost">
+          <FormField label={stockUnit ? `Cost per ${stockUnit} (₦)` : 'Unit cost (₦)'} htmlFor="kitem-cost" hint={outletUnitCost ? `Same as ${outletUnitCost}.` : undefined}>
             <Input id="kitem-cost" type="number" inputMode="decimal" min={0} step="any" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} />
           </FormField>
         </div>
