@@ -22,7 +22,7 @@ export const REVIEW_REASONS: { value: RaiseReason; label: string }[] = [
 
 export const REVIEW_ACTIONS: { value: ReviewActionKind; label: string; hint: string }[] = [
   { value: 'move_to_customer', label: 'Move the sale to another customer', hint: 'The sale, its credit and any payments move to the right customer.' },
-  { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A till sale needs its refund recorded on the till first.' },
+  { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A till sale can only be voided when nothing has been paid on it.' },
   { value: 'correct_amount', label: 'Correct the amount', hint: 'Sets the sale to the right amount; the credit follows.' },
   { value: 'write_off', label: 'Write off the balance', hint: 'Clears what is still owed without a payment.' },
   { value: 'extend_due_date', label: 'Extend the due date', hint: 'Gives the customer more time.' },
