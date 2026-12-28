@@ -167,7 +167,8 @@ export const products: ApiProduct[] = PRODUCT_SEEDS.map(([name, category, uom, c
     current_stock: stock,
     avg_unit_cost: cost,
     base_selling_price: price,
-    carton_price: uom === 'Cartons' ? price : undefined,
+    // Chicken Wings are stocked in Kg with a carton price too, so they sell by either.
+    carton_price: uom === 'Cartons' ? price : name === 'Chicken Wings' ? 46_000 : undefined,
     carton_cost: uom === 'Cartons' ? cost : undefined,
     carton_weight: uom === 'Cartons' ? pick([10, 12, 20]) : undefined,
     last_stock_update: daysAgo(int(0, 12)),

@@ -101,7 +101,7 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
     pushChange('Selling price (all batches)', original.baseSellingPrice, editProduct.baseSellingPrice, true);
     if (payload.carton_price != null) pushChange('Carton selling price (all batches)', original.cartonPrice, payload.carton_price, true);
     if (payload.carton_cost != null) pushChange('Carton cost', original.cartonCost, payload.carton_cost, true);
-    pushChange('Carton weight', original.cartonWeight, editProduct.cartonWeight);
+    if (editProduct.cartonWeight != null) pushChange('Carton weight', original.cartonWeight, editProduct.cartonWeight);
     if (imageDraft) rows.push({ label: 'Product image', value: 'url' in imageDraft && !imageDraft.url ? 'Remove' : 'Replace' });
 
     if (rows.length === 0) {
@@ -194,9 +194,9 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
               <input id="edit-carton-cost" type="number" min={0.01} step="0.01" value={editProduct.cartonCost ?? ''} onChange={(e) => setEditProduct({ ...editProduct, cartonCost: e.target.value === '' ? undefined : Number(e.target.value) })} className={fieldClass} />
             </FormField>
           )}
-          {uom === 'Cartons' && (
-            <FormField label="Carton weight (Kg)" htmlFor="edit-carton-weight" required>
-              <input id="edit-carton-weight" type="number" min={0.01} step="0.01" value={editProduct.cartonWeight ?? ''} onChange={(e) => setEditProduct({ ...editProduct, cartonWeight: parseFloat(e.target.value) || undefined })} placeholder="Required for Cartons" className={fieldClass} />
+          {(uom === 'Cartons' || uom === 'Kg') && (
+            <FormField label="Carton weight (Kg)" htmlFor="edit-carton-weight" required={uom === 'Cartons'} hint={uom === 'Kg' ? 'Optional. Suggested when a carton is sold; the carton is still weighed.' : undefined}>
+              <input id="edit-carton-weight" type="number" min={0.01} step="0.01" value={editProduct.cartonWeight ?? ''} onChange={(e) => setEditProduct({ ...editProduct, cartonWeight: parseFloat(e.target.value) || undefined })} placeholder={uom === 'Cartons' ? 'Required for Cartons' : undefined} className={fieldClass} />
             </FormField>
           )}
         </div>

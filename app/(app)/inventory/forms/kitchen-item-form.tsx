@@ -23,7 +23,7 @@ const SOURCES = [
 
 const outletKey = (p: OutletProduct) => `${p.category}|${p.name}`;
 const sizeLabel = (unit: string, sizeQty?: number, sizeUnit?: string, cartonWeight?: number) =>
-  sizeQty && sizeUnit ? `${unit} of ${sizeQty} ${sizeUnit}` : cartonWeight ? `${unit} of ${cartonWeight} Kg` : unit;
+  sizeQty && sizeUnit ? `${unit} of ${sizeQty} ${sizeUnit}` : cartonWeight && unit === 'Cartons' ? `${unit} of ${cartonWeight} Kg` : unit;
 
 /**
  * Add an item to a Kitchen's stock, in one of two ways. Goods taken from our Outlets are picked from the

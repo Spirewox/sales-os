@@ -9,6 +9,7 @@ import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { DeliveryStatus, PaymentMode, PaymentTerms, PaymentType, SalesChannel, type Hub, type Sale } from '@/types';
 import type { CreditCustomerSummary } from '@/types/credits';
 import { isHistoricalDate } from '@/lib/historical-date';
+import { cartonSaleErrors, defaultCartonUnit, soldByCarton, suggestedCartonKg } from '@/lib/carton-sale';
 import { defaultVolumeUnit, isVolumeUom, type SaleFormUnit, volumeUnitOptions, volumeUnitPrice } from '@/lib/volume-units';
 import { catalogBatchPriceError, creditWarningText, fmt, getAmountPaidForMode } from './sales-utils';
 import { outletsOnly } from '@/lib/location-kinds';
@@ -93,13 +94,14 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
   const { data: inventory = [] } = useInventory(selectedHubId ? { hub_id: selectedHubId } : undefined, { enabled: open && !!selectedHubId });
   const selectedInventoryItem = inventory.find((i) => i.id === selectedProductId);
   const isMealSale = selectedProductId === MEAL_PRODUCT_ID;
-  const isCartonProduct = selectedInventoryItem?.unitOfMeasure === 'Cartons';
+  // A Carton sale stays one if the SKU's carton price is removed while the form is open, so the unit can still be changed.
+  const isCartonProduct = soldByCarton(selectedInventoryItem) || (!!selectedInventoryItem && saleUnit === 'Carton');
   const isVolumeProduct = isVolumeUom(selectedInventoryItem?.unitOfMeasure);
 
   /** List selling price in the sale unit. */
   const listUnitPriceForSale = (item: typeof selectedInventoryItem, unit: SaleFormUnit) => {
     if (!item) return 0;
-    if (item.unitOfMeasure === 'Cartons') return unit === 'Kg' ? item.baseSellingPrice : item.cartonPrice || 0;
+    if (unit === 'Carton' || (item.unitOfMeasure === 'Cartons' && unit !== 'Kg')) return item.cartonPrice || 0;
     return isVolumeUom(item.unitOfMeasure) && unit ? volumeUnitPrice(item.unitOfMeasure, item.baseSellingPrice, unit) : item.baseSellingPrice;
   };
   const computeSaleAmount = (item: typeof selectedInventoryItem, qty: number, unit: SaleFormUnit) => (!item || qty <= 0 ? 0 : listUnitPriceForSale(item, unit) * qty);
@@ -152,20 +154,7 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
         });
         if (priceError) errors.amount = priceError;
       }
-      if (isCartonProduct) {
-        if (!saleUnit) errors.saleUnit = 'Select Carton or Kg.';
-        const cartonWeight = selectedInventoryItem?.cartonWeight || 0;
-        if (!(cartonWeight > 0)) {
-          errors.saleUnit = 'Set the SKU carton weight before recording a sale.';
-        } else if (saleUnit === 'Carton') {
-          if (!(Number(selectedInventoryItem?.cartonPrice) > 0)) errors.saleUnit = 'Set a carton selling price on the SKU before selling by Carton.';
-          const doubled = quantity * 2;
-          if (!(quantity > 0) || Math.abs(doubled - Math.round(doubled)) > 1e-6) errors.quantity = 'Carton quantity must be a multiple of 0.5.';
-          if (!(saleWeightKg > 0)) errors.saleWeightKg = 'Enter the weighed kg for Carton sales.';
-        } else if (saleUnit === 'Kg' && !(Number(selectedInventoryItem?.baseSellingPrice) > 0)) {
-          errors.saleUnit = 'Set a selling price on the SKU before selling by Kg.';
-        }
-      }
+      if (isCartonProduct && selectedInventoryItem) Object.assign(errors, cartonSaleErrors(selectedInventoryItem, saleUnit, quantity, saleWeightKg));
       if (isVolumeProduct && !saleUnit) errors.saleUnit = `Select ${volumeUnitOptions(selectedInventoryItem?.unitOfMeasure).join(' or ')}.`;
     }
     if (paymentMode !== PaymentMode.FULL_PAYMENT && !dueDate) errors.dueDate = 'Set a due date for credit sales.';
@@ -211,23 +200,19 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
       return;
     }
     const item = inventory.find((i) => i.id === productId);
-    const nextUnit: SaleFormUnit = item?.unitOfMeasure === 'Cartons' ? 'Carton' : defaultVolumeUnit(item?.unitOfMeasure) || '';
+    const nextUnit: SaleFormUnit = item && soldByCarton(item) ? defaultCartonUnit(item) : defaultVolumeUnit(item?.unitOfMeasure) || '';
     setSaleUnit(nextUnit);
+    setSaleWeightKg(nextUnit === 'Carton' ? suggestedCartonKg(quantity, item) : 0);
     if (item) {
       setNewSale((prev) => ({ ...prev, amount: computeSaleAmount(item, quantity, nextUnit), discount: 0, productDetails: `${quantity} ${nextUnit || item.unitOfMeasure} of ${item.name}` }));
     }
-  };
-
-  const suggestedCartonWeightKg = (qty: number, item?: typeof selectedInventoryItem) => {
-    const weight = Number(item?.cartonWeight) || 0;
-    return qty > 0 && weight > 0 ? Math.round(qty * weight * 100) / 100 : 0;
   };
 
   const handleQuantityChange = (qty: number) => {
     setQuantity(qty);
     setTouched((t) => ({ ...t, quantity: true }));
     const item = selectedInventoryItem;
-    if (saleUnit === 'Carton' && item) setSaleWeightKg(suggestedCartonWeightKg(qty, item));
+    if (saleUnit === 'Carton' && item) setSaleWeightKg(suggestedCartonKg(qty, item));
     if (item) setNewSale((prev) => ({ ...prev, amount: computeSaleAmount(item, qty, saleUnit), discount: 0, productDetails: `${qty} ${saleUnit || item.unitOfMeasure} of ${item.name}` }));
   };
 
@@ -235,7 +220,7 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
     setSaleUnit(unit);
     setTouched((t) => ({ ...t, saleUnit: true }));
     const item = selectedInventoryItem;
-    setSaleWeightKg(unit === 'Carton' && item ? suggestedCartonWeightKg(quantity, item) : 0);
+    setSaleWeightKg(unit === 'Carton' && item ? suggestedCartonKg(quantity, item) : 0);
     if (item) setNewSale((prev) => ({ ...prev, amount: computeSaleAmount(item, quantity, unit), discount: 0, productDetails: `${quantity} ${unit || item.unitOfMeasure} of ${item.name}` }));
   };
 
