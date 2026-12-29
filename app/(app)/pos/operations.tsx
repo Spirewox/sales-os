@@ -28,6 +28,30 @@ export function useOperationsList(section: PosSection, filters: Record<string, s
   });
 }
 
+type MethodTotal = { amount: number; count: number };
+/** Totals for every transaction the filters match, in naira. Money counts once a transaction completes. */
+export type TransactionsSummary = {
+  transactions: number; completed: number; unsettled: number; collected: number;
+  cash: MethodTotal; transfer: MethodTotal; card: MethodTotal; other: MethodTotal;
+  /** What completed sales left owed, and how many were fully or partly on credit. */
+  credit: { amount: number; full: number; partial: number };
+  /** Transactions paid in more than one part. */
+  split: MethodTotal;
+};
+
+/** Takes the same filters as the transactions list, so the totals always describe the list under them. */
+export function useTransactionsSummary(filters: Record<string, string | null | undefined>) {
+  const { user } = useAuth();
+  const encoded = operationsQuery(filters);
+  return useQuery({
+    queryKey: ['pos-operations', user?.id, user?.visibleHubIds, user?.permissions, 'transactions-summary', encoded],
+    enabled: Boolean(user),
+    queryFn: async () => ((await axiosGet(`pos/transactions-summary?${encoded}`, true)) as { data: TransactionsSummary }).data,
+    refetchInterval: 30_000,
+    placeholderData: (previous) => previous,
+  });
+}
+
 /**
  * Cursor pagination shaped for DataTable's `pagination` prop. Pages already visited keep their
  * cursor, so Previous and the numbered pages work; the next page appears once the API reports one.

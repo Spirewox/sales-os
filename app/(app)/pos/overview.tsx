@@ -9,6 +9,7 @@ import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format
 import { previousRange } from '@/lib/period';
 import { PosFilterBar } from './pos-filter-bar';
 import { usePosFilters } from './use-pos-filters';
+import { TransactionFigures } from './transaction-figures';
 
 const pctChange = (current: number, previous: number | undefined) =>
   previous == null || previous <= 0 ? null : ((current - previous) / previous) * 100;
@@ -41,12 +42,15 @@ export function OverviewTab({ onViewTills, tabHref }: Readonly<{ onViewTills: (l
         label="POS figures"
         loading={overview.isPending}
         cells={[
-          { label: 'Net POS sales', value: data ? formatMoneyShort(data.netSales) : '-', change: change(data?.netSales, previous?.netSales), detail: data ? `${plural(data.refunds, 'refund')}, voids excluded` : undefined },
+          { label: 'Net POS sales', value: data ? formatMoneyShort(data.netSales) : '-', change: change(data?.netSales, previous?.netSales) },
           { label: 'Transactions', value: data ? formatCount(data.transactions) : '-', change: change(data?.transactions, previous?.transactions), href: tabHref('transactions') },
           { label: 'Average sale', value: average == null ? '-' : formatMoneyShort(average), change: average == null ? null : change(average, prevAverage) },
           { label: 'Tills', value: data ? formatCount(data.tillCount) : '-', detail: data ? `${formatCount(data.registeredCount)} with a passkey` : undefined, href: tabHref('tills') },
         ]}
       />
+      <SectionErrorBoundary label="Payment figures">
+        <TransactionFigures filters={{ hub_id: f.hubId, date_from: f.dateFrom, date_to: f.dateTo }} href={tabHref('transactions')} />
+      </SectionErrorBoundary>
       <SectionErrorBoundary label="Live tills">
         <LivePosPanel locationId={f.hubId} locationNames={locationNames} />
       </SectionErrorBoundary>
@@ -56,7 +60,7 @@ export function OverviewTab({ onViewTills, tabHref }: Readonly<{ onViewTills: (l
       <SectionErrorBoundary label="Payment mix">
         <PaymentMix data={data} loading={overview.isPending} />
       </SectionErrorBoundary>
-      <p className="text-xs text-muted-foreground">Sales dates use Africa/Lagos time. Till counts show the current state. Offline sales appear after the till syncs.</p>
+      <p className="text-xs text-muted-foreground">Sales dates use Africa/Lagos time. Till counts show the current state. Offline sales appear after the till syncs. Cash, transfers and card include credit repayments.</p>
     </div>
   );
 }

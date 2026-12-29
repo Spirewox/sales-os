@@ -1,7 +1,7 @@
 'use client';
 
 import { Receipt } from 'lucide-react';
-import { DataTable, EmptyState, MoreFilterField, type Column, type FilterChip } from '@/components/app';
+import { DataTable, EmptyState, MoreFilterField, SectionErrorBoundary, type Column, type FilterChip } from '@/components/app';
 import { useExport } from '@/hooks/use-export';
 import { axiosGet } from '@/lib/api';
 import { posTransactionExportColumns } from '@/lib/exports/pos';
@@ -13,6 +13,7 @@ import { operationsQuery, useCursorPages, useOperationsList } from './operations
 import { PosFilterBar, UrlFilterSelect, useCashierOptions, useTillOptions } from './pos-filter-bar';
 import { OperationStatus, TRANSACTION_KINDS, TRANSACTION_STATUSES, formatKobo, posTime, rowMethod, rowReference, LoadError, withSelected, type PosRow } from './pos-utils';
 import { TransactionDrawer } from './transaction-drawer';
+import { TransactionFigures } from './transaction-figures';
 
 export function TransactionsTab() {
   const f = usePosFilters();
@@ -94,6 +95,9 @@ export function TransactionsTab() {
         resultLabel={rows ? `${plural(rows.length, 'transaction')}${list.data?.nextCursor || page.page > 1 ? ` on page ${page.page}` : ''}` : undefined}
         trailing={exportTransactions.menu}
       />
+      <SectionErrorBoundary label="Transaction figures">
+        <TransactionFigures filters={base} full />
+      </SectionErrorBoundary>
       <LoadError show={list.isError} what="transactions" retry={() => void list.refetch()} />
       <DataTable
         label="POS transactions"
