@@ -1,6 +1,9 @@
 import type { ProductCategory } from '@/types';
 
-/** Canonical product/sale categories, includes CRM CR sheet values + legacy catalog labels. */
+/**
+ * The starting inventory categories, shown until the API's list answers. Pickers and filters read the list
+ * admins manage through `useInventoryCategoryNames`.
+ */
 export const PRODUCT_CATEGORIES: ProductCategory[] = [
   'Fish',
   'Seafood',

@@ -9,7 +9,6 @@ import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useInventory, useSupplier, useUpdateSupplier } from '@/hooks/use-queries';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
 import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
 import { periodLabel } from '@/lib/period';
 import { FilterSelect } from '@/components/filter-select';
@@ -197,7 +196,7 @@ function Suppliers() {
               value={f.category}
               onChange={f.setCategory}
               className={selectClass}
-              options={[{ value: 'All', label: 'All categories' }, ...PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))]}
+              options={[{ value: 'All', label: 'All categories' }, ...f.categories.map((c) => ({ value: c, label: c }))]}
             />
             <PeriodSelect value={f.period} onChange={f.setPeriod} />
           </>

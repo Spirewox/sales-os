@@ -6,7 +6,7 @@ import type { InventoryItem } from '@/types';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { formatCount, formatDate, formatMoney } from '@/lib/format';
 import { formatInventoryStockDisplay, formatStockQuantity } from '@/lib/format-carton-stock';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { SkuPhoto } from '@/components/product-image-editor';
 import { SkuMultiSelect } from '@/components/sku-multi-select';
 import { FilterSelect } from '@/components/filter-select';
@@ -165,10 +165,11 @@ export function StockTab({ hubScope, view, loading, pendingRequests, needsAction
     </>
   ));
 
+  const categoryNames = useInventoryCategoryNames({ includeInactive: true });
   const categoryOptions = [
     { value: 'All', label: 'All categories' },
-    ...PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c })),
-    ...view.kitchenCategories.filter((c) => !(PRODUCT_CATEGORIES as string[]).includes(c)).map((c) => ({ value: c, label: c })),
+    ...categoryNames.map((c) => ({ value: c, label: c })),
+    ...view.kitchenCategories.filter((c) => !categoryNames.includes(c)).map((c) => ({ value: c, label: c })),
   ];
   const chips: FilterChip[] = [
     ...(view.status !== 'active' ? [{ key: 'status', label: view.status === 'archived' ? 'Archived' : 'Active and archived', onRemove: () => view.setStatus('active') }] : []),

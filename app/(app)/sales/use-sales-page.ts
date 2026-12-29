@@ -34,7 +34,7 @@ import {
 } from '@/hooks/use-queries';
 import type { Sale, DeliveryStatus } from '@/types';
 import { getBulkJob, salesImportHistoryKey, submitBulkJob, type BulkJob } from '@/lib/bulk-jobs';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { isLockedSale, isSalesImportRowReady, lockedSaleMessage, type DetailTab } from './sales-utils';
 import { useSalesFilters } from './use-sales-filters';
 import { useRecordSale } from './use-record-sale';
@@ -363,9 +363,11 @@ export function useSalesPage() {
       .slice(0, 10);
   }, [selectedSale, sales]);
 
+  const productCategories = useInventoryCategoryNames({ includeInactive: true });
+
   return {
     user, can, isAdmin, hubScope, activeHubs, agents,
-    filters, skuOptions, productCategories: PRODUCT_CATEGORIES,
+    filters, skuOptions, productCategories,
     sales, salesMeta, page, setPage, pageSize, setPageSize, salesLoading, salesFetching, summaryFetching, kpis, revenueChangePct, profitChangePct,
     showAddModal, setShowAddModal, closeRecordSale, recordSale,
     saleId, selectedSale, saleFetching, openSale, closeDetailPanel,

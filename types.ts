@@ -221,7 +221,9 @@ export type ProductCategory =
   | 'Grains & Staples'
   | 'Honey'
   | 'Kitchen'
-  | 'Snacks';
+  | 'Snacks'
+  // Admins add their own in Settings → Units and categories.
+  | (string & {});
 
 export interface InventoryItem {
   id: string;

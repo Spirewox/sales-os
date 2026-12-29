@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { Plus, Ruler, Tags } from 'lucide-react';
 import { usePermissions } from '@/hooks/use-permissions';
 import {
-  useCreateKitchenCategory, useCreateUnit, useKitchenCategories, useSetUnitActive, useUnits, useUpdateKitchenCategory,
-  type KitchenCategoryRow, type UnitRow,
+  useCreateInventoryCategory, useCreateKitchenCategory, useCreateUnit, useInventoryCategories, useKitchenCategories,
+  useSetInventoryCategoryActive, useSetUnitActive, useUnits, useUpdateKitchenCategory,
+  type InventoryCategoryRow, type KitchenCategoryRow, type UnitRow,
 } from '@/hooks/use-units';
 import type { UnitKind } from '@/lib/unit-conversion';
 import { FilterSelect } from '@/components/filter-select';
@@ -18,15 +19,18 @@ import { RowMenu, SectionHeading } from './settings-ui';
 const KIND_LABEL: Record<UnitKind, string> = { weight: 'Weight', volume: 'Volume', count: 'Count' };
 const BASE: Record<Exclude<UnitKind, 'count'>, string> = { weight: 'Kg', volume: 'Liters' };
 
-/** The shared unit list and the kitchen category list. Everyone reads them; admins (manage locations) change them. */
+/** The shared unit list, and the inventory and kitchen category lists. Everyone reads them; admins (manage locations) change them. */
 export function UnitsSection() {
   const { can } = usePermissions();
   const canManage = can('settings.manage_hubs');
   const units = useUnits({ includeInactive: true });
   const categories = useKitchenCategories({ includeInactive: true });
+  const inventoryCategories = useInventoryCategories({ includeInactive: true });
   const setUnitActive = useSetUnitActive();
+  const setInventoryCategoryActive = useSetInventoryCategoryActive();
   const updateCategory = useUpdateKitchenCategory();
   const [addingUnit, setAddingUnit] = useState(false);
+  const [addingInventoryCategory, setAddingInventoryCategory] = useState(false);
   const [category, setCategory] = useState<KitchenCategoryRow | 'new' | null>(null);
 
   const toggleUnit = (u: UnitRow) =>
@@ -36,6 +40,12 @@ export function UnitsSection() {
     );
   const toggleCategory = (c: KitchenCategoryRow) =>
     updateCategory.mutate(
+      { id: c._id, is_active: !c.is_active },
+      { onSuccess: () => toast.success(`${c.name} ${c.is_active ? 'turned off' : 'restored'}`), onError: (e) => toast.error(e.message) },
+    );
+
+  const toggleInventoryCategory = (c: InventoryCategoryRow) =>
+    setInventoryCategoryActive.mutate(
       { id: c._id, is_active: !c.is_active },
       { onSuccess: () => toast.success(`${c.name} ${c.is_active ? 'turned off' : 'restored'}`), onError: (e) => toast.error(e.message) },
     );
@@ -57,6 +67,11 @@ export function UnitsSection() {
           cell: (u) => <RowMenu label={`Actions for ${u.name}`} items={[{ label: u.is_active ? 'Turn off' : 'Restore', onSelect: () => toggleUnit(u), hidden: u.system }]} />,
         }] satisfies Column<UnitRow>[])
       : []),
+  ];
+
+  const inventoryCategoryColumns: Column<InventoryCategoryRow>[] = [
+    { id: 'name', header: 'Inventory category', mobile: 'title', cell: (c) => c.name },
+    { id: 'status', header: 'Status', mobile: 'meta', cell: (c) => (c.is_active ? <StatusBadge tone="good">Active</StatusBadge> : <StatusBadge tone="neutral">Off</StatusBadge>) },
   ];
 
   const categoryColumns: Column<KitchenCategoryRow>[] = [
@@ -99,6 +114,25 @@ export function UnitsSection() {
 
       <div className="space-y-4">
         <SectionHeading
+          title="Inventory categories"
+          description="For the products your Outlets sell. New ones show at once in product, sales and supplier forms and filters."
+          action={canManage && <Button type="button" size="control" variant="outline" onClick={() => setAddingInventoryCategory(true)}><Plus aria-hidden /> Add inventory category</Button>}
+        />
+        <DataTable
+          label="Inventory categories"
+          columns={inventoryCategoryColumns}
+          rows={inventoryCategories.data}
+          loading={inventoryCategories.isPending}
+          getRowId={(c) => c._id}
+          rowActions={canManage ? (c) => (
+            <RowMenu label={`Actions for ${c.name}`} items={[{ label: c.is_active ? 'Turn off' : 'Restore', onSelect: () => toggleInventoryCategory(c) }]} />
+          ) : undefined}
+          empty={<EmptyState size="compact" icon={<Tags />} title="No inventory categories yet" description="The starting categories appear once the server has started." />}
+        />
+      </div>
+
+      <div className="space-y-4">
+        <SectionHeading
           title="Kitchen categories"
           description="For Kitchen-only items such as spices, oil and packaging. They never show in sales filters."
           action={canManage && <Button type="button" size="control" variant="outline" onClick={() => setCategory('new')}><Plus aria-hidden /> Add category</Button>}
@@ -114,6 +148,7 @@ export function UnitsSection() {
       </div>
 
       {addingUnit && <UnitSheet onClose={() => setAddingUnit(false)} />}
+      {addingInventoryCategory && <InventoryCategorySheet onClose={() => setAddingInventoryCategory(false)} />}
       {category && <CategorySheet category={category === 'new' ? null : category} onClose={() => setCategory(null)} />}
     </section>
   );
@@ -158,6 +193,33 @@ function UnitSheet({ onClose }: Readonly<{ onClose: () => void }>) {
             <Input id="unit-factor" type="number" inputMode="decimal" min={0} step="any" value={factor} onChange={(e) => setFactor(e.target.value)} />
           </FormField>
         )}
+      </FormSection>
+    </FormSheet>
+  );
+}
+
+function InventoryCategorySheet({ onClose }: Readonly<{ onClose: () => void }>) {
+  const create = useCreateInventoryCategory();
+  const [name, setName] = useState('');
+  return (
+    <FormSheet
+      title="Add inventory category"
+      description="For products your Outlets sell. Use it straight away."
+      onClose={onClose}
+      submitLabel="Add category"
+      submitting={create.isPending}
+      disabledReason={!name.trim() ? 'Name the category' : null}
+      onSubmit={() =>
+        create.mutate(
+          { name: name.trim() },
+          { onSuccess: () => { toast.success(`${name.trim()} added`); onClose(); }, onError: (e) => toast.error(e.message) },
+        )
+      }
+    >
+      <FormSection title="Category">
+        <FormField label="Name" htmlFor="icat-name" required hint="As people know it, such as Dairy or Vegetables.">
+          <Input id="icat-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        </FormField>
       </FormSection>
     </FormSheet>
   );

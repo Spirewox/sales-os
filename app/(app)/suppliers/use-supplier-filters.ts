@@ -2,7 +2,7 @@
 
 import { useDebouncedUrlField, useUrlState } from '@/hooks/use-url-state';
 import { SupplierBusinessType } from '@/types';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { parsePeriod, periodLabel, periodToParams, type Period } from '@/lib/period';
 import type { FilterChip } from '@/components/app';
 import { BUSINESS_TYPES, STALE_DAYS } from './supplier-utils';
@@ -30,8 +30,9 @@ export function useSupplierFilters() {
 
   const rawType = get('type');
   const type = rawType && (BUSINESS_TYPES as string[]).includes(rawType) ? (rawType as SupplierBusinessType) : 'All';
+  const categories = useInventoryCategoryNames({ includeInactive: true });
   const rawCategory = get('category');
-  const category = rawCategory && (PRODUCT_CATEGORIES as string[]).includes(rawCategory) ? rawCategory : 'All';
+  const category = rawCategory && categories.includes(rawCategory) ? rawCategory : 'All';
   const rawStatus = get('status');
   const status: SupplierStatus = rawStatus === 'active' ? 'Active' : rawStatus === 'inactive' ? 'Inactive' : 'All';
   const rawShow = get('show');
@@ -67,7 +68,7 @@ export function useSupplierFilters() {
   return {
     search, codeFrom, codeTo,
     type, setType,
-    category, setCategory,
+    category, setCategory, categories,
     status, setStatus,
     show, setShow,
     period, setPeriod,

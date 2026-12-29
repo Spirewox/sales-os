@@ -14,7 +14,7 @@ import {
 } from './sales-utils';
 import type { DetailTab } from './sales-utils';
 import { Button } from '@/components/ui/button';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 
 import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
@@ -81,7 +81,8 @@ function OverviewTab({
 }: SaleDetailTabProps) {
   const currentItem = editForm.item ?? sale.item;
   const currentCategory = currentItem?.category?.trim() ?? '';
-  const isCustomCategory = currentCategory !== '' && !PRODUCT_CATEGORIES.includes(currentCategory as (typeof PRODUCT_CATEGORIES)[number]);
+  const categories = useInventoryCategoryNames();
+  const isCustomCategory = currentCategory !== '' && !categories.includes(currentCategory);
 
   return (
     <>
@@ -213,7 +214,7 @@ function OverviewTab({
                 className={`${INPUT_CLS} h-8 text-sm`}
               >
                 <option value="">Select category</option>
-                {PRODUCT_CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <option key={category} value={category}>{category}</option>
                 ))}
                 {isCustomCategory && (

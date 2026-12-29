@@ -5,7 +5,7 @@ import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCreateSupplier, useHubs, useUpdateSupplier } from '@/hooks/use-queries';
 import { PaymentTerms, SupplierBusinessType, type Supplier } from '@/types';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import { cn } from '@/lib/utils';
 import { StarRatingInput } from './star-rating';
@@ -40,6 +40,9 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
       leadTimeDays: 3, rating: 3, notes: '',
     };
   });
+  const categoryNames = useInventoryCategoryNames();
+  // Keep a turned-off category this supplier already has, so it can be seen and removed.
+  const categories = [...categoryNames, ...(supplier?.categories ?? []).filter((c) => !categoryNames.includes(c))];
   const patch = (p: Partial<Supplier>) => setForm((f) => ({ ...f, ...p }));
 
   // Hubs may load after the sheet opens: fall back to the first active one.
@@ -137,7 +140,7 @@ export function SupplierFormSheet({ supplier, existing, onClose, onSaved }: Read
         <div className="space-y-1.5">
           <p id={catsLabelId} className="text-sm font-medium">Products supplied (categories)</p>
           <div role="group" aria-labelledby={catsLabelId} className="flex flex-wrap gap-2">
-            {PRODUCT_CATEGORIES.map((c) => {
+            {categories.map((c) => {
               const on = !!form.categories?.includes(c);
               return (
                 <button

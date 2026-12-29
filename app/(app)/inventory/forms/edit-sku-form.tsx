@@ -6,7 +6,7 @@ import type { InventoryItem } from '@/types';
 import { useHubs, useUpdateProduct } from '@/hooks/use-queries';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { hubOptionLabel } from '@/lib/api-mappers';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { formatInventoryStockDisplay } from '@/lib/format-carton-stock';
 import { ProductImageEditor, productImagePayload, type ImageDraft } from '@/components/product-image-editor';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
@@ -44,6 +44,9 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
     cartonWeight: original.cartonWeight,
     location: original.location,
   }));
+  const categoryNames = useInventoryCategoryNames();
+  // A product may hold a category that isn't on the list; keep it choosable.
+  const categories = original.category && !categoryNames.includes(original.category) ? [original.category, ...categoryNames] : categoryNames;
   const [imageDraft, setImageDraft] = useState<ImageDraft>();
   const [imageProgress, setImageProgress] = useState<number>();
   const uploading = imageProgress !== undefined;
@@ -153,7 +156,7 @@ export function EditSkuForm({ original, hubScope, canAdjust, onAdjust, onClose, 
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Category" htmlFor="edit-category">
-            <FilterSelect id="edit-category" value={editProduct.category ?? ''} className={selectClass} onChange={(v) => setEditProduct({ ...editProduct, category: v as ProductCategory })} options={PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+            <FilterSelect id="edit-category" value={editProduct.category ?? ''} className={selectClass} onChange={(v) => setEditProduct({ ...editProduct, category: v as ProductCategory })} options={categories.map((c) => ({ value: c, label: c }))} />
           </FormField>
           <FormField label="Unit of measure" htmlFor="edit-uom">
             <FilterSelect id="edit-uom" value={uom ?? ''} className={selectClass} onChange={(v) => setEditProduct({ ...editProduct, unitOfMeasure: v as InventoryItem['unitOfMeasure'] })} options={ALL_UOMS.map((u) => ({ value: u, label: u }))} />

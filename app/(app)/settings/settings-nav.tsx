@@ -26,7 +26,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     sections: [
       { id: 'users', label: 'Users', icon: <Users aria-hidden /> },
       { id: 'locations', label: 'Locations', icon: <MapPin aria-hidden /> },
-      { id: 'units', label: 'Units', icon: <Ruler aria-hidden /> },
+      { id: 'units', label: 'Units and categories', icon: <Ruler aria-hidden /> },
       { id: 'roles', label: 'Roles and access', icon: <Shield aria-hidden /> },
     ],
   },

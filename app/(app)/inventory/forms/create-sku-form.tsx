@@ -8,7 +8,7 @@ import type { InventoryItem } from '@/types';
 import { useCreateProduct, useHubs, useSuppliers } from '@/hooks/use-queries';
 import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { hubOptionLabel } from '@/lib/api-mappers';
-import { PRODUCT_CATEGORIES } from '@/lib/product-categories';
+import { useInventoryCategoryNames } from '@/hooks/use-units';
 import { isLitersUom } from '@/lib/volume-units';
 import { ProductImageEditor, productImagePayload, type ImageDraft } from '@/components/product-image-editor';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
@@ -28,7 +28,7 @@ type NewProductForm = Partial<InventoryItem> & {
 };
 
 const emptyNewProduct = (hubId?: string, hubName?: string): NewProductForm => ({
-  sku: '', name: '', category: 'Fish', unitOfMeasure: 'Cartons',
+  sku: '', name: '', unitOfMeasure: 'Cartons',
   minStockLevel: 5, currentStock: 0, avgUnitCost: 0, baseSellingPrice: 0,
   hubId: hubId || undefined,
   location: hubName || '',
@@ -65,6 +65,8 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
   const [imageProgress, setImageProgress] = useState<number>();
   const uploading = imageProgress !== undefined;
   const isCartons = newProduct.unitOfMeasure === 'Cartons';
+  const categories = useInventoryCategoryNames();
+  const category = newProduct.category ?? (categories.includes('Fish') ? 'Fish' : categories[0]);
 
   const handleSaveProduct = () => {
     if (!newProduct.name?.trim()) {
@@ -128,7 +130,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
     const initialStock = newProduct.unitOfMeasure === 'Kg' ? kgQtyDraftToNumber(initialStockDraft) : newProduct.currentStock || 0;
     const payload = {
       name: newProduct.name!,
-      category: newProduct.category,
+      category,
       unit_of_measure: newProduct.unitOfMeasure,
       min_stock_level: newProduct.minStockLevel || 5,
       current_stock: initialStock,
@@ -214,7 +216,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
       preview={
         <span>
           Product code: assigned on save as {supplierName ? 'supplier/' : ''}location/category-number
-          <span className="text-foreground"> ({[supplierName, hubLabel, newProduct.category].filter(Boolean).join(', ')})</span>
+          <span className="text-foreground"> ({[supplierName, hubLabel, category].filter(Boolean).join(', ')})</span>
         </span>
       }
     >
@@ -228,7 +230,7 @@ export function CreateSkuForm({ hubScope, onClose, requestConfirm }: Readonly<{
         </FormField>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Category" htmlFor="sku-category">
-            <FilterSelect id="sku-category" value={newProduct.category ?? 'Fish'} className={selectClass} onChange={(v) => setNewProduct({ ...newProduct, category: v as ProductCategory })} options={PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))} />
+            <FilterSelect id="sku-category" value={category} className={selectClass} onChange={(v) => setNewProduct({ ...newProduct, category: v as ProductCategory })} options={categories.map((c) => ({ value: c, label: c }))} />
           </FormField>
           <FormField label="Unit of measure" htmlFor="sku-uom">
             <FilterSelect id="sku-uom" value={newProduct.unitOfMeasure ?? 'Cartons'} className={selectClass} onChange={(v) => setNewProduct({ ...newProduct, unitOfMeasure: v as InventoryItem['unitOfMeasure'] })} options={ALL_UOMS.map((u) => ({ value: u, label: u }))} />
