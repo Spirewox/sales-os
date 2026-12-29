@@ -110,7 +110,7 @@ function Sales() {
   // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
   const canCreate = can('sales.create') && hasOutlet;
   const canImport = can('sales.import');
-  const saleReviews = useCreditReviews({ status: 'open', kind: 'sale' }, { enabled: can('sales.view') });
+  const saleReviews = useCreditReviews({ status: 'open', kind: 'sale', hubId: p.hubScope.hubIdForApi }, { enabled: can('sales.view') });
   const openSaleReviews = saleReviews.data?.reviews ?? [];
   const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
   // Till payments sent for review: /sales?payment=<checkout id> opens one (notification links).
