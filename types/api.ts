@@ -60,12 +60,12 @@ export interface ApiCreditCustomerSummary {
   flagged_count?: number;
   /** Optional row details for the Credits list (backend may omit; the UI degrades). */
   customer_phone?: string;
-  hub_id?: string;
-  hub_name?: string;
   overdue_amount?: number;
   last_payment_date?: string | null;
   due_this_week_count?: number;
   due_this_week_amount?: number;
+  /** What the customer owes, split by the outlet each sale was recorded at. */
+  outlets?: { hub_id: string; total_outstanding: number; open_credit_count: number; overdue_count: number }[];
 }
 
 export interface ApiCreditPayment {

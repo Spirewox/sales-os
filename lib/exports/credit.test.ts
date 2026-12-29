@@ -5,24 +5,28 @@ import { creditExportColumns, daysOverdue } from './credit';
 import type { CreditCustomerSummary } from '@/types/credits';
 
 const row: CreditCustomerSummary = {
-  customerId: 'c1', customerName: 'Mama Put Ventures', phone: '08031234567', hubName: 'Ife Hub',
+  customerId: 'c1', customerName: 'Mama Put Ventures', phone: '08031234567', outlets: [
+    { hubId: 'ife', totalOutstanding: 125000, openCreditCount: 2, overdueCount: 1 },
+    { hubId: 'ikeja', totalOutstanding: 60000, openCreditCount: 1, overdueCount: 0 },
+  ],
   totalOutstanding: 185000, openCreditCount: 3, overdueCount: 1, overdueAmount: 60000.25, oldestDueDate: '2026-11-10',
   flaggedCount: 1, dueThisWeekCount: 1, dueThisWeekAmount: 40000, lastPaymentDate: '2026-11-18T10:00:00Z',
 };
 const now = new Date('2026-11-26T08:00:00Z');
+const outletName = (id: string) => ({ ife: 'Ife Hub', ikeja: 'Ikeja' })[id];
 
 describe('creditExportColumns', () => {
   it('has the agreed headers in order', () => {
-    assert.deepEqual(creditExportColumns(now).map((c) => c.header), [
+    assert.deepEqual(creditExportColumns(now, outletName).map((c) => c.header), [
       'Customer', 'Phone', 'Location', 'Outstanding', 'Open credits', 'Overdue credits', 'Overdue amount',
       'Oldest due date', 'Days overdue', 'Due this week', 'Due this week amount', 'Last payment', 'Flagged',
     ]);
   });
 
   it('writes plain numbers and Lagos dates', () => {
-    const line = buildCsv(creditExportColumns(now), [row]).split('\r\n')[1];
+    const line = buildCsv(creditExportColumns(now, outletName), [row]).split('\r\n')[1];
     assert.equal(line, [
-      'Mama Put Ventures', '08031234567', 'Ife Hub', '185000', '3', '1', '60000.25', '2026-11-10', '16', '1', '40000', '2026-11-18', 'Yes',
+      'Mama Put Ventures', '08031234567', 'Ife Hub, Ikeja', '185000', '3', '1', '60000.25', '2026-11-10', '16', '1', '40000', '2026-11-18', 'Yes',
     ].map((v) => `"${v}"`).join(','));
   });
 });

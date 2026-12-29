@@ -1,8 +1,8 @@
-import {
+import type {
   ApiCreditCustomerSummary,
   ApiCreditRecord,
 } from '@/types/api';
-import {
+import type {
   CreditCustomerSummary,
   CreditSummaryMetrics,
   SaleCreditRecord,
@@ -25,12 +25,16 @@ export function mapCreditCustomerSummary(row: ApiCreditCustomerSummary): CreditC
     oldestDueDate: row.oldest_due_date ? toDateStr(row.oldest_due_date) : null,
     flaggedCount: row.flagged_count ?? 0,
     phone: row.customer_phone || undefined,
-    hubId: row.hub_id || undefined,
-    hubName: row.hub_name || undefined,
     overdueAmount: row.overdue_amount,
     lastPaymentDate: row.last_payment_date ? toDateStr(row.last_payment_date) : row.last_payment_date,
     dueThisWeekCount: row.due_this_week_count,
     dueThisWeekAmount: row.due_this_week_amount,
+    outlets: (row.outlets ?? []).map((o) => ({
+      hubId: o.hub_id,
+      totalOutstanding: o.total_outstanding,
+      openCreditCount: o.open_credit_count,
+      overdueCount: o.overdue_count,
+    })),
   };
 }
 
@@ -92,6 +96,23 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
       reason: e.reason,
     })),
   };
+}
+
+export interface OutletDebt {
+  amount: number;
+  overdueCustomers: number;
+}
+
+/** What is owed at each outlet (by hub id), going by where each sale was recorded. */
+export function owedByOutlet(summary: CreditCustomerSummary[]): Map<string, OutletDebt> {
+  const owed = new Map<string, OutletDebt>();
+  for (const o of summary.flatMap((row) => row.outlets)) {
+    const debt = owed.get(o.hubId) ?? { amount: 0, overdueCustomers: 0 };
+    debt.amount += o.totalOutstanding;
+    if (o.overdueCount > 0) debt.overdueCustomers += 1;
+    owed.set(o.hubId, debt);
+  }
+  return owed;
 }
 
 export function buildMetricsFromSummary(summary: CreditCustomerSummary[]): CreditSummaryMetrics {

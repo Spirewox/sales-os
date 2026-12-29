@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { BarChart3, MessageSquarePlus, PackagePlus, Plus, UserPlus, Wallet } from 'lucide-react';
 import { FilterBar, LocationSelect, OverflowMenu, PageHeader, SectionErrorBoundary, type OverflowItem } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useHasOutlet, useHubScopeFilter } from '@/hooks/use-hub-scope';
+import { creditsHref } from '@/lib/credit-links';
+import { PAGE_LOCATION_PARAM, useHasOutlet, useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useDashboardMetrics, useDashboardRevenueByCategory, useDashboardSalesSummary, useSalesSummary } from '@/hooks/use-queries';
 import { formatDate } from '@/lib/format';
@@ -26,12 +27,13 @@ const secondaryAction = 'h-9 items-center gap-1.5 rounded-md border bg-card px-3
 
 export function DashboardContent() {
   const router = useRouter();
-  const { params, set } = useUrlState();
+  const { params, get, set } = useUrlState();
   const { can, isAdmin, user } = usePermissions();
   // A manual sale needs an Outlet: someone who works only at a Kitchen is not offered Record sale.
   const hasOutlet = useHasOutlet();
   const canSell = can('sales.create') && hasOutlet;
   const scope = useHubScopeFilter();
+  const pageLocation = get(PAGE_LOCATION_PARAM);
 
   // One period and one location for every section.
   const periodId = parseDashboardPeriod(params);
@@ -66,7 +68,7 @@ export function DashboardContent() {
   // The old Quick actions row: Add stock, Manage credits and Analytics live in the overflow menu.
   const quickActions: OverflowItem[] = [
     { label: 'Add stock', icon: <PackagePlus aria-hidden />, onSelect: () => router.push('/inventory'), hidden: !can('inventory.create') },
-    { label: 'Manage credits', icon: <Wallet aria-hidden />, onSelect: () => router.push('/credits'), hidden: !can('credits.view') },
+    { label: 'Manage credits', icon: <Wallet aria-hidden />, onSelect: () => router.push(creditsHref({}, pageLocation)), hidden: !can('credits.view') },
     { label: 'Open analytics', icon: <BarChart3 aria-hidden />, onSelect: () => router.push('/analytics'), hidden: !can('analytics.view') },
   ];
 
@@ -129,6 +131,7 @@ export function DashboardContent() {
 
       <SectionErrorBoundary label="Key figures">
         <DashboardKpis
+          pageLocation={pageLocation}
           window={w}
           summary={salesSummary}
           previous={previousSummary}
@@ -150,7 +153,7 @@ export function DashboardContent() {
       </SectionErrorBoundary>
 
       <SectionErrorBoundary label="Needs attention">
-        <NeedsAttention data={attention} ticketsLoading={metricsLoading} />
+        <NeedsAttention data={attention} pageLocation={pageLocation} ticketsLoading={metricsLoading} />
       </SectionErrorBoundary>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

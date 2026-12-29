@@ -12,12 +12,15 @@ export function daysOverdue(dueDate: string | null | undefined, now: Date): numb
   return Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) / DAY_MS));
 }
 
-/** Columns of the Credits list; `now` fixes "Days overdue" to the moment of the export. */
-export function creditExportColumns(now: Date): ExportColumn<CreditCustomerSummary>[] {
+/**
+ * Columns of the Credits list; `now` fixes "Days overdue" to the moment of the export. Location is
+ * where the credit sales were recorded, not where the customer is registered.
+ */
+export function creditExportColumns(now: Date, outletName: (hubId: string) => string | undefined): ExportColumn<CreditCustomerSummary>[] {
   return [
     { header: 'Customer', value: (r) => r.customerName },
     { header: 'Phone', value: (r) => r.phone },
-    { header: 'Location', value: (r) => r.hubName },
+    { header: 'Location', value: (r) => r.outlets.map((o) => outletName(o.hubId)).filter(Boolean).join(', ') },
     { header: 'Outstanding', value: (r) => r.totalOutstanding },
     { header: 'Open credits', value: (r) => r.openCreditCount },
     { header: 'Overdue credits', value: (r) => r.overdueCount },

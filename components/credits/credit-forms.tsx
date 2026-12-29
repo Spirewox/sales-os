@@ -127,10 +127,23 @@ export function RecordPaymentForm({ credit, onClose }: Readonly<{ credit: SaleCr
   );
 }
 
+/** The outlet a page is filtered to. */
+export interface CreditOutlet {
+  id: string;
+  name: string;
+}
+
 /** One repayment for a customer, allocated by the API oldest due first. */
 export function GeneralRepaymentForm({
-  customerId, customerName, totalOutstanding, onClose,
-}: Readonly<{ customerId: string; customerName: string; totalOutstanding: number; onClose: () => void }>) {
+  customerId, customerName, totalOutstanding, outlet, onClose,
+}: Readonly<{
+  customerId: string;
+  customerName: string;
+  totalOutstanding: number;
+  /** The chosen outlet: only its credits are repaid. Every outlet when unset. */
+  outlet?: CreditOutlet;
+  onClose: () => void;
+}>) {
   const generalPayment = useGeneralCreditPayment();
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<Method>('Transfer');
@@ -149,6 +162,7 @@ export function GeneralRepaymentForm({
     try {
       const result = await generalPayment.mutateAsync({
         customerId,
+        hubId: outlet?.id,
         amount,
         method: paymentMethod,
         note: paymentNote || undefined,
@@ -168,7 +182,7 @@ export function GeneralRepaymentForm({
   return (
     <FormSheet
       title="Record repayment"
-      description={`${customerName}, ${fmt(totalOutstanding)} outstanding. Applied to the oldest due items first.`}
+      description={`${customerName}, ${fmt(totalOutstanding)} outstanding${outlet ? ` at ${outlet.name}` : ''}. Applied to the oldest due items${outlet ? ' there' : ''} first.`}
       onClose={onClose}
       onSubmit={handleGeneralPayment}
       submitLabel="Apply repayment"

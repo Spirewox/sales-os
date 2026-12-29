@@ -2322,14 +2322,14 @@ export function useCreditMetrics() {
   });
 }
 
-export function useCustomerCredits(customerId: string | null, filters?: { status?: string }) {
+/** A customer's credits; with `hub_id`, only those from sales recorded at that outlet. */
+export function useCustomerCredits(customerId: string | null, filters?: { status?: string; hub_id?: string }) {
   return useQuery({
     queryKey: ['saleCredits', 'customer', customerId, filters],
     queryFn: async () => {
       if (!customerId) return [];
       if (!HAS_API) return [];
-      const qs = filters?.status ? `&status=${filters.status}` : '';
-      const res = await axiosGet(`credits?customer_id=${customerId}${qs}`, true) as ApiListResponse<ApiCreditRecord[]>;
+      const res = await axiosGet(`credits${buildQuery({ customer_id: customerId, ...filters })}`, true) as ApiListResponse<ApiCreditRecord[]>;
       return res.data.map(mapCreditRecord);
     },
     enabled: !!customerId,
@@ -2380,11 +2380,14 @@ export function useGeneralCreditPayment() {
   return useMutation({
     mutationFn: async ({
       customerId,
+      hubId,
       amount,
       method,
       note,
     }: {
       customerId: string;
+      /** Repay only credits from sales recorded at this outlet. */
+      hubId?: string;
       amount: number;
       method: 'Cash' | 'Transfer' | 'POS';
       note?: string;
@@ -2392,7 +2395,7 @@ export function useGeneralCreditPayment() {
       requireApi();
       const res = await axiosPost(
         'credits/general-payment',
-        { customer_id: customerId, amount, method, note },
+        { customer_id: customerId, hub_id: hubId, amount, method, note },
         true,
       ) as ApiListResponse<{
         customer_id: string;

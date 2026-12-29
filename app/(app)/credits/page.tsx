@@ -39,7 +39,9 @@ function Credits() {
   const { get, set } = useUrlState();
   const { can } = usePermissions();
   const scope = useHubScopeFilter();
-  const { data: summary, isFetching } = useCreditSummary(scope.hubIdForApi ? { hub_id: scope.hubIdForApi } : undefined);
+  // The API narrows everything to sales recorded at the chosen location: list, totals, panel, repayments, reviews.
+  const outlet = scope.hubIdForApi ? { id: scope.hubIdForApi, name: scope.filterHub } : undefined;
+  const { data: summary, isFetching } = useCreditSummary(outlet ? { hub_id: outlet.id } : undefined);
 
   // ?filter=overdue|week|flagged; the older ?overdue=1 link still selects Overdue.
   const rawFilter = get('filter');
@@ -54,15 +56,12 @@ function Credits() {
   // ?review=<id>: a flagged credit's review, opened from a notification or the list below.
   const reviewId = get('review');
   // Credit reviews only: flagged sales with no credit are listed on the Sales page.
-  const reviews = useCreditReviews({ status: 'open', kind: 'credit' }, { enabled: can('credits.view') });
+  const reviews = useCreditReviews({ status: 'open', kind: 'credit', hubId: outlet?.id }, { enabled: can('credits.view') });
   const openReviews = reviews.data?.reviews ?? [];
   const [repayFor, setRepayFor] = useState<CreditCustomerSummary | null>(null);
 
-  // Location scopes both the KPIs and the list, so the numbers and rows agree.
-  const inLocation = useMemo(
-    () => (summary ?? []).filter((r) => scope.filterHub === 'All' || !r.hubName || r.hubName === scope.filterHub),
-    [summary, scope.filterHub],
-  );
+  // Both the KPIs and the list come from this, so the numbers and rows agree.
+  const inLocation = useMemo(() => summary ?? [], [summary]);
   const rows = useMemo(() => {
     const q = urlSearch.trim().toLowerCase();
     return inLocation.filter(
@@ -98,7 +97,7 @@ function Credits() {
     title: 'Credit records',
     filters: () => filterLabels({ location: scope.filterHub, chips }),
     noun: { one: 'credit record', many: 'credit records' },
-    columns: creditExportColumns(new Date()),
+    columns: creditExportColumns(new Date(), (id) => scope.activeHubs.find((h) => h.id === id)?.name),
     fetchPage: async () => ({ items: rows, totalPages: 1 }),
     disabled: loading || rows.length === 0,
   });
@@ -220,14 +219,20 @@ function Credits() {
               size="compact"
               icon={<CircleCheck />}
               title="No customers to show"
-              description={chips.length ? 'No customers with open credit match these filters.' : 'No customer has an open credit balance.'}
+              description={chips.length ? 'No customers with open credit match these filters.' : outlet ? `No customer owes on sales recorded at ${outlet.name}.` : 'No customer has an open credit balance.'}
               action={chips.length ? <button type="button" onClick={clearAll} className="text-sm font-medium text-primary hover:underline">Clear filters</button> : undefined}
             />
           }
         />
       </SectionErrorBoundary>
 
-      <CustomerCreditSheet customerId={customerId} summary={selectedSummary} onClose={() => set({ customer: null })} />
+      <CustomerCreditSheet
+        customerId={customerId}
+        summary={selectedSummary}
+        outlet={outlet}
+        onShowAllOutlets={() => scope.setFilterHub('All')}
+        onClose={() => set({ customer: null })}
+      />
       <CreditReviewDrawer reviewId={reviewId} onClose={() => set({ review: null })} />
 
       {repayFor && (
@@ -235,6 +240,7 @@ function Credits() {
           customerId={repayFor.customerId}
           customerName={repayFor.customerName}
           totalOutstanding={repayFor.totalOutstanding}
+          outlet={outlet}
           onClose={() => setRepayFor(null)}
         />
       )}

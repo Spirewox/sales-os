@@ -5,6 +5,7 @@ import { formatCount, formatMoneyShort, plural } from '@/lib/format';
 import type { SalesListSummary } from '@/types';
 import type { DashboardMetricsData } from '@/types/api';
 import type { DashboardWindow } from './dashboard-period';
+import { creditsHref } from '@/lib/credit-links';
 import type { AttentionData } from './use-attention-data';
 
 const pctChange = (now: number, before: number | undefined) =>
@@ -16,12 +17,15 @@ export function DashboardKpis({
   summary,
   previous,
   attention,
+  pageLocation,
   loading,
 }: Readonly<{
   window: DashboardWindow;
   summary: SalesListSummary | undefined;
   previous: SalesListSummary | undefined;
   attention: AttentionData;
+  /** The dashboard's own location choice (?loc=), kept when opening Credits. */
+  pageLocation: string | null;
   loading: boolean;
 }>) {
   const revenue = summary?.revenue ?? 0;
@@ -50,7 +54,7 @@ export function DashboardKpis({
     {
       label: 'Owed to you',
       value: formatMoneyShort(owed),
-      href: '/credits?overdue=1',
+      href: creditsHref({ overdue: '1' }, pageLocation),
       detail: overdue.length > 0
         ? <span className="font-medium text-destructive">{formatMoneyShort(overdueAmount)} overdue, {plural(overdue.length, 'customer')}</span>
         : 'Nothing overdue',

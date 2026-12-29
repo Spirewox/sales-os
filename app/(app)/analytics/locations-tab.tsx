@@ -8,6 +8,7 @@ import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { usePermissions } from '@/hooks/use-permissions';
 import type { InsightScopeParams } from '@/hooks/use-insights-api';
 import { CHART_TOOLTIP, formatAxisMoney, formatCount, formatMoney, formatMoneyShort, formatPercent } from '@/lib/format';
+import { owedByOutlet } from '@/lib/credit-mappers';
 import { DataTable, KpiStrip, RowAction, StatusBadge, type Column, type KpiCell } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
 import { stockState } from '../inventory/inventory-utils';
@@ -33,7 +34,6 @@ export type LocationRow = {
   deliveries: number;
   owed: number;
   overdueCustomers: number;
-  overdueAmount: number | null;
   stockValue: number;
   products: number;
   lowStock: number;
@@ -66,19 +66,7 @@ export function LocationsTab({ scope, prevScope }: Readonly<{ scope: InsightScop
   const salesLoading = current.some((q) => q.isPending);
 
   const rows = useMemo<LocationRow[]>(() => {
-    const owed = new Map<string, { amount: number; overdueCustomers: number; overdueAmount: number; hasAmount: boolean }>();
-    for (const c of credit) {
-      const key = c.hubId ?? locations.find((h) => h.name === c.hubName)?.id;
-      if (!key) continue;
-      const o = owed.get(key) ?? { amount: 0, overdueCustomers: 0, overdueAmount: 0, hasAmount: false };
-      o.amount += c.totalOutstanding;
-      if (c.overdueCount > 0) o.overdueCustomers += 1;
-      if (typeof c.overdueAmount === 'number') {
-        o.overdueAmount += c.overdueAmount;
-        o.hasAmount = true;
-      }
-      owed.set(key, o);
-    }
+    const owed = owedByOutlet(credit);
     const stock = new Map<string, { value: number; products: number; low: number; out: number }>();
     for (const i of inventory) {
       if (i.isActive === false) continue;
@@ -115,7 +103,6 @@ export function LocationsTab({ scope, prevScope }: Readonly<{ scope: InsightScop
         deliveries: cur?.deliveryCount ?? 0,
         owed: o?.amount ?? 0,
         overdueCustomers: o?.overdueCustomers ?? 0,
-        overdueAmount: o?.hasAmount ? o.overdueAmount : null,
         stockValue: s?.value ?? 0,
         products: s?.products ?? 0,
         lowStock: s?.low ?? 0,

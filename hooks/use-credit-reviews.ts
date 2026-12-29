@@ -17,8 +17,9 @@ function invalidateAfterReview(qc: ReturnType<typeof useQueryClient>) {
 /**
  * Reviews at the person's locations: open ones by default, or one credit's history.
  * kind 'credit' (the Credits page) or 'sale' (the Sales page, read with sales access).
+ * hubId keeps only reviews of sales recorded at that outlet.
  */
-export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'rejected' | 'cancelled' | 'all'; creditId?: string; kind?: 'credit' | 'sale' } = {}, options: { enabled?: boolean } = {}) {
+export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'rejected' | 'cancelled' | 'all'; creditId?: string; kind?: 'credit' | 'sale'; hubId?: string } = {}, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [...CREDIT_REVIEWS_KEY, filters],
     enabled: HAS_API && (options.enabled ?? true),
@@ -27,6 +28,7 @@ export function useCreditReviews(filters: { status?: 'open' | 'approved' | 'reje
       if (filters.status) params.set('status', filters.status);
       if (filters.creditId) params.set('credit_id', filters.creditId);
       if (filters.kind === 'credit') params.set('kind', 'credit');
+      if (filters.hubId) params.set('hub_id', filters.hubId);
       const qs = params.toString();
       const path = filters.kind === 'sale' ? 'credit-reviews/sales' : 'credit-reviews';
       const res = await axiosGet(`${path}${qs ? `?${qs}` : ''}`, true) as { data?: ApiCreditReview[]; can_review?: boolean };

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MessageCircle, PackagePlus } from 'lucide-react';
+import { creditsHref } from '@/lib/credit-links';
 import { whatsAppHref } from '@/components/credits/credit-utils';
 import { DataTable, EmptyState, RowAction, SectionTabs, StatusBadge, type Column, type SectionTab } from '@/components/app';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -15,7 +16,7 @@ type TabId = 'overdue' | 'stock' | 'tickets';
 const PAGE_SIZE = 6;
 
 /** Full-width action list: who to chase, what to restock, which tickets are open. */
-export function NeedsAttention({ data, ticketsLoading }: Readonly<{ data: AttentionData; ticketsLoading: boolean }>) {
+export function NeedsAttention({ data, pageLocation, ticketsLoading }: Readonly<{ data: AttentionData; pageLocation: string | null; ticketsLoading: boolean }>) {
   const router = useRouter();
   const { can } = usePermissions();
   const [picked, setPicked] = useState<TabId | null>(null);
@@ -32,7 +33,7 @@ export function NeedsAttention({ data, ticketsLoading }: Readonly<{ data: Attent
   ];
 
   const viewAll =
-    tab === 'overdue' ? (can('credits.view') ? { href: '/credits?overdue=1', label: 'All overdue' } : null)
+    tab === 'overdue' ? (can('credits.view') ? { href: creditsHref({ overdue: '1' }, pageLocation), label: 'All overdue' } : null)
       : tab === 'stock' ? (can('inventory.view') ? { href: '/inventory?stock=low', label: 'Inventory' } : null)
         : can('interactions.view') ? { href: '/engagement?tab=interactions', label: 'All tickets' } : null;
 
@@ -52,7 +53,7 @@ export function NeedsAttention({ data, ticketsLoading }: Readonly<{ data: Attent
           loading={data.creditsLoading}
           pageSize={PAGE_SIZE}
           fixedPageSize
-          onRowClick={can('credits.view') ? (r) => router.push(`/credits?customer=${r.customerId}`) : undefined}
+          onRowClick={can('credits.view') ? (r) => router.push(creditsHref({ customer: r.customerId }, pageLocation)) : undefined}
           rowActions={(r) => { const wa = whatsAppHref(r.phoneNumber); return wa ? <RowAction href={wa} external ariaLabel={`WhatsApp ${r.customerName}`}><MessageCircle aria-hidden /> WhatsApp</RowAction> : null; }}
           columns={overdueColumns}
           empty={<EmptyState size="compact" title="No overdue credit" description="Customers whose credit passes its due date show up here." />}

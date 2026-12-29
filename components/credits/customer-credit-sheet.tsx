@@ -10,7 +10,7 @@ import type { CreditCustomerSummary, SaleCreditRecord } from '@/types/credits';
 import { ConfirmDialog, EmptyState, EntityDrawer, OverflowMenu, StatusBadge } from '@/components/app';
 import { CreditSheetSkeleton } from '@/components/ui/loading-skeletons';
 import { CreditItemCard } from './credit-item-card';
-import { ExtendDueDateForm, GeneralRepaymentForm, RecordPaymentForm } from './credit-forms';
+import { ExtendDueDateForm, GeneralRepaymentForm, RecordPaymentForm, type CreditOutlet } from './credit-forms';
 import { CreditReviewDrawer } from './credit-review-drawer';
 import { FlagCreditForm } from './flag-credit-form';
 import { creditProductLabel, fmt, fmtExact, formatDate, whatsAppHref } from './credit-utils';
@@ -20,20 +20,33 @@ interface CustomerCreditSheetProps {
   customerId: string | null;
   /** The list row, when the customer is on the Credits list (gives name and totals before items load). */
   summary?: CreditCustomerSummary | null;
+  /** The outlet the page is filtered to: only credits from sales there are shown and repaid. */
+  outlet?: CreditOutlet;
+  /** Drops the outlet filter, offered when the customer has no credits at the chosen outlet. */
+  onShowAllOutlets?: () => void;
   onClose: () => void;
 }
 
 const isOpenCredit = (c: SaleCreditRecord) => c.status !== 'Clear' && c.status !== 'Voided';
 
-export function CustomerCreditSheet({ customerId, summary, onClose }: Readonly<CustomerCreditSheetProps>) {
+export function CustomerCreditSheet({ customerId, summary, outlet, onShowAllOutlets, onClose }: Readonly<CustomerCreditSheetProps>) {
   if (!customerId) return null;
-  return <CreditSheetBody key={customerId} customerId={customerId} summary={summary ?? null} onClose={onClose} />;
+  return (
+    <CreditSheetBody
+      key={customerId}
+      customerId={customerId}
+      summary={summary ?? null}
+      outlet={outlet}
+      onShowAllOutlets={onShowAllOutlets}
+      onClose={onClose}
+    />
+  );
 }
 
-function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId: string; summary: CreditCustomerSummary | null; onClose: () => void }>) {
+function CreditSheetBody({ customerId, summary, outlet, onShowAllOutlets, onClose }: Readonly<CustomerCreditSheetProps & { customerId: string }>) {
   const router = useRouter();
   const { can } = usePermissions();
-  const { data: credits = [], isLoading } = useCustomerCredits(customerId);
+  const { data: credits = [], isLoading } = useCustomerCredits(customerId, outlet ? { hub_id: outlet.id } : undefined);
   const { data: customer } = useCustomer(customerId);
   const flagCredit = useFlagCredit();
   const writeOffCredit = useWriteOffCredit();
@@ -67,7 +80,8 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
   const name = customer?.companyName || customer?.name || summary?.customerName || credits[0]?.customerName || 'Customer';
   const phone = customer?.phone || summary?.phone;
   const whatsapp = whatsAppHref(phone);
-  const location = customer?.location || summary?.hubName;
+  // With an outlet chosen, say whose credits these are; the customer may be registered elsewhere.
+  const location = outlet ? `${outlet.name} credits only` : customer?.location;
 
   // Flagging opens a review (reason and advised action). An old flag with no review behind it can only be removed.
   const handleFlag = async (credit: SaleCreditRecord) => {
@@ -159,7 +173,12 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
         {isLoading ? (
           <CreditSheetSkeleton />
         ) : credits.length === 0 ? (
-          <EmptyState size="compact" title="No credit records" description="This customer has no credit sales." />
+          <EmptyState
+            size="compact"
+            title={outlet ? `No credits at ${outlet.name}` : 'No credit records'}
+            description={outlet ? `This customer has no credit sales recorded at ${outlet.name}.` : 'This customer has no credit sales.'}
+            action={outlet && onShowAllOutlets ? <button type="button" onClick={onShowAllOutlets} className="text-sm font-medium text-primary hover:underline">Show credits at all locations</button> : undefined}
+          />
         ) : (
           <div className="space-y-6">
             {openItems.length > 0 && (
@@ -235,6 +254,7 @@ function CreditSheetBody({ customerId, summary, onClose }: Readonly<{ customerId
           customerId={customerId}
           customerName={name}
           totalOutstanding={totalOutstanding}
+          outlet={outlet}
           onClose={() => setShowGeneralPayment(false)}
         />
       )}

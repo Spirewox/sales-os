@@ -68,12 +68,19 @@ export interface CreditCustomerSummary {
   flaggedCount: number;
   /** Optional: only present when the summary endpoint returns them. */
   phone?: string;
-  hubId?: string;
-  hubName?: string;
   overdueAmount?: number;
   lastPaymentDate?: string | null;
   dueThisWeekCount?: number;
   dueThisWeekAmount?: number;
+  /** What they owe, split by the outlet each sale was recorded at. */
+  outlets: OutletCredit[];
+}
+
+export interface OutletCredit {
+  hubId: string;
+  totalOutstanding: number;
+  openCreditCount: number;
+  overdueCount: number;
 }
 
 export interface CreditSummaryMetrics {
