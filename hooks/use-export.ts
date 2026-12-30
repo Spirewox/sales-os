@@ -18,6 +18,8 @@ export type UseExportOptions<T> = {
   columns: ExportColumn<T>[];
   /** The filters in force, in words (see filterLabels), printed at the top of the PDF. Read when the export runs. */
   filters?: string[] | (() => string[]);
+  /** For a file about one record, such as a customer: the lines printed at the top of the PDF in place of the filters. */
+  details?: (rows: T[]) => string[];
   disabled?: boolean;
   downloadXlsx?: () => Promise<void>;
   /** The filter the screen applies in the browser, run once every page is fetched. */
@@ -47,7 +49,7 @@ const MIME: Record<ExportFormat, string> = {
  * Export the rows the list's filters match as Excel, CSV or PDF. `menu` is the visible Export
  * button for the filter bar's `trailing` slot.
  */
-export function useExport<T>({ module, title, noun, columns, filters, fetchPage, fetchCursor, select, pageSize, disabled, downloadXlsx }: UseExportOptions<T>) {
+export function useExport<T>({ module, title, noun, columns, filters, details, fetchPage, fetchCursor, select, pageSize, disabled, downloadXlsx }: UseExportOptions<T>) {
   const [pending, setPending] = useState(false);
   const running = useRef(false);
 
@@ -72,7 +74,7 @@ export function useExport<T>({ module, title, noun, columns, filters, fetchPage,
           const { headers, cells } = exportTable(columns, rows);
           const bytes = format === 'xlsx'
             ? (await import('@/lib/xlsx')).buildXlsx(title, headers, cells)
-            : await (await import('@/lib/export-pdf')).buildPdf({ title, filters: (typeof filters === 'function' ? filters() : filters) ?? [], exportedAt: now, noun, headers, rows: cells });
+            : await (await import('@/lib/export-pdf')).buildPdf({ title, filters: (typeof filters === 'function' ? filters() : filters) ?? [], details: details?.(rows), exportedAt: now, noun, headers, rows: cells });
           saveFile(name, bytes as BlobPart, MIME[format]);
         }
         if (capped) toast.warning(exportToast(rows.length, noun, true), { id: toastId });

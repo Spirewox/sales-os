@@ -19,6 +19,11 @@ Lists with Export: Customers, Sales, Credits, Suppliers, Inventory (Stock, Stock
 Engagement (enquiries, feedback, compensations), POS transactions, Kitchen jobs, Audit trail, Settings → Users, and
 every report in Analytics → Reports.
 
+**One customer's history.** The customer profile has its own Export button: sales history or credit history, each as PDF or
+Excel. Sales are one row per product; credit is one row per credit sale, cleared ones included, with its repayments. Voided
+ones are left out. These files may go to the customer, so they hold no profit, margin, cost, flags or notes. The PDF has the
+totals at the top. Columns: `lib/exports/customer-history.ts`.
+
 ## File formats
 
 | | Rule |

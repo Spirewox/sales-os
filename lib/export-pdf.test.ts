@@ -29,6 +29,11 @@ describe('pdfHeaderLines', () => {
   it('says when nothing is filtered', () => {
     assert.equal(pdfHeaderLines({ filters: [], exportedAt: at, count: 1, noun: { one: 'user', many: 'users' } })[0], 'Filters: none');
   });
+  it('prints the details of one record in place of the filters', () => {
+    assert.deepEqual(pdfHeaderLines({ filters: [], details: ['Mama Put', 'Total ₦2,000'], exportedAt: at, count: 2, noun: { one: 'purchase', many: 'purchases' } }), [
+      'Mama Put', 'Total NGN 2,000', '2 purchases. Exported 26 Nov 2026, 14:05 Lagos time.',
+    ]);
+  });
 });
 
 describe('buildPdf', () => {
