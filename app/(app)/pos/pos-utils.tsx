@@ -4,7 +4,7 @@ import { StatusBadge, type Tone } from '@/components/app';
 import { formatMoney } from '@/lib/format';
 import { creditTag, type PosRow } from '@/lib/pos-rows';
 
-export type PosSection = 'transactions' | 'tills' | 'shifts' | 'reviews';
+export type PosSection = 'transactions' | 'tills' | 'shifts';
 export type PosTab = 'overview' | 'reconciliation' | PosSection;
 
 export type { PosRow } from '@/lib/pos-rows';
@@ -19,6 +19,7 @@ export const posTime = (value?: string | null) => (value ? TIME.format(new Date(
 
 export const TRANSACTION_STATUSES = [
   { value: 'awaiting', label: 'Awaiting payment', tone: 'warning' },
+  { value: 'payment_review', label: 'Payment under review', tone: 'info' },
   { value: 'completed', label: 'Completed', tone: 'good' },
   { value: 'cancelled', label: 'Cancelled', tone: 'neutral' },
   { value: 'review', label: 'Needs review', tone: 'danger' },

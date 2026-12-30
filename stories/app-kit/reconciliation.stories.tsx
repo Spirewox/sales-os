@@ -21,7 +21,7 @@ function Workspace({ report }: Readonly<{ report: Reconciliation }>) {
       tabs={<SectionTabs label="POS sections" tabs={[
         { id: 'overview', label: 'Overview' }, { id: 'transactions', label: 'Transactions' },
         { id: 'tills', label: 'Tills' }, { id: 'shifts', label: 'Shifts' },
-        { id: 'reviews', label: 'Payment review' }, { id: 'reconciliation', label: 'Reconciliation' },
+        { id: 'reconciliation', label: 'Reconciliation' },
       ]} value="reconciliation" onChange={() => {}} />}
     />
     <ReconciliationFilters day={day} onDayChange={setDay} scope={{

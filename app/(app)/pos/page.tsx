@@ -15,7 +15,7 @@ import type { PosTab } from './pos-utils';
 import { OverviewTab } from './overview';
 import { TransactionsTab } from './transactions';
 import { TillsTab } from './tills';
-import { ShiftsTab, ReviewsTab } from './shifts-reviews';
+import { ShiftsTab } from './shifts';
 import { ReconciliationTab } from './reconciliation';
 
 const TABS: SectionTab<PosTab>[] = [
@@ -23,7 +23,6 @@ const TABS: SectionTab<PosTab>[] = [
   { id: 'transactions', label: 'Transactions' },
   { id: 'tills', label: 'Tills' },
   { id: 'shifts', label: 'Shifts' },
-  { id: 'reviews', label: 'Payment review' },
 ];
 
 export default function PosPage() {
@@ -89,7 +88,6 @@ function PosWorkspace() {
         {tab === 'transactions' && <TransactionsTab />}
         {tab === 'tills' && <TillsTab onRegister={canRegister ? () => setRegistering(true) : undefined} />}
         {tab === 'shifts' && <ShiftsTab />}
-        {tab === 'reviews' && <ReviewsTab />}
         {tab === 'reconciliation' && <ReconciliationTab scope={scope} canViewInventory={can('inventory.view')} />}
       </SectionErrorBoundary>
 

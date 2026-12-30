@@ -471,10 +471,10 @@ function posOperations(section: string, q: URLSearchParams) {
     registered: n === 1 || i % 2 === 0, revoked: i === 1 && n === 2, last_seen: new Date(NOW.getTime() - (i * 3 + n) * 3_600_000).toISOString(),
   })));
   const pos = db.sales.filter((s) => s.channel === 'POS');
-  const statusOf = (i: number, s: ApiSale) => (s.status === 'Voided' ? 'cancelled' : i % 11 === 3 ? 'awaiting' : i % 13 === 5 ? 'review' : 'completed');
+  const statusOf = (i: number, s: ApiSale) => (s.status === 'Voided' ? 'cancelled' : i % 11 === 3 ? 'awaiting' : i % 13 === 5 ? 'review' : i % 7 === 2 ? 'payment_review' : 'completed');
   let rows: Record<string, unknown>[] = [];
   if (section === 'tills') rows = tills;
-  if (section === 'transactions') rows = pos.map((s, i) => {
+  if (section.startsWith('transactions')) rows = pos.map((s, i) => {
     const till = tills.find((t) => t.hub === s.hub && t.label === `Till ${(i % 2) + 1}`);
     // As the API works them out: every sixth card or transfer a little over, credit sales by their mode.
     const refund = i % 17 === 4;
@@ -512,9 +512,25 @@ function posOperations(section: string, q: URLSearchParams) {
     (!q.get('device_id') || r.device_id === q.get('device_id')) &&
     (!q.get('cashier_id') || r.cashier_id === q.get('cashier_id')));
   filtered.sort((a, b) => day(b).localeCompare(day(a)));
+  if (section === 'transactions-summary') return ok(transactionsSummary(filtered));
   const start = Number(q.get('before') ?? 0);
   const page = filtered.slice(start, start + 20);
   return { data: page, nextCursor: start + 20 < filtered.length ? String(start + 20) : null };
+}
+
+/** Totals of the filtered till transactions, in naira; money counts once a transaction completes. */
+function transactionsSummary(rows: Record<string, unknown>[]) {
+  const done = rows.filter((r) => r.status === 'completed');
+  const by = (method: string) => {
+    const list = done.filter((r) => (r.receipt as { receiptPayment: { actualMethod?: string } }).receiptPayment.actualMethod === method);
+    return { amount: sum(list.map((r) => Number(r.total_kobo))) / 100, count: list.length };
+  };
+  const cash = by('Cash'), transfer = by('Transfer'), card = by('POS');
+  return {
+    transactions: rows.length, completed: done.length, unsettled: rows.filter((r) => ['awaiting', 'review', 'payment_review'].includes(String(r.status))).length,
+    collected: cash.amount + transfer.amount + card.amount, cash, transfer, card, other: { amount: 0, count: 0 },
+    credit: { amount: 197_640, full: 3, partial: 0 }, split: { amount: 1_710, count: 1 },
+  };
 }
 
 // ── router ──────────────────────────────────────────────────────────────────
@@ -526,6 +542,7 @@ const GET_ROUTES: Route[] = [
   [/^hub\/([^/]+)$/, (m) => ok(db.hubs.find((h) => h._id === m[1]) ?? null)],
   [/^hub\/[^/]+\/pos-devices$/, () => ({ data: [] })],
   [/^pos\/operations\/(transactions|tills|shifts|reviews)$/, (m, q) => posOperations(m[1], q)],
+  [/^pos\/transactions-summary$/, (_m, q) => posOperations('transactions-summary', q)],
   [/^roles$/, () => ok(db.roles)],
   [/^users$/, (_m, q) => { const users = filterUsers(db.users, q, visibleForSession()); return { page: 1, limit: Number(q.get('limit') ?? 200), total: users.length, totalPages: 1, users }; }],
   [/^dashboard\/metrics$/, () => ({

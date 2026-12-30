@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { AreaChart, Area, Bar, BarChart, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CHART_TOOLTIP, formatAxisMoney, formatDate, formatMoney, formatMoneyShort } from '@/lib/format';
+import { CHART_TOOLTIP, formatAxisMoney, formatDate, formatMoney } from '@/lib/format';
 import type { DashboardSalesSummary } from '@/types/api';
 import { addDays } from '@/components/app/calendar';
 import { Panel } from './panel';
@@ -97,12 +97,12 @@ export function SalesPanel({ summary, contextTrend, range, loading, refreshing, 
 
         {s && s.orders > 0 && (
           <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-xs sm:grid-cols-4">
-            <Fact label="Paid upfront" value={formatMoneyShort(s.cashRevenue)} />
-            <Fact label="On credit" value={formatMoneyShort(s.creditRevenue)} />
-            <Fact label="Walk-in" value={formatMoneyShort(s.walkInRevenue)} />
-            <Fact label="Delivery" value={formatMoneyShort(s.deliveryRevenue)} />
-            <Fact label="Average order" value={s.aov > 0 ? formatMoneyShort(s.aov) : '-'} />
-            {showProfit && <Fact label="Profit" value={formatMoneyShort(profit)} />}
+            <Fact label="Paid upfront" value={formatMoney(s.cashRevenue)} />
+            <Fact label="On credit" value={formatMoney(s.creditRevenue)} />
+            <Fact label="Walk-in" value={formatMoney(s.walkInRevenue)} />
+            <Fact label="Delivery" value={formatMoney(s.deliveryRevenue)} />
+            <Fact label="Average order" value={s.aov > 0 ? formatMoney(s.aov) : '-'} />
+            {showProfit && <Fact label="Profit" value={formatMoney(profit)} />}
             {showProfit && margin != null && <Fact label="Margin" value={`${margin}%`} />}
           </dl>
         )}

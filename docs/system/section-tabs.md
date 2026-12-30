@@ -24,7 +24,7 @@ Real uses, 9 call sites (`rg -n "<SectionTabs\b" app components lib --glob '*.{t
 - Kitchen header: `app/(app)/kitchen/page.tsx:124`, URL mode, default "board".
 - Dashboard, needs attention card: `app/(app)/_dashboard/needs-attention.tsx:45`, controlled, danger, warning and neutral counts.
 - Inventory header: `app/(app)/inventory/page.tsx:240`, URL mode, warning count on Requests.
-- POS header: `app/(app)/pos/page.tsx:84`, controlled, so a tab change also clears the tab's filters.
+- POS header: `app/(app)/pos/page.tsx:83`, controlled, so a tab change also clears the tab's filters.
 - Audit log header: `app/(app)/audit/page.tsx:189`, URL mode, default "all".
 
 ### Example files
@@ -96,7 +96,7 @@ Real uses, 9 call sites (`rg -n "<SectionTabs\b" app components lib --glob '*.{t
 - `rule/section-tabs-nested-param`: When a URL-mode bar sits inside a section of another URL-mode bar, pass a distinct `param` such as "view", because both default to `?tab=` and the inner bar would switch the page's section. Evidence: single use `app/(app)/engagement/interactions.tsx:185`. Check: review pages with two `SectionTabs` tags.
   - Don't: `<SectionTabs label="Interaction types" tabs={views} defaultTab="feedback" />`
   - Do: `<SectionTabs label="Interaction types" tabs={views} param="view" defaultTab="feedback" />`
-- `rule/section-tabs-local-controlled`: When tabs sit inside a card or drawer, or a tab change must also reset other URL params, pass `value` and `onChange` instead of `defaultTab`, because URL mode writes only its own param. Evidence: app 2/2 controlled bars, `app/(app)/_dashboard/needs-attention.tsx:45` (a card) and `app/(app)/pos/page.tsx:54` (clears the tab's filters in one `set`). Check: review.
+- `rule/section-tabs-local-controlled`: When tabs sit inside a card or drawer, or a tab change must also reset other URL params, pass `value` and `onChange` instead of `defaultTab`, because URL mode writes only its own param. Evidence: app 2/2 controlled bars, `app/(app)/_dashboard/needs-attention.tsx:45` (a card) and `app/(app)/pos/page.tsx:53` (clears the tab's filters in one `set`). Check: review.
   - Don't: `<SectionTabs label="Needs attention" tabs={tabs} defaultTab="overdue" />`
   - Do: `<SectionTabs label="Needs attention" tabs={tabs} value={tab} onChange={setPicked} />`
 - `rule/section-tabs-hide-not-remove`: When a person may not see a section, pass the tab with `hidden: true` instead of filtering the array at the call site, because `useSectionTab` then treats a linked `?tab=` for it as unknown and falls back to `defaultTab`. Evidence: single use `app/(app)/engagement/page.tsx:36`; single use `components/app/section-tabs.tsx:30`. Check: review.

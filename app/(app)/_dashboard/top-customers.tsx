@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSales } from '@/hooks/use-queries';
-import { formatDate, formatMoney, formatMoneyShort, plural } from '@/lib/format';
+import { formatDate, formatMoney, plural } from '@/lib/format';
 import type { Customer } from '@/types';
 import { Panel, PanelLink, Segmented } from './panel';
 
@@ -104,7 +104,7 @@ function CustomerRow({ rank, customer: c, open, onToggle, history, historyLoadin
           </span>
         </span>
         <span className="hidden shrink-0 text-right text-xs text-muted-foreground tabular-nums sm:block">{plural(c.totalOrders, 'order')}</span>
-        <span className="shrink-0 text-right text-sm font-medium tabular-nums">{formatMoneyShort(c.totalSpent)}</span>
+        <span className="shrink-0 text-right text-sm font-medium tabular-nums">{formatMoney(c.totalSpent)}</span>
         <ChevronDown size={16} aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 

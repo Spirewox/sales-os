@@ -5,7 +5,7 @@ import { DataTable, EmptyState, KpiStrip, RowAction, SectionErrorBoundary, type 
 import { LivePosPanel } from '@/components/live-pos-panel';
 import { LocationTypeTag } from '@/components/hub-scope-filter';
 import { usePosOverview, type PosLocation, type PosOverview } from '@/hooks/use-pos-overview';
-import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
+import { formatCount, formatMoney, plural } from '@/lib/format';
 import { previousRange } from '@/lib/period';
 import { PosFilterBar } from './pos-filter-bar';
 import { usePosFilters } from './use-pos-filters';
@@ -42,9 +42,9 @@ export function OverviewTab({ onViewTills, tabHref }: Readonly<{ onViewTills: (l
         label="POS figures"
         loading={overview.isPending}
         cells={[
-          { label: 'Net POS sales', value: data ? formatMoneyShort(data.netSales) : '-', change: change(data?.netSales, previous?.netSales) },
+          { label: 'Net POS sales', value: data ? formatMoney(data.netSales) : '-', change: change(data?.netSales, previous?.netSales) },
           { label: 'Transactions', value: data ? formatCount(data.transactions) : '-', change: change(data?.transactions, previous?.transactions), href: tabHref('transactions') },
-          { label: 'Average sale', value: average == null ? '-' : formatMoneyShort(average), change: average == null ? null : change(average, prevAverage) },
+          { label: 'Average sale', value: average == null ? '-' : formatMoney(average), change: average == null ? null : change(average, prevAverage) },
           { label: 'Tills', value: data ? formatCount(data.tillCount) : '-', detail: data ? `${formatCount(data.registeredCount)} with a passkey` : undefined, href: tabHref('tills') },
         ]}
       />

@@ -28,6 +28,9 @@ const TONE_TEXT: Record<KpiTone, string> = {
   danger: 'text-destructive',
 };
 
+/** A full amount from the millions up (₦1,234,567) is too wide for two cells on a phone or four beside the menu. */
+const isLong = (value: ReactNode) => typeof value === 'string' && value.length > 9;
+
 /**
  * Up to 4 numbers in one bordered strip. Each should either filter the page, link somewhere, or
  * carry a comparison. While loading, cells show skeletons, never "0".
@@ -61,7 +64,7 @@ function Cell({ cell, loading }: Readonly<{ cell: KpiCell; loading?: boolean }>)
         </>
       ) : (
         <>
-          <span className={cn('truncate text-2xl font-semibold tracking-tight tabular-nums', TONE_TEXT[cell.tone ?? 'default'])}>{cell.value}</span>
+          <span className={cn('truncate text-2xl font-semibold tracking-tight tabular-nums', isLong(cell.value) && 'max-sm:text-lg lg:max-xl:text-lg', TONE_TEXT[cell.tone ?? 'default'])}>{cell.value}</span>
           <span className="flex min-h-4 flex-wrap items-center gap-x-2 text-xs leading-snug text-muted-foreground">
             {cell.change && <Change change={cell.change} />}
             {cell.detail}

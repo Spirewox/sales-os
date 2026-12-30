@@ -1,7 +1,7 @@
 'use client';
 
 import { KpiStrip, type KpiCell } from '@/components/app';
-import { formatCount, formatMoneyShort, plural } from '@/lib/format';
+import { formatCount, formatMoney, plural } from '@/lib/format';
 import type { SalesListSummary } from '@/types';
 import type { DashboardMetricsData } from '@/types/api';
 import type { DashboardWindow } from './dashboard-period';
@@ -39,7 +39,7 @@ export function DashboardKpis({
   const cells: KpiCell[] = [
     {
       label: 'Revenue',
-      value: formatMoneyShort(revenue),
+      value: formatMoney(revenue),
       href: salesHref,
       change: revenueChange != null ? { pct: revenueChange, label: w.previousLabel } : null,
       detail: revenueChange == null ? w.label : undefined,
@@ -49,14 +49,14 @@ export function DashboardKpis({
       value: formatCount(orders),
       href: salesHref,
       change: ordersChange != null ? { pct: ordersChange, label: w.previousLabel } : null,
-      detail: ordersChange == null ? (summary && summary.avgOrder > 0 ? `${formatMoneyShort(summary.avgOrder)} average` : w.label) : undefined,
+      detail: ordersChange == null ? (summary && summary.avgOrder > 0 ? `${formatMoney(summary.avgOrder)} average` : w.label) : undefined,
     },
     {
       label: 'Owed to you',
-      value: formatMoneyShort(owed),
+      value: formatMoney(owed),
       href: creditsHref({ overdue: '1' }, pageLocation),
       detail: overdue.length > 0
-        ? <span className="font-medium text-destructive">{formatMoneyShort(overdueAmount)} overdue, {plural(overdue.length, 'customer')}</span>
+        ? <span className="font-medium text-destructive">{formatMoney(overdueAmount)} overdue, {plural(overdue.length, 'customer')}</span>
         : 'Nothing overdue',
     },
     {
@@ -99,7 +99,7 @@ export function DashboardTodayKpis({ metrics, metricsLoading, stock, stockLoadin
       detail: m ? `${formatCount(m.openFeedback)} feedback, ${formatCount(m.openEnquiries)} ${m.openEnquiries === 1 ? 'enquiry' : 'enquiries'}` : undefined,
     },
     { label: 'Active products', value: formatCount(stock.skus), href: canStock ? '/inventory' : undefined, detail: 'In the catalogue' },
-    { label: 'Stock value', value: formatMoneyShort(stock.value), href: canStock ? '/inventory' : undefined, detail: 'At average unit cost' },
+    { label: 'Stock value', value: formatMoney(stock.value), href: canStock ? '/inventory' : undefined, detail: 'At average unit cost' },
   ];
   return <KpiStrip label="Customers, tickets and stock, today" cells={cells} loading={metricsLoading || stockLoading} />;
 }

@@ -27,7 +27,7 @@ Real uses, 26 call sites (`rg -n "<SectionErrorBoundary\b" app components lib --
 - Suppliers, around the list, reset by the filter key: `app/(app)/suppliers/page.tsx:233`.
 - Customers, around the list, reset by the page key: `app/(app)/customers/page.tsx:244`.
 - Supplier drawer and customer panel, reset by record and tab: `app/(app)/suppliers/supplier-drawer.tsx:91`, `app/(app)/customers/customer-detail-panel.tsx:140`.
-- Audit trail (the pilot screen), POS, Settings and Engagement, around the active tab, reset by tab: `app/(app)/audit/page.tsx:217`, `app/(app)/pos/page.tsx:87`, `app/(app)/settings/page.tsx:61`, `app/(app)/engagement/page.tsx:65`.
+- Audit trail (the pilot screen), POS, Settings and Engagement, around the active tab, reset by tab: `app/(app)/audit/page.tsx:217`, `app/(app)/pos/page.tsx:86`, `app/(app)/settings/page.tsx:61`, `app/(app)/engagement/page.tsx:65`.
 - POS overview, three sections: `app/(app)/pos/overview.tsx:50`, `app/(app)/pos/overview.tsx:53`, `app/(app)/pos/overview.tsx:56`.
 
 ### Example files
@@ -48,7 +48,7 @@ Not applicable: SectionErrorBoundary has no variant prop. `label` and `resetKey`
 |---|---|---|---|---|
 | Healthy | Children render without throwing | Use the section | The children, and nothing from the boundary | screenshot |
 | Failed | A child throws while rendering, such as a response missing a field the section reads | Press Try again, use the rest of the page, or reload | Triangle icon, "{label} couldn't load" in semibold, "The rest of the page still works. Try again, or reload if it keeps happening.", a Try again button, in a bordered card, `role="alert"` | by hand |
-| Unlabelled | Failed with no `label`, which `app/(app)/pos/page.tsx:87` can reach when the tab id matches no tab | Same as Failed | The title reads "This section couldn't load" | by hand |
+| Unlabelled | Failed with no `label`, which `app/(app)/pos/page.tsx:86` can reach when the tab id matches no tab | Same as Failed | The title reads "This section couldn't load" | by hand |
 | Retried | Try again pressed | Wait for the section; if it throws again the Failed state returns | The children render again in place of the card | by hand |
 | Reset by key | `resetKey` changes, such as a new tab, page or record | Use the new content | The card is replaced by the new children with no press | by hand |
 

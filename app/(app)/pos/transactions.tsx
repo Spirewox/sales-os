@@ -90,7 +90,7 @@ export function TransactionsTab() {
       <PosFilterBar
         f={f}
         searchPlaceholder="Search receipts and references"
-        filters={<UrlFilterSelect f={f} param="status" label="Status" allLabel="All statuses" options={TRANSACTION_STATUSES} />}
+        filters={<UrlFilterSelect f={f} param="status" label="Status" allLabel="All statuses" options={TRANSACTION_STATUSES} className="h-9 w-auto min-w-44 data-[size=default]:h-9" />}
         more={<>
           <MoreFilterField label="Till" htmlFor="pos-filter-device_id">
             <UrlFilterSelect f={f} param="device_id" label="Till" allLabel="All tills" options={withSelected(tillOptions, till, till ?? '')} className="h-9 w-full data-[size=default]:h-9" />

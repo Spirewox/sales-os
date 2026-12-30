@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { EmptyState } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatMoneyShort } from '@/lib/format';
+import { formatMoney } from '@/lib/format';
 import type { DashboardCategoryRevenue } from '@/types/api';
 import { Panel } from './panel';
 
@@ -29,7 +29,7 @@ export function CategoryPanel({ data, loading, periodLabel }: Readonly<{ data: D
                 <div className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="min-w-0 truncate">{cat.name}</span>
                   <span className="shrink-0 tabular-nums">
-                    <span className="font-medium">{formatMoneyShort(cat.revenue)}</span>
+                    <span className="font-medium">{formatMoney(cat.revenue)}</span>
                     <span className="ml-2 inline-block w-11 text-right text-xs text-muted-foreground">{Math.round(cat.percentage)}%</span>
                   </span>
                 </div>

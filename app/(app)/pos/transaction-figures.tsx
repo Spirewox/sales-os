@@ -1,7 +1,7 @@
 'use client';
 
 import { KpiStrip, type KpiCell } from '@/components/app';
-import { formatCount, formatMoneyShort, plural } from '@/lib/format';
+import { formatCount, formatMoney, plural } from '@/lib/format';
 import { LoadError } from './pos-utils';
 import { useTransactionsSummary, type TransactionsSummary } from './operations';
 
@@ -17,11 +17,11 @@ export function TransactionFigures({ filters, full, href }: Readonly<{ filters: 
   const cell = (label: string, value: (d: TransactionsSummary) => string, detail: (d: TransactionsSummary) => string): KpiCell =>
     ({ label, href, value: data ? value(data) : '-', detail: data ? detail(data) : undefined });
 
-  const credit = cell('Given on credit', (d) => formatMoneyShort(d.credit.amount), (d) => `${formatCount(d.credit.full)} full, ${formatCount(d.credit.partial)} partial`);
+  const credit = cell('Given on credit', (d) => formatMoney(d.credit.amount), (d) => `${formatCount(d.credit.full)} full, ${formatCount(d.credit.partial)} partial`);
   const methods = [
-    cell('Cash', (d) => formatMoneyShort(d.cash.amount), (d) => plural(d.cash.count, 'cash payment')),
-    cell('Transfers', (d) => formatMoneyShort(d.transfer.amount), (d) => plural(d.transfer.count, 'transfer')),
-    cell('Card', (d) => formatMoneyShort(d.card.amount), (d) => plural(d.card.count, 'card payment')),
+    cell('Cash', (d) => formatMoney(d.cash.amount), (d) => plural(d.cash.count, 'cash payment')),
+    cell('Transfers', (d) => formatMoney(d.transfer.amount), (d) => plural(d.transfer.count, 'transfer')),
+    cell('Card', (d) => formatMoney(d.card.amount), (d) => plural(d.card.count, 'card payment')),
   ];
   return (
     <div className="space-y-4">
@@ -32,9 +32,9 @@ export function TransactionFigures({ filters, full, href }: Readonly<{ filters: 
           loading={loading}
           cells={[
             cell('Transactions', (d) => formatCount(d.transactions), (d) => `${formatCount(d.completed)} completed${d.unsettled ? `, ${formatCount(d.unsettled)} unfinished` : ''}`),
-            cell('Money collected', (d) => formatMoneyShort(d.collected), () => 'Includes credit repayments'),
+            cell('Money collected', (d) => formatMoney(d.collected), () => 'Includes credit repayments'),
             credit,
-            cell('Split payments', (d) => formatMoneyShort(d.split.amount), (d) => plural(d.split.count, 'transaction')),
+            cell('Split payments', (d) => formatMoney(d.split.amount), (d) => plural(d.split.count, 'transaction')),
           ]}
         />
       )}
@@ -42,7 +42,7 @@ export function TransactionFigures({ filters, full, href }: Readonly<{ filters: 
         label="Money by payment method"
         loading={loading}
         cells={full
-          ? [...methods, { ...cell('Other', (d) => formatMoneyShort(d.other.amount), (d) => plural(d.other.count, 'other payment')), hidden: !data?.other.amount }]
+          ? [...methods, { ...cell('Other', (d) => formatMoney(d.other.amount), (d) => plural(d.other.count, 'other payment')), hidden: !data?.other.amount }]
           : [...methods, credit]}
       />
     </div>
