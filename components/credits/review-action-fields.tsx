@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input';
 import { FilterSelect } from '@/components/filter-select';
 import { SearchableCustomerSelect } from '@/components/searchable-customer-select';
 import { useCustomers } from '@/hooks/use-queries';
+import { useSaleDuplicates } from '@/hooks/use-credit-reviews';
+import { formatDateTime } from '@/lib/format';
 import { REVIEW_ACTIONS, saleDateRange, type ReviewActionInput, type ReviewActionKind } from '@/lib/credit-reviews';
 import type { Customer } from '@/types';
 import { NAIRA } from './credit-utils';
@@ -15,9 +17,11 @@ import { NAIRA } from './credit-utils';
  * Used when flagging (the advised action) and when a reviewer applies a different one.
  */
 export function ReviewActionFields({
-  idPrefix, label, value, onChange, currentCustomerId, minDueDate, flaggedAt, kinds,
+  idPrefix, saleId, label, value, onChange, currentCustomerId, minDueDate, flaggedAt, kinds,
 }: Readonly<{
   idPrefix: string;
+  /** The flagged sale, to find the sale it duplicates when it is to be voided. */
+  saleId: string;
   label: string;
   value: ReviewActionInput;
   onChange: (next: ReviewActionInput) => void;
@@ -27,23 +31,28 @@ export function ReviewActionFields({
   minDueDate?: string;
   /** When the sale was flagged; its date can move up to 2 weeks before that. Leave out when flagging it now. */
   flaggedAt?: string;
-  /** Only these actions (a sale with no credit has no write-off or due date). Defaults to all. */
+  /** Only these actions (a sale with no credit has no write-off or due date). Defaults to all; with one, there is nothing to pick. */
   kinds?: ReviewActionKind[];
 }>) {
   const saleDates = saleDateRange(flaggedAt);
   const hint = REVIEW_ACTIONS.find((a) => a.value === value.kind)?.hint;
   return (
     <>
-      <FormField label={label} htmlFor={`${idPrefix}-action`} required hint={hint}>
-        <FilterSelect
-          id={`${idPrefix}-action`}
-          value={value.kind}
-          onChange={(kind) => onChange({ kind: kind as ReviewActionKind })}
-          options={REVIEW_ACTIONS.filter((a) => !kinds || kinds.includes(a.value)).map((a) => ({ value: a.value, label: a.label }))}
-        />
-      </FormField>
+      {kinds?.length !== 1 && (
+        <FormField label={label} htmlFor={`${idPrefix}-action`} required hint={hint}>
+          <FilterSelect
+            id={`${idPrefix}-action`}
+            value={value.kind}
+            onChange={(kind) => onChange({ kind: kind as ReviewActionKind })}
+            options={REVIEW_ACTIONS.filter((a) => !kinds || kinds.includes(a.value)).map((a) => ({ value: a.value, label: a.label }))}
+          />
+        </FormField>
+      )}
       {value.kind === 'move_to_customer' && (
         <CustomerField idPrefix={idPrefix} value={value.customer_id ?? ''} exclude={currentCustomerId} onChange={(customer_id) => onChange({ ...value, customer_id })} />
+      )}
+      {value.kind === 'void_sale' && (
+        <DuplicateField idPrefix={idPrefix} saleId={saleId} value={value.duplicate_of ?? ''} onChange={(duplicate_of) => onChange({ ...value, duplicate_of })} />
       )}
       {value.kind === 'correct_amount' && (
         <FormField label="Right amount" htmlFor={`${idPrefix}-amount`} required hint="The sale's correct total. The credit and the customer's total follow it.">
@@ -74,6 +83,33 @@ export function ReviewActionFields({
         </FormField>
       )}
     </>
+  );
+}
+
+/** The sale that stays when a paid till sale was entered twice. Nothing shows when the void does not need one. */
+function DuplicateField({ idPrefix, saleId, value, onChange }: Readonly<{ idPrefix: string; saleId: string; value: string; onChange: (id: string) => void }>) {
+  const { data, isError } = useSaleDuplicates(saleId, true);
+  if (isError) return <p className="text-sm text-destructive" role="alert">Could not check for a matching sale. Close this and try again.</p>;
+  if (!data?.required) return null;
+  if (data.blocked || !data.data.length) {
+    return (
+      <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+        {data.blocked ?? 'This sale is paid, and no other sale has the same customer, amount and items. It cannot be voided as a duplicate.'}
+      </p>
+    );
+  }
+  return (
+    <FormField label="Duplicate of" htmlFor={`${idPrefix}-duplicate`} required hint="This sale stays. Check both receipts first.">
+      <FilterSelect
+        id={`${idPrefix}-duplicate`}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: '', label: 'Pick the sale' },
+          ...data.data.map((s) => ({ value: s.id, label: `#${s.id.slice(-6).toUpperCase()}, ${formatDateTime(s.date)}, ${s.items}` })),
+        ]}
+      />
+    </FormField>
   );
 }
 

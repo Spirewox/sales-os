@@ -3,13 +3,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosGet, axiosPost } from '@/lib/api';
 import { HAS_API, requireApi } from '@/lib/require-api';
-import { mapCreditReview, type ApiCreditReview, type ReviewActionInput, type ReviewReason } from '@/lib/credit-reviews';
+import { mapCreditReview, type ApiCreditReview, type ReviewActionInput, type ReviewReason, type SaleDuplicates } from '@/lib/credit-reviews';
 
 export const CREDIT_REVIEWS_KEY = ['creditReviews'] as const;
 
-/** A decision can move or void a sale, so refresh everything that shows credits, sales or customers. */
+/** A decision can move or void a sale, so refresh everything that shows credits, sales, stock or customers. */
 function invalidateAfterReview(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['creditReviews', 'saleReview', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'customers', 'customer']) {
+  for (const key of ['creditReviews', 'saleReview', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'sales-summary', 'customers', 'customer', 'inventory', 'inventory-sales-metrics', 'product-batches', 'stockLogs', 'dashboardMetrics', 'analyticsOverview']) {
     void qc.invalidateQueries({ queryKey: [key] });
   }
 }
@@ -57,6 +57,15 @@ export function useSaleReview(saleId: string | null) {
       const res = await axiosGet(`credit-reviews/sale/${encodeURIComponent(saleId!)}`, true) as { data: ApiCreditReview | null; can_review?: boolean };
       return { review: res.data ? mapCreditReview(res.data) : null, canReview: !!res.can_review };
     },
+  });
+}
+
+/** The sales a paid till sale may have been entered twice as, for voiding it. Asked only when a void is picked. */
+export function useSaleDuplicates(saleId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: ['saleReview', saleId, 'duplicates'],
+    enabled: HAS_API && !!saleId && enabled,
+    queryFn: async () => await axiosGet(`credit-reviews/sale/${encodeURIComponent(saleId!)}/duplicates`, true) as SaleDuplicates,
   });
 }
 

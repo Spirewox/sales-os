@@ -6,8 +6,8 @@ import { FormField, FormSheet } from '@/components/app';
 import { FilterSelect } from '@/components/filter-select';
 import { Textarea } from '@/components/ui/textarea';
 import { ReviewActionFields } from '@/components/credits/review-action-fields';
-import { useRaiseSaleReview } from '@/hooks/use-credit-reviews';
-import { actionKindsFor, actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
+import { useSaleDuplicates, useRaiseSaleReview } from '@/hooks/use-credit-reviews';
+import { actionKindsFor, actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, duplicateProblem, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
 import { formatMoney } from '@/lib/format';
 import type { Sale } from '@/types';
 import { saleRef } from './sales-utils';
@@ -30,7 +30,8 @@ export function FlagSaleForm({ sale, credit, onClose }: Readonly<{
   const [advised, setAdvised] = useState<ReviewActionInput>({ kind: SUGGESTED_ACTION.not_a_sale });
   const [actionTouched, setActionTouched] = useState(false);
 
-  const problem = !note.trim() ? 'Say what is wrong' : actionProblem(advised, sale.customerId || undefined);
+  const { data: duplicates } = useSaleDuplicates(sale.id, advised.kind === 'void_sale');
+  const problem = !note.trim() ? 'Say what is wrong' : actionProblem(advised, sale.customerId || undefined) ?? duplicateProblem(advised, duplicates);
 
   const submit = async () => {
     if (problem) return;
@@ -73,6 +74,7 @@ export function FlagSaleForm({ sale, credit, onClose }: Readonly<{
       </FormField>
       <ReviewActionFields
         idPrefix="flag-sale"
+        saleId={sale.id}
         label="What should be done"
         value={advised}
         onChange={(next) => { setActionTouched(true); setAdvised(next); }}

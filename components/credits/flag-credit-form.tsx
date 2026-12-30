@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { FormField, FormSheet } from '@/components/app';
 import { FilterSelect } from '@/components/filter-select';
 import { Textarea } from '@/components/ui/textarea';
-import { useRaiseCreditReview } from '@/hooks/use-credit-reviews';
-import { actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
+import { useSaleDuplicates, useRaiseCreditReview } from '@/hooks/use-credit-reviews';
+import { actionProblem, REVIEW_REASONS, SUGGESTED_ACTION, duplicateProblem, type ReviewActionInput, type RaiseReason } from '@/lib/credit-reviews';
 import type { SaleCreditRecord } from '@/types/credits';
 import { creditProductLabel, fmtExact } from './credit-utils';
 import { ReviewActionFields } from './review-action-fields';
@@ -22,7 +22,8 @@ export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCredi
   const [advised, setAdvised] = useState<ReviewActionInput>({ kind: SUGGESTED_ACTION.wrong_customer });
   const [actionTouched, setActionTouched] = useState(false);
 
-  const problem = !note.trim() ? 'Say what is wrong' : actionProblem(advised, credit.customerId);
+  const { data: duplicates } = useSaleDuplicates(credit.sale.id, advised.kind === 'void_sale');
+  const problem = !note.trim() ? 'Say what is wrong' : actionProblem(advised, credit.customerId) ?? duplicateProblem(advised, duplicates);
 
   const submit = async () => {
     if (problem) return;
@@ -62,6 +63,7 @@ export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCredi
       </FormField>
       <ReviewActionFields
         idPrefix="flag"
+        saleId={credit.sale.id}
         label="What should be done"
         value={advised}
         onChange={(next) => { setActionTouched(true); setAdvised(next); }}

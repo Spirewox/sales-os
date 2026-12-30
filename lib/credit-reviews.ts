@@ -25,7 +25,7 @@ export const REVIEW_REASONS: { value: RaiseReason; label: string }[] = [
 
 export const REVIEW_ACTIONS: { value: ReviewActionKind; label: string; hint: string }[] = [
   { value: 'move_to_customer', label: 'Move the sale to another customer', hint: 'The sale, its credit and any payments move to the right customer.' },
-  { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A till sale can only be voided when nothing has been paid on it.' },
+  { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A paid till sale can only be voided as a duplicate of another sale.' },
   { value: 'correct_amount', label: 'Correct the amount', hint: 'Sets the sale to the right amount; the credit follows.' },
   { value: 'change_date', label: 'Change the sale date', hint: 'Moves the sale to the day it really happened, up to 2 weeks back. Payments and stock keep their own dates.' },
   { value: 'write_off', label: 'Write off the balance', hint: 'Clears what is still owed without a payment.' },
@@ -75,6 +75,9 @@ export type ReviewAction = {
   /** change_date: the day the sale should be on, and the day it was on (YYYY-MM-DD). */
   saleDate?: string;
   fromDate?: string;
+  /** void_sale: the sale it was entered twice as, and that sale's day. */
+  duplicateOf?: string;
+  duplicateDate?: string;
 };
 
 export type CreditReview = {
@@ -111,9 +114,9 @@ export type CreditReview = {
 };
 
 /** What a person sends when flagging, or a reviewer when applying another action. */
-export type ReviewActionInput = { kind: ReviewActionKind; customer_id?: string; amount?: number; due_date?: string; sale_date?: string };
+export type ReviewActionInput = { kind: ReviewActionKind; customer_id?: string; amount?: number; due_date?: string; sale_date?: string; duplicate_of?: string };
 
-type ApiAction = { kind: ReviewActionKind; label?: string; customer_id?: string; customer_name?: string; amount?: number; due_date?: string; sale_date?: string; from_date?: string };
+type ApiAction = { kind: ReviewActionKind; label?: string; customer_id?: string; customer_name?: string; amount?: number; due_date?: string; sale_date?: string; from_date?: string; duplicate_of?: string; duplicate_date?: string };
 export type ApiCreditReview = {
   id: string; kind?: ReviewKind; credit_id: string | null; sale_id: string; customer_id: string; customer_name: string; amount_owed: number; sale_amount?: number;
   reason: ReviewReason; reason_label?: string; note: string; advised: ApiAction; status: ReviewStatus;
@@ -136,6 +139,8 @@ function mapAction(a: ApiAction | undefined): ReviewAction | undefined {
     dueDate: a.due_date ? String(a.due_date).slice(0, 10) : undefined,
     saleDate: a.sale_date,
     fromDate: a.from_date,
+    duplicateOf: a.duplicate_of,
+    duplicateDate: a.duplicate_date,
   };
 }
 
@@ -179,6 +184,19 @@ export function actionProblem(a: ReviewActionInput, currentCustomerId?: string):
   if (a.kind === 'extend_due_date' && !a.due_date) return 'Choose the new due date';
   if (a.kind === 'change_date' && !a.sale_date) return 'Choose the right sale date';
   return null;
+}
+
+/** The sales a paid till sale may have been entered twice as. `required`: it can only be voided by picking one. */
+export type SaleDuplicates = { required: boolean; blocked?: string; data: { id: string; date: string; amount: number; items: string }[] };
+
+/** Why a void can't be sent yet, or null. `found` is undefined while the matching sales load. */
+export function duplicateProblem(a: ReviewActionInput, found: SaleDuplicates | undefined): string | null {
+  if (a.kind !== 'void_sale') return null;
+  if (!found) return 'Checking the sale';
+  if (!found.required) return null;
+  if (found.blocked) return 'This sale has to be refunded';
+  if (!found.data.length) return 'No matching sale to void it against';
+  return found.data.some((s) => s.id === a.duplicate_of) ? null : 'Pick the sale it duplicates';
 }
 
 /** The days a sale can be moved to: up to 2 weeks before it was flagged (today, when flagging it now), and never after today. */

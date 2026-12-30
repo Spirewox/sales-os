@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { actionKindsFor, actionProblem, mapCreditReview, reasonLabel, REVIEW_REASONS, saleDateRange, SUGGESTED_ACTION, type ApiCreditReview } from './credit-reviews';
+import { actionKindsFor, actionProblem, duplicateProblem, mapCreditReview, reasonLabel, REVIEW_REASONS, saleDateRange, SUGGESTED_ACTION, type ApiCreditReview } from './credit-reviews';
 
 const base: ApiCreditReview = {
   id: 'r1', kind: 'sale', credit_id: null, sale_id: 's1', customer_id: 'c1', customer_name: 'Walk-in customer', amount_owed: 0, sale_amount: 4000,
@@ -53,5 +53,26 @@ describe('changing a sale date', () => {
   it('maps both days and the same-amount warning', () => {
     const review = mapCreditReview({ ...base, reason: 'wrong_date', advised: { kind: 'change_date', sale_date: '2026-12-24', from_date: '2026-12-25' }, same_amount_on_date: true });
     assert.deepEqual([review.advised.label, review.advised.fromDate, review.advised.saleDate, review.sameAmountOnDate], ['Change the sale date', '2026-12-25', '2026-12-24', true]);
+  });
+});
+
+describe('voiding a paid till sale entered twice', () => {
+  const found = { required: true, data: [{ id: 'kept', date: '2026-12-24T14:02:53Z', amount: 13650, items: 'Chicken Orobo 2.1 Kg' }] };
+
+  it('needs one of the matching sales', () => {
+    assert.equal(duplicateProblem({ kind: 'void_sale' }, found), 'Pick the sale it duplicates');
+    assert.equal(duplicateProblem({ kind: 'void_sale', duplicate_of: 'another' }, found), 'Pick the sale it duplicates');
+    assert.equal(duplicateProblem({ kind: 'void_sale', duplicate_of: 'kept' }, found), null);
+  });
+
+  it('cannot go ahead with no match, a confirmed Moniepoint payment, or before the sale is checked', () => {
+    assert.equal(duplicateProblem({ kind: 'void_sale' }, { required: true, data: [] }), 'No matching sale to void it against');
+    assert.equal(duplicateProblem({ kind: 'void_sale' }, { required: true, blocked: 'Refund it', data: [] }), 'This sale has to be refunded');
+    assert.equal(duplicateProblem({ kind: 'void_sale' }, undefined), 'Checking the sale');
+  });
+
+  it('is not asked for an unpaid sale or another action', () => {
+    assert.equal(duplicateProblem({ kind: 'void_sale' }, { required: false, data: [] }), null);
+    assert.equal(duplicateProblem({ kind: 'other' }, undefined), null);
   });
 });

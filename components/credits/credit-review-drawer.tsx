@@ -7,8 +7,8 @@ import { Check, ExternalLink, Undo2, X } from 'lucide-react';
 import { ConfirmDialog, EntityDrawer, FormField, FormSheet, OverflowMenu, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { useCancelCreditReview, useCancelSaleReview, useCreditReview, useDecideCreditReview, useSaleReview } from '@/hooks/use-credit-reviews';
-import { actionKindsFor, actionProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
+import { useCancelCreditReview, useCancelSaleReview, useCreditReview, useDecideCreditReview, useSaleDuplicates, useSaleReview } from '@/hooks/use-credit-reviews';
+import { actionKindsFor, actionProblem, duplicateProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
 import { fmtExact, formatDate } from './credit-utils';
 import { OfflineChecks } from './offline-checks';
 import { ReviewActionFields } from './review-action-fields';
@@ -22,6 +22,7 @@ function describe(a: ReviewAction | undefined) {
   if (a.kind === 'correct_amount' && a.amount != null) return `${a.label}: ${fmtExact(a.amount)}`;
   if (a.kind === 'extend_due_date' && a.dueDate) return `${a.label}: ${formatDate(a.dueDate)}`;
   if (a.kind === 'change_date' && a.saleDate) return `${a.label}: ${a.fromDate ? `${formatDate(a.fromDate)} to ` : ''}${formatDate(a.saleDate)}`;
+  if (a.kind === 'void_sale' && a.duplicateOf) return `${a.label} as a duplicate of #${a.duplicateOf.slice(-6).toUpperCase()}${a.duplicateDate ? `, ${formatDate(a.duplicateDate)}` : ''}`;
   return a.label;
 }
 
@@ -55,6 +56,15 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
   const [noting, setNoting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [pickDuplicate, setPickDuplicate] = useState(false);
+  // A paid till sale can only be voided as a duplicate, so approving a void asks which sale it duplicates.
+  const askDuplicate = review?.status === 'open' && review.canDecide && review.advised.kind === 'void_sale' && !review.advised.duplicateOf;
+  const duplicates = useSaleDuplicates(review?.saleId ?? null, !!askDuplicate);
+  const approve = () => {
+    if (askDuplicate && duplicates.data?.required) setPickDuplicate(true);
+    else if (review?.advised.kind === 'other' && !review.system) setNoting(true);
+    else setConfirmApprove(true);
+  };
 
   if (!review) {
     return (
@@ -87,7 +97,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         status={<StatusBadge tone={statusTone(review.status)}>{REVIEW_STATUS_LABEL[review.status]}</StatusBadge>}
         actions={open && review.canDecide ? (
           <>
-            <Button size="control" onClick={() => (review.advised.kind === 'other' && !review.system ? setNoting(true) : setConfirmApprove(true))}><Check aria-hidden /> Approve</Button>
+            <Button size="control" disabled={!!askDuplicate && duplicates.isLoading} onClick={approve}><Check aria-hidden /> Approve</Button>
             <Button size="control" variant="outline" onClick={() => setOther(true)}>Approve another action</Button>
             <Button size="control" variant="outline" onClick={() => setRejecting(true)}><X aria-hidden /> Reject</Button>
           </>
@@ -168,6 +178,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         />
       )}
       {other && <OtherActionForm review={review} busy={decide.isPending} onClose={() => setOther(false)} onSubmit={(action, note) => run({ decision: 'approve', action, note }, () => setOther(false))} />}
+      {pickDuplicate && <OtherActionForm review={review} voidDuplicate busy={decide.isPending} onClose={() => setPickDuplicate(false)} onSubmit={(action, note) => run({ decision: 'approve', action, note }, () => setPickDuplicate(false))} />}
       {noting && <HandledForm review={review} busy={decide.isPending} onClose={() => setNoting(false)} onSubmit={(note) => run({ decision: 'approve', note }, () => setNoting(false))} />}
       {rejecting && <RejectForm review={review} busy={decide.isPending} onClose={() => setRejecting(false)} onSubmit={(note) => run({ decision: 'reject', note }, () => setRejecting(false))} />}
       {withdrawing && (
@@ -192,21 +203,23 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
   );
 }
 
-function OtherActionForm({ review, busy, onClose, onSubmit }: Readonly<{ review: CreditReview; busy: boolean; onClose: () => void; onSubmit: (action: ReviewActionInput, note: string) => void }>) {
-  const kinds = actionKindsFor(review.kind);
-  const [action, setAction] = useState<ReviewActionInput>({ kind: review.advised.kind === 'other' ? kinds[0] : 'other' });
+/** Approve with another action, or (voidDuplicate) the advised void once the sale it duplicates is picked. */
+function OtherActionForm({ review, voidDuplicate = false, busy, onClose, onSubmit }: Readonly<{ review: CreditReview; voidDuplicate?: boolean; busy: boolean; onClose: () => void; onSubmit: (action: ReviewActionInput, note: string) => void }>) {
+  const kinds = voidDuplicate ? (['void_sale'] as const).slice() : actionKindsFor(review.kind);
+  const [action, setAction] = useState<ReviewActionInput>({ kind: voidDuplicate || review.advised.kind === 'other' ? kinds[0] : 'other' });
+  const { data: duplicates } = useSaleDuplicates(review.saleId, action.kind === 'void_sale');
   const [note, setNote] = useState('');
   return (
     <FormSheet
-      title="Approve another action"
-      description={`Instead of: ${describe(review.advised)}`}
+      title={voidDuplicate ? 'Which sale is it a duplicate of?' : 'Approve another action'}
+      description={voidDuplicate ? `${review.customerName}: ${review.note}` : `Instead of: ${describe(review.advised)}`}
       onClose={onClose}
       onSubmit={() => onSubmit(action, note.trim())}
       submitLabel="Approve and apply"
       submitting={busy}
-      disabledReason={actionProblem(action, review.customerId) ?? (action.kind === 'other' && !review.system && !note.trim() ? 'Say what was done' : null)}
+      disabledReason={actionProblem(action, review.customerId) ?? duplicateProblem(action, duplicates) ?? (action.kind === 'other' && !review.system && !note.trim() ? 'Say what was done' : null)}
     >
-      <ReviewActionFields idPrefix="review-other" label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} flaggedAt={review.raisedAt} kinds={kinds} />
+      <ReviewActionFields idPrefix="review-other" saleId={review.saleId} label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} flaggedAt={review.raisedAt} kinds={kinds} />
       <FormField label={action.kind === 'other' && !review.system ? 'What was done' : 'Note (optional)'} htmlFor="review-other-note" required={action.kind === 'other' && !review.system} hint="The person who flagged it sees this.">
         <Textarea id="review-other-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
       </FormField>
