@@ -35,7 +35,7 @@ Tone use across the 95 tags: `domain` 16 (payment 4, stock 4, work 8), literal `
 | `docs/system/examples/status-badge/tone-good.tsx` | tone=good | Good for a finished or healthy state |
 | `docs/system/examples/status-badge/tone-warning.tsx` | tone=warning | Warning for a state that needs attention soon |
 | `docs/system/examples/status-badge/tone-danger.tsx` | tone=danger | Danger for overdue, out or failed |
-| `docs/system/examples/status-badge/tone-info.tsx` | tone=info | Info, an outlined neutral badge; no call site uses it yet |
+| `docs/system/examples/status-badge/tone-info.tsx` | tone=info | Info, blue: under way with nothing wrong, such as a payment under review |
 | `docs/system/examples/status-badge/domain-payment.tsx` | domain=payment | Every payment status in its domain tone |
 | `docs/system/examples/status-badge/domain-stock.tsx` | domain=stock | Every stock status in its domain tone |
 | `docs/system/examples/status-badge/domain-work.tsx` | domain=work | Every work status in its domain tone, for feedback, enquiries and requests |
@@ -52,7 +52,7 @@ The two axes are exclusive: a call passes `domain` with `status`, or `tone` with
 - `good`: paid, in stock, resolved, approved, fulfilled. Used at 10 call sites.
 - `warning`: pending, low, partial, unpaid, expiring soon. Used at 12 call sites.
 - `danger`: overdue, out, expired, rejected, failed. Used at 3 call sites.
-- `info`: an outlined badge on the page background. Used at 0 call sites.
+- `info`: under way with nothing wrong, such as a payment under review or a bulk job processing. No literal call sites; it comes from `lib/checkout-status.ts`, `lib/bulk-jobs.ts` and `app/(app)/pos/pos-utils.tsx`.
 
 25 more call sites compute the tone from the record, such as `expiryTone(b.expiryDate)` or `due.tone === 'overdue' ? 'danger' : 'warning'`.
 
@@ -100,7 +100,7 @@ gen-docs writes the table from the types.
   - Do: `<StatusBadge tone="neutral">Retail</StatusBadge>`
 
 ### Content
-- `rule/status-badge-label-case`: When writing the label, use 1 to 3 words in sentence case, such as "In stock", "Part paid" or "Expires in 3 days", instead of capitals or Title Case, because the visual rules set every label in sentence case and the badge is read in a table scan. Evidence: app 19/19 `STATUS_TONES` keys are in sentence case (`components/app/status-badge.tsx:19`), with one stray `className="capitalize"` at `app/(app)/customers/customer-import-summary.tsx:65`. Check: review.
+- `rule/status-badge-label-case`: When writing the label, use 1 to 3 words in sentence case, such as "In stock", "Part paid" or "Expires in 3 days", instead of capitals or Title Case, because the visual rules set every label in sentence case and the badge is read in a table scan. Evidence: app 19/19 `STATUS_TONES` keys are in sentence case (`components/app/status-badge.tsx:20`), with one stray `className="capitalize"` at `app/(app)/customers/customer-import-summary.tsx:65`. Check: review.
   - Don't: `<StatusBadge tone="warning" className="uppercase">PART PAID</StatusBadge>`
   - Do: `<StatusBadge tone="warning">Part paid</StatusBadge>`
 
@@ -135,7 +135,7 @@ Rests on a plain `span`. The status word is the text, so a screen reader reads t
 | Badge | good | `--primary` at 10% fill, `--primary` text |
 | Badge | warning | `--warning` at 5% fill, `--warning` at 40% border, `--warning` text |
 | Badge | danger | `--destructive` at 5% fill, `--destructive` at 30% border, `--destructive` text |
-| Badge | info | `--background` fill, `--border` border, `--foreground` text |
+| Badge | info | `--info` at 10% fill, `--info` at 40% border, `--info` text |
 
 ## Related
 - DataTable: where most badges sit, in a status column that goes to the phone card's meta line.

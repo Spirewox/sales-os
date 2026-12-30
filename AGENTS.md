@@ -23,7 +23,7 @@ Before you finish: run `node scripts/check.mjs`, and look at the changed screens
 Before writing UI, read the page for what you touch in `public/system/` and the rules in `public/system/rules.md`. Use a listed component or token. If none fits, ask before adding one.
 
 Tokens by role (app/globals.css):
-- color: --color-background, --color-foreground, --color-warning, --color-warning-foreground, --color-destructive-foreground, --color-sidebar-ring, --color-sidebar-border, --color-sidebar-accent-foreground, --color-sidebar-accent, --color-sidebar-primary-foreground, --color-sidebar-primary, --color-sidebar-foreground, --color-sidebar, --color-series-1, --color-series-2, --color-series-3, --color-series-4, --color-series-other, --color-brand-yellow, --color-brand-red, --color-brand-plum, --color-brand-teal, --color-brand-lime, --color-brand-green, and 66 more
+- color: --color-background, --color-foreground, --color-warning, --color-warning-foreground, --color-info, --color-destructive-foreground, --color-sidebar-ring, --color-sidebar-border, --color-sidebar-accent-foreground, --color-sidebar-accent, --color-sidebar-primary-foreground, --color-sidebar-primary, --color-sidebar-foreground, --color-sidebar, --color-series-1, --color-series-2, --color-series-3, --color-series-4, --color-series-other, --color-brand-yellow, --color-brand-red, --color-brand-plum, --color-brand-teal, --color-brand-lime, and 68 more
 - type: --font-sans, --font-mono, --font-heading
 - space: --spacing-dialog-viewport
 - radius: --radius-sm, --radius-md, --radius-lg, --radius-xl, --radius-2xl, --radius-3xl, --radius-4xl, --radius

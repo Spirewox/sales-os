@@ -8,12 +8,13 @@ const TONE: Record<Tone, string> = {
   // A light tint keeps amber text above 4.5:1 in light mode; the border carries the colour.
   warning: 'border border-warning/40 bg-warning/5 text-warning',
   danger: 'border border-destructive/30 bg-destructive/5 text-destructive',
-  info: 'border bg-background text-foreground',
+  info: 'border border-info/40 bg-info/10 text-info',
 };
 
 /**
  * One status vocabulary per domain. Colour carries state only:
- * danger = overdue, out, failed; warning = pending, low, partial; good = paid, in stock, resolved.
+ * danger = overdue, out, failed; warning = pending, low, partial; good = paid, in stock, resolved;
+ * info = under way, nothing wrong (payment under review, processing).
  */
 export const STATUS_TONES = {
   payment: { Paid: 'good', Partial: 'warning', Credit: 'warning', Overdue: 'danger', Voided: 'neutral', Unpaid: 'warning' },

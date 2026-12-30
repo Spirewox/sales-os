@@ -9,7 +9,7 @@
   - Type: Geist for UI, Geist Mono only for codes/IDs. Smallest text is text-xs (12px).
     Labels are sentence case; no uppercase-tracked micro labels. Figures use tabular-nums.
   - Colour: one accent (primary green). Status colour only for real state:
-    destructive = overdue / out / failed, warning = pending / low, primary = good.
+    destructive = overdue / out / failed, warning = pending / low, info = under way, primary = good.
     Everything else is neutral (foreground / muted-foreground). No per-feature hues.
   - Radius: cards rounded-xl, controls and inputs rounded-md, badges and avatars rounded-full.
   - Charts: one series or a magnitude scale uses the chart-1..5 green ramp (chart-1 for a single
@@ -31,6 +31,7 @@
   --font-heading: var(--font-geist), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -102,6 +103,8 @@
   --destructive-foreground: oklch(0.99 0 0);
   --warning: #8A6A05;
   --warning-foreground: oklch(0.99 0 0);
+  /* Being checked by someone. Same blue as the till app. */
+  --info: #1A638C;
   --border: oklch(0.91 0.01 155);
   --input: oklch(0.91 0.01 155);
   --ring: oklch(0.48 0.17 150);
@@ -154,6 +157,7 @@
   --destructive-foreground: #1A0306;
   --warning: #FFC40B;
   --warning-foreground: #1A1405;
+  --info: #83CBEE;
   --border: oklch(0.28 0.015 155);
   --input: oklch(0.28 0.015 155);
   --ring: oklch(0.62 0.17 150);

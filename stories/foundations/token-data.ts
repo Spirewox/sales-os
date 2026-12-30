@@ -27,6 +27,7 @@ export const STATUS: TokenRow[] = [
   { name: 'destructive-foreground', light: 'oklch(0.99 0 0)', dark: '#1A0306', role: 'Text on destructive' },
   { name: 'warning', light: '#8A6A05', dark: '#FFC40B', role: 'Pending, low stock. From brand yellow #FFC40B' },
   { name: 'warning-foreground', light: 'oklch(0.99 0 0)', dark: '#1A1405', role: 'Text on warning' },
+  { name: 'info', light: '#1A638C', dark: '#83CBEE', role: 'Under way, nothing wrong: payment under review, processing. Same blue as the till app' },
   { name: 'primary', light: 'oklch(0.48 0.17 150)', dark: 'oklch(0.62 0.17 150)', role: 'Good, paid, in stock' },
 ];
 
@@ -65,7 +66,7 @@ export const SIDEBAR: TokenRow[] = [
 export const VISUAL_RULES: { area: string; rule: string }[] = [
   { area: 'Type', rule: 'Geist for UI, Geist Mono only for codes and IDs. Smallest text is text-xs (12px).' },
   { area: 'Type', rule: 'Labels are sentence case; no uppercase-tracked micro labels. Figures use tabular-nums.' },
-  { area: 'Colour', rule: 'One accent (primary green). Status colour only for real state: destructive = overdue / out / failed, warning = pending / low, primary = good.' },
+  { area: 'Colour', rule: 'One accent (primary green). Status colour only for real state: destructive = overdue / out / failed, warning = pending / low, info = under way, primary = good.' },
   { area: 'Colour', rule: 'Everything else is neutral (foreground / muted-foreground). No per-feature hues.' },
   { area: 'Radius', rule: 'Cards rounded-xl, controls and inputs rounded-md, badges and avatars rounded-full.' },
   { area: 'Charts', rule: 'One series or a magnitude scale uses the chart-1..5 green ramp (chart-1 for a single series).' },
