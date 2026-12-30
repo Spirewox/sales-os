@@ -1,4 +1,5 @@
 import { mapSalePayments } from './sale-payments';
+import { mapSaleItems } from './sale-rows';
 import {
   ApiHub,
   ApiCustomer,
@@ -253,14 +254,6 @@ export function mapCustomer(c: ApiCustomer, hubMap?: Record<string, string>): Cu
 
 export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
   const paymentMode = s.payment_mode || 'Full Payment';
-  const item = s.item ?? s.items?.[0];
-  const itemQuantity = item?.quantity;
-  const itemUnit = item?.unit;
-  const itemName = item?.product_name;
-  const derivedProductDetails =
-    itemQuantity && itemName
-      ? `${itemQuantity}${itemUnit ? ` ${itemUnit}` : ''} of ${itemName}`
-      : itemName;
 
   return {
     id: s.id || s._id || '',
@@ -278,23 +271,7 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
     hubId: refId(s.hub),
     hubName: s.hub_name ?? (s.hub ? resolveHubName(s.hub, hubMap) : ''),
     status: s.status as Sale['status'],
-    item: item
-      ? {
-          productId: item.product_id || item.product,
-          productName: item.product_name,
-          quantity: item.quantity,
-          unit: item.unit,
-          saleUnit: item.sale_unit,
-          stockQuantity: item.stock_quantity,
-          saleWeightKg: item.sale_weight_kg,
-          category: item.category,
-          batchNumber: item.batch_number,
-          batchAllocations: (item as any).batch_allocations?.map((allocation: any) => ({ batchNumber: allocation.batch_number, quantity: allocation.quantity, unitCost: allocation.unit_cost })),
-          unitCost: item.unit_cost,
-          unitPrice: item.unit_price,
-        }
-      : undefined,
-    productDetails: s.product_details ?? derivedProductDetails,
+    ...mapSaleItems(s),
     isCredit: paymentMode !== 'Full Payment',
     paymentTerms: s.payment_terms as PaymentTerms | undefined,
     notes: s.notes,

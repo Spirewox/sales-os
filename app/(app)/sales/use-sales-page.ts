@@ -4,6 +4,7 @@ import { periodLabel } from '@/lib/period';
 import { useExport } from '@/hooks/use-export';
 import { filterLabels } from '@/lib/export';
 import { SALE_EXPORT_COLUMNS } from '@/lib/exports/sales';
+import { saleRows } from '@/lib/sale-rows';
 import { usePageSize } from '@/hooks/use-page-size';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,6 +81,7 @@ export function useSalesPage() {
   const { data: salesSummary, isFetching: summaryFetching } = useSalesSummary(filters.summaryFilters);
   const { data: previousSummary } = useSalesSummary(filters.previousFilters ?? undefined, { enabled: !!filters.previousFilters });
   const sales = useMemo(() => salesList?.items ?? [], [salesList]);
+  const rows = useMemo(() => sales.flatMap(saleRows), [sales]);
   const salesMeta = salesList?.meta ?? { page: 1, limit: pageSize, total: 0, totalPages: 1 };
   const kpis = salesSummary ?? EMPTY_KPIS;
   const revenueChangePct = filters.previousFilters && previousSummary && previousSummary.revenue > 0
@@ -251,7 +253,7 @@ export function useSalesPage() {
     filters: () => filterLabels({ location: hubScope.filterHub, period: periodLabel(filters.period), chips: filters.chips }),
     fetchPage: async (p, l) => {
       const res = await fetchSales({ ...filters.summaryFilters, ...filters.sortParams, page: p, limit: l });
-      return { items: res.items, totalPages: res.meta.totalPages };
+      return { items: res.items.flatMap(saleRows), totalPages: res.meta.totalPages };
     },
     pageSize: 100,
     disabled: !salesList?.meta.total,
@@ -368,7 +370,7 @@ export function useSalesPage() {
   return {
     user, can, isAdmin, hubScope, activeHubs, agents,
     filters, skuOptions, productCategories,
-    sales, salesMeta, page, setPage, pageSize, setPageSize, salesLoading, salesFetching, summaryFetching, kpis, revenueChangePct, profitChangePct,
+    rows, salesMeta, page, setPage, pageSize, setPageSize, salesLoading, salesFetching, summaryFetching, kpis, revenueChangePct, profitChangePct,
     showAddModal, setShowAddModal, closeRecordSale, recordSale,
     saleId, selectedSale, saleFetching, openSale, closeDetailPanel,
     detailTab, setDetailTab, isEditing, setIsEditing, editForm, setEditForm, showVoidConfirm, setShowVoidConfirm,

@@ -3,7 +3,7 @@ import { csvDate, type ExportColumn } from '@/lib/export';
 
 const balance = (s: Sale) => (s.status === 'Voided' || s.status === 'Paid' ? 0 : Math.max(0, s.amount - (s.amountPaid ?? 0)));
 
-/** One row per sale, as the Sales list shows it. */
+/** One row per product, as the Sales list shows it (see saleRows). */
 export const SALE_EXPORT_COLUMNS: ExportColumn<Sale>[] = [
   { header: 'Date', value: (s) => csvDate(s.date, true) },
   { header: 'Reference', value: (s) => s.clientSaleId ?? s.id },

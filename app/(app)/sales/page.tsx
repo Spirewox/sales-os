@@ -3,7 +3,6 @@
 import { Suspense, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
 import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
-import type { Sale } from '@/types';
 import { formatCount, formatDate, formatMoney, formatMoneyShort, plural } from '@/lib/format';
 import { lagosDay, periodLabel } from '@/lib/period';
 import {
@@ -25,6 +24,7 @@ import { CashToGiveBackSection } from '@/components/payment-reviews/cash-to-give
 import { UnfinishedCheckoutsSection } from '@/components/payment-reviews/unfinished-checkouts-section';
 import { PaymentReviewDrawer } from '@/components/payment-reviews/payment-review-drawer';
 import { useUrlState } from '@/hooks/use-url-state';
+import type { SaleRow } from '@/lib/sale-rows';
 
 /** Flagged sales (no credit) waiting for a reviewer. Flagged credit sales are listed on Credits. */
 const saleReviewColumns: Column<CreditReview>[] = [
@@ -58,7 +58,7 @@ export default function SalesPage() {
   );
 }
 
-function salesColumns(today: string): Column<Sale>[] {
+function salesColumns(today: string): Column<SaleRow>[] {
   return [
     { id: 'date', header: 'Date', mobile: 'meta', cell: (s) => <span className="whitespace-nowrap tabular-nums">{formatDate(s.date, { day: 'numeric', month: 'short' })}</span> },
     { id: 'ref', header: 'Sale #', hideBelow: 'lg', cell: (s) => <span className="font-mono text-xs text-muted-foreground">#{saleRef(s.id)}</span> },
@@ -71,7 +71,12 @@ function salesColumns(today: string): Column<Sale>[] {
         </span>
       ),
     },
-    { id: 'items', header: 'Items', mobile: 'subtitle', className: 'max-w-[240px]', cell: (s) => <span className="block truncate" title={saleItemsLabel(s)}>{saleItemsLabel(s)}</span> },
+    { id: 'items', header: 'Item', mobile: 'subtitle', className: 'max-w-[240px]', cell: (s) => (
+      <span className="block min-w-0">
+        <span className="block truncate" title={saleItemsLabel(s)}>{saleItemsLabel(s)}</span>
+        {s.part && <span className="block text-xs text-muted-foreground">Item {s.part.number} of {s.part.of} in this sale</span>}
+      </span>
+    ) },
     { id: 'category', header: 'Category', hideBelow: 'xl', cell: (s) => <span className="text-muted-foreground">{s.item?.category || '-'}</span> },
     { id: 'hub', header: 'Hub', hideBelow: 'xl', cell: (s) => <span className="text-muted-foreground">{s.hubName || '-'}</span> },
     {
@@ -239,9 +244,9 @@ function Sales() {
         <DataTable
           label="Sales"
           columns={columns}
-          rows={tableLoading ? undefined : p.sales}
+          rows={tableLoading ? undefined : p.rows}
           loading={tableLoading}
-          getRowId={(s) => s.id}
+          getRowId={(s) => s.rowId}
           onRowClick={p.openSale}
           pageSize={p.pageSize}
           manualSort

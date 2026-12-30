@@ -1,3 +1,4 @@
+import { saleRows } from '@/lib/sale-rows';
 import type { Sale } from '@/types';
 
 const DAY = 86_400_000;
@@ -81,7 +82,7 @@ export function buildSpendingTrend(customerSales: Sale[]) {
 /** Products this customer buys most, by revenue. */
 export function buildTopProducts(customerSales: Sale[]) {
   const map: Record<string, { itemName: string; uom: string; qty: number; revenue: number; orders: number }> = {};
-  customerSales.forEach((s) => {
+  customerSales.flatMap(saleRows).forEach((s) => {
     const name = s.item?.productName || s.productDetails || 'Sale';
     const qty = s.item?.quantity ?? 1;
     const uom = s.item?.unit || s.item?.saleUnit || '';

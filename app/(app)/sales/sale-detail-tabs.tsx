@@ -5,12 +5,13 @@ import {
   Calendar, Clock, Users, ShoppingCart, ArrowRightLeft, Check, ArrowUpRight, Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
-import { Sale, PaymentTerms, SalesChannel, DeliveryStatus, PaymentMode } from '@/types';
+import { Sale, SaleLine, PaymentTerms, SalesChannel, DeliveryStatus, PaymentMode } from '@/types';
 import type { StockLog } from '@/types';
 import type { Permission } from '@/lib/permissions';
 import {
   fmt, statusColor, paymentModeBadgeClass, DELIVERY_STEPS,
   INPUT_CLS, BTN_PRIMARY,
+  saleItemsLabel,
 } from './sales-utils';
 import type { DetailTab } from './sales-utils';
 import { Button } from '@/components/ui/button';
@@ -74,6 +75,34 @@ function DeliveryAdvanceButton({
   );
 }
 
+/** The products of a till sale that has several. */
+function SaleLines({ lines }: Readonly<{ lines: SaleLine[] }>) {
+  return (
+    <ul className="divide-y text-sm">
+      {lines.map(({ item, amount, discount }, i) => {
+        const unit = item.saleUnit || item.unit;
+        const batches = item.batchAllocations?.map((b) => b.batchNumber).join(', ') || item.batchNumber;
+        const detail = [
+          item.unitPrice != null && `${fmt(item.unitPrice)}${unit ? ` per ${unit}` : ''}`,
+          item.saleUnit === 'Carton' && item.saleWeightKg != null && `${item.saleWeightKg} kg weighed`,
+          discount > 0 && `${fmt(discount)} discount`,
+          item.category,
+          batches && `Batch ${batches}`,
+        ].filter(Boolean).join(' · ');
+        return (
+          <li key={i} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+            <span className="min-w-0">
+              <span className="block font-medium">{saleItemsLabel({ item })}</span>
+              <span className="block text-xs text-muted-foreground">{detail}</span>
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">{fmt(amount)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function OverviewTab({
   sale, isEditing, editForm, setEditForm,
   saleStockLogs, can, isCompanyAdmin, activeHubs,
@@ -129,7 +158,7 @@ function OverviewTab({
       <div className="rounded-xl border p-4">
         <div className="mb-2 flex items-center gap-2">
           <Package size={14} aria-hidden className="text-muted-foreground" />
-          <span className="text-sm font-medium">Product details</span>
+          <span className="text-sm font-medium">{sale.lines ? `${sale.lines.length} products` : 'Product details'}</span>
         </div>
         {isEditing && isCompanyAdmin ? (
           <div className="grid grid-cols-2 gap-3">
@@ -223,7 +252,7 @@ function OverviewTab({
               </select>
             </div>
           </div>
-        ) : (
+        ) : sale.lines ? <SaleLines lines={sale.lines} /> : (
           <div className="text-sm space-y-1">
             <p><span className="text-muted-foreground">Name:</span> {sale.item?.productName || '-'}</p>
             <p><span className="text-muted-foreground">Batch:</span> {sale.item?.batchAllocations?.map(allocation => `${allocation.batchNumber}: ${formatStockQuantity(allocation.quantity)}`).join(', ') || sale.item?.batchNumber || '-'}</p>

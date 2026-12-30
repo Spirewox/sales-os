@@ -27,7 +27,7 @@ export function printSaleReceipt(sale: Sale, opts: { balance?: number; businessN
 <p>Sale #${esc(saleRef(sale.id))} · ${esc(formatDate(sale.date))}${sale.hubName ? ` · ${esc(sale.hubName)}` : ''}</p>
 <table>
 ${row('Customer', sale.customerName)}
-${row('Item', saleItemsLabel(sale))}
+${sale.lines ? sale.lines.map((l) => row(saleItemsLabel({ item: l.item }), formatMoney(l.amount + l.discount))).join('') : row('Item', saleItemsLabel(sale))}
 ${sale.discount ? row('Discount', formatMoney(sale.discount)) : ''}
 </table><hr><table>
 ${row('Total', formatMoney(sale.amount), true)}

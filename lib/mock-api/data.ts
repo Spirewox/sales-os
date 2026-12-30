@@ -319,6 +319,16 @@ for (let i = 0; i < 340; i++) {
       { method: 'Transfer', amount: amount - cash, reference: 'FT' + String(i).padStart(6, '0'), channel: 'review', confirmed_by_name: 'Seun Ola', at: date },
     ];
   }
+  // Some till sales hold several products, as the API's `lines` give them.
+  if (sale.source === 'pos' && i % 4 === 0) {
+    const other = products[(products.indexOf(product) + 7) % products.length];
+    const parts = [round(amount * 0.7), amount - round(amount * 0.7)];
+    const share = (n: number) => ({ amount: n, amount_paid: isCredit ? round((paid * n) / amount) : n, profit_amount: round((profit * n) / amount), profit_margin: sale.profit_margin });
+    sale.lines = [
+      { ...sale.item!, ...share(parts[0]) },
+      { product_id: other._id, product_name: other.name, quantity: Math.max(0.1, Math.round((parts[1] / other.base_selling_price) * 100) / 100), unit: other.unit_of_measure, category: other.category, unit_cost: other.avg_unit_cost, unit_price: other.base_selling_price, ...share(parts[1]) },
+    ];
+  }
   sales.push(sale);
 
   if (!voided) {

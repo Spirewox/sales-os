@@ -452,6 +452,18 @@ export interface AuditLogListResult {
 }
 
 
+/** One product of a sale that has several, with its own share of the money. */
+export interface SaleLine {
+  item: NonNullable<Sale['item']>;
+  amount: number;
+  discount: number;
+  amountPaid: number;
+  profitAmount: number;
+  profitMargin: number;
+  /** False when the list's product or category filter leaves this product out. */
+  matches: boolean;
+}
+
 export interface Sale {
   id: string;
   customerId: string;
@@ -482,6 +494,8 @@ export interface Sale {
     unitCost?: number;
     unitPrice?: number;
   };
+  /** Till sales of several products: each one. `item` is then the first. */
+  lines?: SaleLine[];
   productDetails?: string;
   isCredit?: boolean;
   paymentTerms?: PaymentTerms;

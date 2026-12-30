@@ -266,6 +266,7 @@ export interface ApiSaleItem {
   sale_weight_kg?: number;
   category?: string;
   batch_number?: string;
+  batch_allocations?: { batch_number: string; quantity: number; unit_cost: number }[];
   unit_cost?: number;
   unit_price?: number;
 }
@@ -301,6 +302,8 @@ export interface ApiSale {
   due_date?: string;
   item?: ApiSaleItem;
   items?: ApiSaleItem[];
+  /** One per product, batches joined, when the sale has several `items`. */
+  lines?: (ApiSaleItem & { amount: number; discount?: number; amount_paid?: number; profit_amount?: number; profit_margin?: number; matches?: boolean })[];
   credit_record?: string | ApiCreditRecord;
   createdAt?: string;
   updatedAt?: string;
