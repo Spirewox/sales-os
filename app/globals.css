@@ -343,6 +343,24 @@
   }
 }
 
+/* A 4px scrollbar for boxes that scroll sideways, such as DataTable. Firefox has no pixel size, so it gets its thin one. */
+@utility scrollbar-slim {
+  &::-webkit-scrollbar {
+    height: --spacing(1);
+    width: --spacing(1);
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: var(--radius);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+  }
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

@@ -29,13 +29,13 @@ export function ShiftsTab() {
   ];
   const columns: Column<PosRow>[] = [
     { id: 'opened', header: 'Opened', mobile: 'meta', className: 'whitespace-nowrap', cell: (r) => posTime(r.opened_at) },
-    { id: 'shift', header: 'Shift', mobile: 'title', cell: (r) => <span className="break-all">{rowReference(r)}</span> },
-    { id: 'location', header: 'Location', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => f.hubName(r.hub) },
-    { id: 'till', header: 'Till', cell: (r) => tillLabel(r.device_id) },
-    { id: 'cashier', header: 'Cashier', mobile: 'subtitle', cell: (r) => r.cashier_name || '-' },
+    { id: 'shift', header: 'Shift', className: 'whitespace-nowrap', mobile: 'title', cell: (r) => <span className="break-all">{rowReference(r)}</span> },
+    { id: 'location', header: 'Location', className: 'whitespace-nowrap', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => f.hubName(r.hub) },
+    { id: 'till', header: 'Till', className: 'whitespace-nowrap', cell: (r) => tillLabel(r.device_id) },
+    { id: 'cashier', header: 'Cashier', className: 'whitespace-nowrap', mobile: 'subtitle', cell: (r) => r.cashier_name || '-' },
     { id: 'status', header: 'Status', mobile: 'meta', cell: (r) => <OperationStatus status={r.status} section="shifts" /> },
     { id: 'closed', header: 'Closed', hideBelow: 'xl', className: 'whitespace-nowrap', cell: (r) => (r.closed_at ? posTime(r.closed_at) : '-') },
-    { id: 'variance', header: 'Variance', align: 'right', mobile: 'value', cell: (r) => <span className={cn((r.variance ?? 0) < 0 && 'text-destructive')}>{formatKobo(r.variance)}</span> },
+    { id: 'variance', header: 'Variance', className: 'whitespace-nowrap', align: 'right', mobile: 'value', cell: (r) => <span className={cn((r.variance ?? 0) < 0 && 'text-destructive')}>{formatKobo(r.variance)}</span> },
   ];
   const page = pagination(list.data?.nextCursor);
   return (

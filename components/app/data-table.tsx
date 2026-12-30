@@ -150,7 +150,7 @@ export function DataTable<T>({ label, columns, rows, getRowId, onRowClick, rowAc
       )}
 
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto md:block" role="region" aria-label={label} tabIndex={0}>
+      <div className="scrollbar-slim hidden overflow-x-auto md:block" role="region" aria-label={label} tabIndex={0}>
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
             <tr>

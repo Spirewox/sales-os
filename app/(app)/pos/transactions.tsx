@@ -73,15 +73,15 @@ export function TransactionsTab() {
   const columns: Column<PosRow>[] = [
     { id: 'time', header: 'Time', mobile: 'meta', className: 'whitespace-nowrap', cell: (r) => posTime(r.createdAt) },
     {
-      id: 'reference', header: 'Reference', mobile: 'title',
+      id: 'reference', header: 'Reference', className: 'whitespace-nowrap', mobile: 'title',
       cell: (r) => <span className="break-all">{rowReference(r)}{r.kind && r.kind !== 'sale' && <span className="ml-1.5 text-xs font-normal text-muted-foreground capitalize">{r.kind}</span>}</span>,
     },
-    { id: 'location', header: 'Location', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => f.hubName(r.hub) },
-    { id: 'till', header: 'Till', hideBelow: 'lg', cell: (r) => tillLabel(r.device_id) },
-    { id: 'cashier', header: 'Cashier', mobile: 'subtitle', cell: (r) => r.cashier_name || '-' },
-    { id: 'method', header: 'Method', hideBelow: 'xl', cell: (r) => rowMethod(r) },
-    { id: 'status', header: 'Status', mobile: 'meta', cell: (r) => <span className="inline-flex flex-wrap items-center gap-1"><OperationStatus status={r.status} section="transactions" /><CreditTag row={r} /></span> },
-    { id: 'amount', header: 'Amount', align: 'right', mobile: 'value', cell: (r) => <TransactionAmount row={r} /> },
+    { id: 'location', header: 'Location', className: 'whitespace-nowrap', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => f.hubName(r.hub) },
+    { id: 'till', header: 'Till', className: 'whitespace-nowrap', hideBelow: 'lg', cell: (r) => tillLabel(r.device_id) },
+    { id: 'cashier', header: 'Cashier', className: 'whitespace-nowrap', mobile: 'subtitle', cell: (r) => r.cashier_name || '-' },
+    { id: 'method', header: 'Method', className: 'whitespace-nowrap', hideBelow: 'xl', cell: (r) => rowMethod(r) },
+    { id: 'status', header: 'Status', className: 'whitespace-nowrap', mobile: 'meta', cell: (r) => <span className="inline-flex flex-wrap items-center gap-1 md:flex-nowrap"><OperationStatus status={r.status} section="transactions" /><CreditTag row={r} /></span> },
+    { id: 'amount', header: 'Amount', className: 'whitespace-nowrap', align: 'right', mobile: 'value', cell: (r) => <TransactionAmount row={r} /> },
   ];
 
   const page = pagination(list.data?.nextCursor);
