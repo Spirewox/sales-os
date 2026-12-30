@@ -963,6 +963,7 @@ export function useCreateCustomer() {
       customer_name: string;
       customer_email?: string;
       customer_phone: string;
+      other_phones?: string[];
       customer_type: string;
       customer_location: string;
       company_name?: string;
@@ -1006,6 +1007,8 @@ export function useUpdateCustomer() {
       customer_name?: string;
       customer_email?: string;
       customer_phone?: string;
+      /** The person's other numbers, replacing the saved list. */
+      other_phones?: string[];
       customer_type?: string;
       customer_location?: string;
       company_name?: string;

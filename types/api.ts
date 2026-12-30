@@ -202,6 +202,7 @@ export interface ApiCustomer {
   customer_name: string;
   customer_email?: string;
   customer_phone: string;
+  other_phones?: string[];
   customer_type: string;
   customer_location: string | { _id: string; hub_name?: string };
   company_name?: string;

@@ -225,6 +225,7 @@ export function mapCustomer(c: ApiCustomer, hubMap?: Record<string, string>): Cu
     name: c.customer_name,
     email: c.customer_email || '',
     phone: c.customer_phone || '',
+    otherPhones: c.other_phones ?? [],
     type: customerTypeFromApi(c.customer_type) as CustomerType,
     location: resolveHubName(c.customer_location, hubMap),
     companyName: c.company_name,

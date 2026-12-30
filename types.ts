@@ -368,6 +368,8 @@ export interface Customer {
   name: string;
   email?: string;
   phone: string;
+  /** More numbers for the same person; other people are `contacts`. */
+  otherPhones?: string[];
   type: CustomerType;
   location: string;
   companyName?: string;

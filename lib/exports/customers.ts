@@ -11,6 +11,7 @@ export function customerExportColumns(outstanding: (customerId: string) => numbe
     { header: 'Type', value: (c) => (String(c.type) === 'B2B' ? 'Business' : 'Individual') },
     { header: 'Business category', value: (c) => c.businessCategory },
     { header: 'Phone', value: (c) => c.phone },
+    { header: 'Other phones', value: (c) => c.otherPhones?.join('; ') },
     { header: 'Email', value: (c) => c.email },
     { header: 'Location', value: (c) => c.location },
     { header: 'Segments', value: (c) => c.segments?.join('; ') },

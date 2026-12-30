@@ -13,7 +13,7 @@ const nextId = (prefix: string) => `${prefix}_${Date.now().toString(36)}${(seq +
 /** The text a customer search matches: the customer's own fields and every contact's name and phone. */
 export function customerSearchFields(c: ApiCustomer): string[] {
   return [
-    c.customer_name, c.company_name ?? '', c.customer_phone, c.customer_email ?? '',
+    c.customer_name, c.company_name ?? '', c.customer_phone, c.customer_email ?? '', ...(c.other_phones ?? []),
     ...(c.contacts ?? []).flatMap((x) => [x.name, x.phone]),
   ];
 }
