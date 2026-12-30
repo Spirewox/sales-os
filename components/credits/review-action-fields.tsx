@@ -8,7 +8,7 @@ import { SearchableCustomerSelect } from '@/components/searchable-customer-selec
 import { useCustomers } from '@/hooks/use-queries';
 import { useSaleDuplicates } from '@/hooks/use-credit-reviews';
 import { formatDateTime } from '@/lib/format';
-import { REVIEW_ACTIONS, saleDateRange, type ReviewActionInput, type ReviewActionKind } from '@/lib/credit-reviews';
+import { REVIEW_ACTIONS, reviewSaleRef, saleDateRange, type ReviewActionInput, type ReviewActionKind } from '@/lib/credit-reviews';
 import type { Customer } from '@/types';
 import { NAIRA } from './credit-utils';
 
@@ -106,7 +106,7 @@ function DuplicateField({ idPrefix, saleId, value, onChange }: Readonly<{ idPref
         onChange={onChange}
         options={[
           { value: '', label: 'Pick the sale' },
-          ...data.data.map((s) => ({ value: s.id, label: `#${s.id.slice(-6).toUpperCase()}, ${formatDateTime(s.date)}, ${s.items}` })),
+          ...data.data.map((s) => ({ value: s.id, label: `${reviewSaleRef(s.id)}, ${formatDateTime(s.date)}${s.moved_from ? ` (moved from ${formatDateTime(s.moved_from)})` : ''}` })),
         ]}
       />
     </FormField>

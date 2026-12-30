@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Check, ExternalLink, Undo2, X } from 'lucide-react';
@@ -8,7 +8,8 @@ import { ConfirmDialog, EntityDrawer, FormField, FormSheet, OverflowMenu, Status
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useCancelCreditReview, useCancelSaleReview, useCreditReview, useDecideCreditReview, useSaleDuplicates, useSaleReview } from '@/hooks/use-credit-reviews';
-import { actionKindsFor, actionProblem, duplicateProblem, REVIEW_STATUS_LABEL, type CreditReview, type ReviewAction, type ReviewActionInput } from '@/lib/credit-reviews';
+import { actionKindsFor, actionProblem, duplicateProblem, REVIEW_STATUS_LABEL, reviewSaleRef, type CreditReview, type ReviewAction, type ReviewActionInput, type ReviewedSale } from '@/lib/credit-reviews';
+import { formatDateTime } from '@/lib/format';
 import { fmtExact, formatDate } from './credit-utils';
 import { OfflineChecks } from './offline-checks';
 import { ReviewActionFields } from './review-action-fields';
@@ -22,7 +23,7 @@ function describe(a: ReviewAction | undefined) {
   if (a.kind === 'correct_amount' && a.amount != null) return `${a.label}: ${fmtExact(a.amount)}`;
   if (a.kind === 'extend_due_date' && a.dueDate) return `${a.label}: ${formatDate(a.dueDate)}`;
   if (a.kind === 'change_date' && a.saleDate) return `${a.label}: ${a.fromDate ? `${formatDate(a.fromDate)} to ` : ''}${formatDate(a.saleDate)}`;
-  if (a.kind === 'void_sale' && a.duplicateOf) return `${a.label} as a duplicate of #${a.duplicateOf.slice(-6).toUpperCase()}${a.duplicateDate ? `, ${formatDate(a.duplicateDate)}` : ''}`;
+  if (a.kind === 'void_sale' && a.duplicateOf) return `${a.label} as a duplicate of ${reviewSaleRef(a.duplicateOf)}${a.duplicateDate ? `, ${formatDate(a.duplicateDate)}` : ''}`;
   return a.label;
 }
 
@@ -30,8 +31,8 @@ function describe(a: ReviewAction | undefined) {
  * A flagged credit's or sale's review: what is wrong, what was advised, and the decision.
  * Give saleId instead of reviewId to show a sale's latest review read with sales access (the Sales page).
  */
-export function CreditReviewDrawer({ reviewId, saleId, onClose }: Readonly<{ reviewId?: string | null; saleId?: string | null; onClose: () => void }>) {
-  if (saleId) return <SaleReviewBody key={`sale-${saleId}`} saleId={saleId} onClose={onClose} />;
+export function CreditReviewDrawer({ reviewId, saleId, fromSale = false, onClose }: Readonly<{ reviewId?: string | null; saleId?: string | null; /** Opened over the sale's own panel, so it needs no link to it. */ fromSale?: boolean; onClose: () => void }>) {
+  if (saleId) return <SaleReviewBody key={`sale-${saleId}`} saleId={saleId} fromSale={fromSale} onClose={onClose} />;
   if (!reviewId) return null;
   return <ReviewById key={reviewId} reviewId={reviewId} onClose={onClose} />;
 }
@@ -41,12 +42,12 @@ function ReviewById({ reviewId, onClose }: Readonly<{ reviewId: string; onClose:
   return <ReviewBody review={review ?? null} isLoading={isLoading} isError={isError} onClose={onClose} />;
 }
 
-function SaleReviewBody({ saleId, onClose }: Readonly<{ saleId: string; onClose: () => void }>) {
+function SaleReviewBody({ saleId, fromSale, onClose }: Readonly<{ saleId: string; fromSale: boolean; onClose: () => void }>) {
   const { data, isLoading, isError } = useSaleReview(saleId);
-  return <ReviewBody review={data?.review ?? null} isLoading={isLoading} isError={isError || (!!data && !data.review)} onClose={onClose} viaSale />;
+  return <ReviewBody review={data?.review ?? null} isLoading={isLoading} isError={isError || (!!data && !data.review)} onClose={onClose} viaSale fromSale={fromSale} />;
 }
 
-function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Readonly<{ review: CreditReview | null; isLoading: boolean; isError: boolean; onClose: () => void; viaSale?: boolean }>) {
+function ReviewBody({ review, isLoading, isError, onClose, viaSale = false, fromSale = false }: Readonly<{ review: CreditReview | null; isLoading: boolean; isError: boolean; onClose: () => void; viaSale?: boolean; fromSale?: boolean }>) {
   const decide = useDecideCreditReview();
   const cancelById = useCancelCreditReview();
   const cancelBySale = useCancelSaleReview();
@@ -116,6 +117,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         ]}
       >
         <div className="space-y-5 text-sm">
+          {review.sale && <SaleFacts saleId={review.saleId} sale={review.sale} />}
           <section className="space-y-1" aria-labelledby="review-wrong">
             <h3 id="review-wrong" className="font-semibold">What is wrong</h3>
             {review.offlineChecks.length ? (
@@ -153,8 +155,8 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
             </section>
           )}
           {isSale ? (
-            !viaSale && (
-              <Link href={`/sales?sale=${encodeURIComponent(review.saleId)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+            !fromSale && (
+              <Link onClick={onClose} href={`/sales?sale=${encodeURIComponent(review.saleId)}`} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
                 Open the sale <ExternalLink size={14} aria-hidden />
               </Link>
             )
@@ -169,7 +171,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
       {confirmApprove && (
         <ConfirmDialog
           title="Approve the advised action?"
-          message={<>This will {describe(review.advised).charAt(0).toLowerCase() + describe(review.advised).slice(1)}. It is saved in the audit trail under your name{review.system ? '' : <>, and {review.raisedByName} is told</>}.</>}
+          message={<>Sale {reviewSaleRef(review.saleId)}: this will {describe(review.advised).charAt(0).toLowerCase() + describe(review.advised).slice(1)}. It is saved in the audit trail under your name{review.system ? '' : <>, and {review.raisedByName} is told</>}.</>}
           confirmLabel="Approve"
           tone="default"
           busy={decide.isPending}
@@ -203,6 +205,32 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
   );
 }
 
+/** Which sale it is: two flags can have the same customer and amount. */
+function SaleFacts({ saleId, sale }: Readonly<{ saleId: string; sale: ReviewedSale }>) {
+  const rows: [string, ReactNode][] = [
+    ['Sale number', reviewSaleRef(saleId)],
+    ['Sale date', <>{formatDateTime(sale.date)}{sale.movedFrom && <span className="block text-muted-foreground">Moved from {formatDateTime(sale.movedFrom)}</span>}</>],
+    ['Items', sale.items || '-'],
+    ['Paid', `${fmtExact(sale.paid)}${sale.paid > 0 && sale.paymentType ? `, ${sale.paymentType}` : ''}`],
+    ['Location', sale.location || '-'],
+    ['Recorded by', sale.recordedBy || '-'],
+    ...(sale.tillRef ? [['Till reference', <span key="ref" className="break-all">{sale.tillRef}</span>] as [string, ReactNode]] : []),
+  ];
+  return (
+    <section className="space-y-2" aria-labelledby="review-sale">
+      <h3 id="review-sale" className="font-semibold">The sale</h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 /** Approve with another action, or (voidDuplicate) the advised void once the sale it duplicates is picked. */
 function OtherActionForm({ review, voidDuplicate = false, busy, onClose, onSubmit }: Readonly<{ review: CreditReview; voidDuplicate?: boolean; busy: boolean; onClose: () => void; onSubmit: (action: ReviewActionInput, note: string) => void }>) {
   const kinds = voidDuplicate ? (['void_sale'] as const).slice() : actionKindsFor(review.kind);
@@ -212,7 +240,7 @@ function OtherActionForm({ review, voidDuplicate = false, busy, onClose, onSubmi
   return (
     <FormSheet
       title={voidDuplicate ? 'Which sale is it a duplicate of?' : 'Approve another action'}
-      description={voidDuplicate ? `${review.customerName}: ${review.note}` : `Instead of: ${describe(review.advised)}`}
+      description={voidDuplicate ? `${reviewSaleRef(review.saleId)}, ${review.customerName}: ${review.note}` : `Instead of: ${describe(review.advised)}`}
       onClose={onClose}
       onSubmit={() => onSubmit(action, note.trim())}
       submitLabel="Approve and apply"
@@ -233,7 +261,7 @@ function HandledForm({ review, busy, onClose, onSubmit }: Readonly<{ review: Cre
   return (
     <FormSheet
       title="Nothing will change in SalesOS"
-      description={`${review.customerName}: ${review.note}`}
+      description={`${reviewSaleRef(review.saleId)}, ${review.customerName}: ${review.note}`}
       onClose={onClose}
       onSubmit={() => onSubmit(note.trim())}
       submitLabel="Approve without changes"
@@ -255,7 +283,7 @@ function RejectForm({ review, busy, onClose, onSubmit }: Readonly<{ review: Cred
   return (
     <FormSheet
       title="Reject the flag"
-      description={`${review.customerName}: ${review.reasonLabel}`}
+      description={`${reviewSaleRef(review.saleId)}, ${review.customerName}: ${review.reasonLabel}`}
       onClose={onClose}
       onSubmit={() => onSubmit(note.trim())}
       submitLabel="Reject"

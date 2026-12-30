@@ -80,12 +80,29 @@ export type ReviewAction = {
   duplicateDate?: string;
 };
 
+export type ReviewedSale = {
+  date: string;
+  /** The day it was first recorded on, when its date was changed since. */
+  movedFrom?: string;
+  items: string;
+  location?: string;
+  recordedBy?: string;
+  paid: number;
+  paymentType?: string;
+  tillRef?: string;
+};
+
+/** The sale number the Sales page shows. */
+export const reviewSaleRef = (saleId: string) => `#${saleId.slice(-6).toUpperCase()}`;
+
 export type CreditReview = {
   id: string;
   kind: ReviewKind;
   /** None for a sale review. */
   creditId: string | null;
   saleId: string;
+  /** What identifies the sale. */
+  sale?: ReviewedSale;
   customerId: string;
   customerName: string;
   amountOwed: number;
@@ -123,6 +140,7 @@ export type ApiCreditReview = {
   raised_by_name: string; raised_at: string; decided_by_name?: string; decided_at?: string; decision_note?: string;
   applied?: ApiAction; outcome?: string; can_decide?: boolean; raised_by_me?: boolean;
   same_amount_on_date?: boolean;
+  sale?: { date: string; moved_from?: string; items: string; location?: string; recorded_by?: string; paid?: number; payment_type?: string; till_ref?: string };
   system?: boolean; offline_checks?: { reason: OfflineReason; label?: string; summary: string; items?: { label: string; till: string; server: string }[] }[];
 };
 
@@ -150,6 +168,10 @@ export function mapCreditReview(r: ApiCreditReview): CreditReview {
     kind: r.kind ?? 'credit',
     creditId: r.credit_id ?? null,
     saleId: r.sale_id,
+    sale: r.sale && {
+      date: r.sale.date, movedFrom: r.sale.moved_from, items: r.sale.items, location: r.sale.location,
+      recordedBy: r.sale.recorded_by, paid: r.sale.paid ?? 0, paymentType: r.sale.payment_type, tillRef: r.sale.till_ref,
+    },
     customerId: r.customer_id,
     customerName: r.customer_name,
     amountOwed: r.amount_owed ?? 0,
@@ -187,7 +209,7 @@ export function actionProblem(a: ReviewActionInput, currentCustomerId?: string):
 }
 
 /** The sales a paid till sale may have been entered twice as. `required`: it can only be voided by picking one. */
-export type SaleDuplicates = { required: boolean; blocked?: string; data: { id: string; date: string; amount: number; items: string }[] };
+export type SaleDuplicates = { required: boolean; blocked?: string; data: { id: string; date: string; moved_from?: string; amount: number; items: string }[] };
 
 /** Why a void can't be sent yet, or null. `found` is undefined while the matching sales load. */
 export function duplicateProblem(a: ReviewActionInput, found: SaleDuplicates | undefined): string | null {

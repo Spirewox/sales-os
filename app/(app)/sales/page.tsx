@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
 import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
-import { formatCount, formatDate, formatMoney, formatMoneyShort, plural } from '@/lib/format';
+import { formatCount, formatDate, formatDateTime, formatMoney, formatMoneyShort, plural } from '@/lib/format';
 import { lagosDay, periodLabel } from '@/lib/period';
 import {
   DataTable, EmptyState, KpiStrip, OverflowMenu, PageHeader, SectionErrorBoundary, StatusBadge, type Column,
@@ -33,11 +33,20 @@ const saleReviewColumns: Column<CreditReview>[] = [
     cell: (r) => (
       <span className="block min-w-0">
         <span>{r.customerName}</span>
-        <span className="block text-xs font-normal text-muted-foreground">{r.reasonLabel}</span>
+        <span className="block text-xs font-normal text-muted-foreground">#{saleRef(r.saleId)}, {r.reasonLabel}</span>
       </span>
     ),
   },
   { id: 'amount', header: 'Sale amount', align: 'right', mobile: 'value', sortValue: (r) => r.saleAmount ?? 0, cell: (r) => <span className="font-semibold tabular-nums">{formatMoney(r.saleAmount ?? 0)}</span> },
+  {
+    id: 'saleDate', header: 'Sale date', mobile: 'meta', sortValue: (r) => r.sale?.date ?? '',
+    cell: (r) => (
+      <span className="block whitespace-nowrap">
+        <span>{r.sale ? formatDateTime(r.sale.date) : '-'}</span>
+        {r.sale?.movedFrom && <span className="block text-xs text-muted-foreground">Moved from {formatDateTime(r.sale.movedFrom)}</span>}
+      </span>
+    ),
+  },
   { id: 'advised', header: 'Advised action', mobile: 'subtitle', hideBelow: 'lg', cell: (r) => <span>{r.advised.label}{r.advised.customerName ? `: ${r.advised.customerName}` : ''}</span> },
   {
     id: 'raised', header: 'Raised', mobile: 'meta', sortValue: (r) => r.raisedAt,

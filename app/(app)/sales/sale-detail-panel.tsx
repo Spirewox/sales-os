@@ -197,7 +197,7 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
         <SaleDetailTabContent {...props} detailTab={isEditing ? 'overview' : detailTab} />
       </div>
       {flagging && <FlagSaleForm sale={sale} credit={creditOwed != null ? { dueDate: credit?.dueDate } : null} onClose={() => setFlagging(false)} />}
-      {reviewing && <CreditReviewDrawer saleId={sale.id} onClose={() => setReviewing(false)} />}
+      {reviewing && <CreditReviewDrawer fromSale saleId={sale.id} onClose={() => setReviewing(false)} />}
     </EntityDrawer>
   );
 }
