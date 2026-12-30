@@ -319,6 +319,8 @@ for (let i = 0; i < 340; i++) {
       { method: 'Transfer', amount: amount - cash, reference: 'FT' + String(i).padStart(6, '0'), channel: 'review', confirmed_by_name: 'Seun Ola', at: date },
     ];
   }
+  // Some customers send a round figure, a little over the total.
+  if (sale.source === 'pos' && !isCredit && !voided && i % 5 === 1) sale.overpaid = 333.35;
   // Some till sales hold several products, as the API's `lines` give them.
   if (sale.source === 'pos' && i % 4 === 0) {
     const other = products[(products.indexOf(product) + 7) % products.length];

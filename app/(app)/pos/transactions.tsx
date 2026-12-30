@@ -11,9 +11,21 @@ import { plural } from '@/lib/format';
 import { usePosFilters } from './use-pos-filters';
 import { operationsQuery, useCursorPages, useOperationsList } from './operations';
 import { PosFilterBar, UrlFilterSelect, useCashierOptions, useTillOptions } from './pos-filter-bar';
-import { OperationStatus, TRANSACTION_KINDS, TRANSACTION_STATUSES, formatKobo, posTime, rowMethod, rowReference, LoadError, withSelected, type PosRow } from './pos-utils';
+import { formatKoboExact } from '@/lib/payment-reviews';
+import { CreditTag, OperationStatus, TRANSACTION_KINDS, TRANSACTION_STATUSES, formatKobo, posTime, rowMethod, rowReference, LoadError, withSelected, type PosRow } from './pos-utils';
 import { TransactionDrawer } from './transaction-drawer';
 import { TransactionFigures } from './transaction-figures';
+
+/** The total, and under it what the customer paid when that was more or less. */
+function TransactionAmount({ row }: Readonly<{ row: PosRow }>) {
+  const differs = row.status === 'completed' && row.paid_kobo != null && row.paid_kobo !== row.total_kobo;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span>{formatKobo(row.total_kobo)}</span>
+      {differs && <span className="text-xs font-normal text-muted-foreground">{formatKoboExact(row.paid_kobo)} paid</span>}
+    </span>
+  );
+}
 
 export function TransactionsTab() {
   const f = usePosFilters();
@@ -68,8 +80,8 @@ export function TransactionsTab() {
     { id: 'till', header: 'Till', hideBelow: 'lg', cell: (r) => tillLabel(r.device_id) },
     { id: 'cashier', header: 'Cashier', mobile: 'subtitle', cell: (r) => r.cashier_name || '-' },
     { id: 'method', header: 'Method', hideBelow: 'xl', cell: (r) => rowMethod(r) },
-    { id: 'status', header: 'Status', mobile: 'meta', cell: (r) => <OperationStatus status={r.status} section="transactions" /> },
-    { id: 'amount', header: 'Amount', align: 'right', mobile: 'value', cell: (r) => formatKobo(r.total_kobo) },
+    { id: 'status', header: 'Status', mobile: 'meta', cell: (r) => <span className="inline-flex flex-wrap items-center gap-1"><OperationStatus status={r.status} section="transactions" /><CreditTag row={r} /></span> },
+    { id: 'amount', header: 'Amount', align: 'right', mobile: 'value', cell: (r) => <TransactionAmount row={r} /> },
   ];
 
   const page = pagination(list.data?.nextCursor);

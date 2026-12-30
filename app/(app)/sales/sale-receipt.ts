@@ -1,6 +1,7 @@
 import type { Sale } from '@/types';
 import { formatDate, formatMoney } from '@/lib/format';
 import { saleBalance, saleItemsLabel, saleRef } from './sales-utils';
+import { formatNairaExact } from '@/lib/credit-status';
 import { isSplitSale } from '@/lib/sale-payments';
 
 const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -31,7 +32,8 @@ ${sale.lines ? sale.lines.map((l) => row(saleItemsLabel({ item: l.item }), forma
 ${sale.discount ? row('Discount', formatMoney(sale.discount)) : ''}
 </table><hr><table>
 ${row('Total', formatMoney(sale.amount), true)}
-${row('Paid', formatMoney(paid))}
+${row('Paid', sale.overpaid ? formatNairaExact(paid + sale.overpaid) : formatMoney(paid))}
+${sale.overpaid ? row('Over the total', formatNairaExact(sale.overpaid)) : ''}
 ${balance > 0 ? row('Balance due', formatMoney(balance), true) : ''}
 ${isSplitSale(sale) ? sale.payments!.map((p) => row(p.reference ? `${p.method} (${p.reference})` : p.method, formatMoney(p.amount))).join('') : sale.paymentType ? row('Method', sale.paymentType) : ''}
 </table>

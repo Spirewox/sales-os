@@ -286,6 +286,7 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
     deliveryAddress: s.delivery_address,
     paymentType: s.payment_type,
     payments: mapSalePayments(s.payments),
+    overpaid: s.overpaid,
     paymentMode,
     amountPaid: s.amount_paid,
     dueDate: s.due_date ? toDateStr(s.due_date) : undefined,

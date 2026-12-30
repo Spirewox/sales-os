@@ -2,13 +2,13 @@
 
 import { StatusBadge, type Tone } from '@/components/app';
 import { formatMoney } from '@/lib/format';
-import type { PosRow } from '@/lib/pos-rows';
+import { creditTag, type PosRow } from '@/lib/pos-rows';
 
 export type PosSection = 'transactions' | 'tills' | 'shifts' | 'reviews';
 export type PosTab = 'overview' | 'reconciliation' | PosSection;
 
 export type { PosRow } from '@/lib/pos-rows';
-export { rowMethod, rowReference } from '@/lib/pos-rows';
+export { creditTag, overpaidStateLabel, rowMethod, rowReference } from '@/lib/pos-rows';
 
 /** POS amounts arrive in kobo. */
 export const formatKobo = (value?: number | null) => (value == null ? '-' : formatMoney(value / 100));
@@ -41,6 +41,12 @@ export function OperationStatus({ status, section }: Readonly<{ status?: string;
   const match = list.find((s) => s.value === status);
   if (!status) return <StatusBadge tone="danger">Needs review</StatusBadge>;
   return <StatusBadge tone={match?.tone ?? 'neutral'}>{match?.label ?? status}</StatusBadge>;
+}
+
+/** Marks a credit sale, whole or part; nothing for a sale paid in full. */
+export function CreditTag({ row }: Readonly<{ row: Pick<PosRow, 'payment_mode'> }>) {
+  const label = creditTag(row);
+  return label ? <StatusBadge tone="warning">{label}</StatusBadge> : null;
 }
 
 export function TillStatus({ row }: Readonly<{ row: Pick<PosRow, 'revoked' | 'registered'> }>) {

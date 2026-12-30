@@ -1,5 +1,5 @@
 import { csvDate, type ExportColumn } from '@/lib/export';
-import { rowMethod, rowReference, type PosRow } from '@/lib/pos-rows';
+import { creditTag, rowMethod, rowReference, type PosRow } from '@/lib/pos-rows';
 
 /** The names the POS screens already resolve: location, till and status labels. */
 export type PosExportLabels = {
@@ -23,5 +23,9 @@ export function posTransactionExportColumns(l: PosExportLabels): ExportColumn<Po
     { header: 'Status', value: (r) => l.statusLabel(r.status) },
     // POS amounts arrive in kobo.
     { header: 'Amount', value: (r) => (r.total_kobo == null ? null : r.total_kobo / 100) },
+    { header: 'Amount paid', value: (r) => (r.paid_kobo == null ? null : r.paid_kobo / 100) },
+    { header: 'Overpaid', value: (r) => (r.paid_kobo == null ? null : (r.overpaid_kobo ?? 0) / 100) },
+    { header: 'Credit sale', value: (r) => (r.payment_mode ? creditTag(r) ?? 'No' : '') },
+    { header: 'Left on credit', value: (r) => (r.payment_mode ? (r.credit_kobo ?? 0) / 100 : null) },
   ];
 }

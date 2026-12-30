@@ -297,6 +297,8 @@ export interface ApiSale {
   payment_type?: string;
   /** Split payments: the parts of a till sale (naira). */
   payments?: import('../lib/sale-payments').ApiSalePayment[];
+  /** Till sales: what the customer sent over the total, in naira. Not in amount or amount_paid. */
+  overpaid?: number;
   payment_mode?: string;
   amount_paid?: number;
   due_date?: string;

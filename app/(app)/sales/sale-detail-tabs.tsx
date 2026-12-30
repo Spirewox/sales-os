@@ -21,6 +21,7 @@ import type { Hub } from '@/types';
 import { hubOptionLabel } from '@/lib/api-mappers';
 import { outletsOnly } from '@/lib/location-kinds';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
+import { formatNairaExact } from '@/lib/credit-status';
 import { PAYMENT_CHANNEL_LABEL, type SalePayment } from '@/lib/sale-payments';
 import { formatDateTime, formatMoney } from '@/lib/format';
 
@@ -154,6 +155,13 @@ function OverviewTab({
       </div>
 
       {sale.payments && sale.payments.length > 0 && <SalePaymentParts payments={sale.payments} />}
+
+      {!!sale.overpaid && (
+        <dl className="divide-y rounded-xl border px-4 py-2 text-sm">
+          <div className="flex justify-between gap-3 py-2 font-semibold"><dt>Customer paid</dt><dd className="tabular-nums">{formatNairaExact((sale.amountPaid ?? sale.amount) + sale.overpaid)}</dd></div>
+          <div className="flex justify-between gap-3 py-2"><dt>Over the total</dt><dd className="tabular-nums">{formatNairaExact(sale.overpaid)}</dd></div>
+        </dl>
+      )}
 
       <div className="rounded-xl border p-4">
         <div className="mb-2 flex items-center gap-2">

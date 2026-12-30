@@ -476,7 +476,17 @@ function posOperations(section: string, q: URLSearchParams) {
   if (section === 'tills') rows = tills;
   if (section === 'transactions') rows = pos.map((s, i) => {
     const till = tills.find((t) => t.hub === s.hub && t.label === `Till ${(i % 2) + 1}`);
+    // As the API works them out: every sixth card or transfer a little over, credit sales by their mode.
+    const refund = i % 17 === 4;
+    const credit = s.payment_mode === 'Full Credit' ? 'full_credit' : s.payment_mode === 'Partial Credit' ? 'partial_credit' : 'full_payment';
+    const counted = credit === 'full_payment' ? s.amount * 100 : credit === 'full_credit' ? 0 : Math.round(s.amount * 40);
+    const over = credit === 'full_payment' && i % 6 === 0 ? 33_335 : 0;
+    const paid = refund ? {} : {
+      payments: counted ? [{ method: s.payment_type ?? 'Cash', amount_kobo: counted, overpaid_kobo: over }] : [], paid_kobo: counted + over, overpaid_kobo: over,
+      ...(over ? { overpaid_state: i % 12 === 0 ? 'open' : 'kept' } : {}), payment_mode: credit, credit_kobo: s.amount * 100 - counted,
+    };
     return {
+      ...paid,
       _id: `txn_${s._id}`, hub: s.hub, client_sale_id: `POS-${String(s._id).replace('sale_', '').padStart(5, '0')}`, device_id: till?.device_id,
       cashier_id: s.agent, cashier_name: s.agent_name, kind: i % 17 === 4 ? 'refund' : 'sale', status: statusOf(i, s), total_kobo: s.amount * 100, createdAt: s.date,
       receipt: { lines: [{ name: s.item?.product_name ?? 'Item', qty: s.item?.quantity ?? 1, lineTotal: s.amount * 100 }], receiptPayment: { checkoutReference: `CHK-${s._id}`, provider: 'Moniepoint', actualMethod: s.payment_type ?? 'Cash' } },
