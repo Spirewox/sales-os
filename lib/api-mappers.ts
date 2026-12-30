@@ -302,6 +302,7 @@ export function mapSale(s: ApiSale, hubMap?: Record<string, string>): Sale {
     offline: (s as { offline?: boolean }).offline === true || undefined,
     recordedAt: (s as { recorded_at?: string }).recorded_at,
     syncedAt: (s as { synced_at?: string }).synced_at,
+    dateChanges: (s as { date_changes?: { from: string; to: string; by_name?: string; at: string }[] }).date_changes?.map((c) => ({ from: c.from, to: c.to, byName: c.by_name, at: c.at })),
     channel: s.channel as SalesChannel | undefined,
     deliveryStatus: s.delivery_status as DeliveryStatus | undefined,
     deliveryAddress: s.delivery_address,

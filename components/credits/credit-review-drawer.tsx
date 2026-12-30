@@ -21,6 +21,7 @@ function describe(a: ReviewAction | undefined) {
   if (a.kind === 'move_to_customer' && a.customerName) return `${a.label}: ${a.customerName}`;
   if (a.kind === 'correct_amount' && a.amount != null) return `${a.label}: ${fmtExact(a.amount)}`;
   if (a.kind === 'extend_due_date' && a.dueDate) return `${a.label}: ${formatDate(a.dueDate)}`;
+  if (a.kind === 'change_date' && a.saleDate) return `${a.label}: ${a.fromDate ? `${formatDate(a.fromDate)} to ` : ''}${formatDate(a.saleDate)}`;
   return a.label;
 }
 
@@ -51,6 +52,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
   const cancel = viaSale ? cancelBySale : cancelById;
   const [confirmApprove, setConfirmApprove] = useState(false);
   const [other, setOther] = useState(false);
+  const [noting, setNoting] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
 
@@ -85,7 +87,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         status={<StatusBadge tone={statusTone(review.status)}>{REVIEW_STATUS_LABEL[review.status]}</StatusBadge>}
         actions={open && review.canDecide ? (
           <>
-            <Button size="control" onClick={() => setConfirmApprove(true)}><Check aria-hidden /> Approve</Button>
+            <Button size="control" onClick={() => (review.advised.kind === 'other' && !review.system ? setNoting(true) : setConfirmApprove(true))}><Check aria-hidden /> Approve</Button>
             <Button size="control" variant="outline" onClick={() => setOther(true)}>Approve another action</Button>
             <Button size="control" variant="outline" onClick={() => setRejecting(true)}><X aria-hidden /> Reject</Button>
           </>
@@ -118,6 +120,11 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
           <section className="space-y-1" aria-labelledby="review-advised">
             <h3 id="review-advised" className="font-semibold">Advised action</h3>
             <p>{describe(review.advised)}</p>
+            {open && review.sameAmountOnDate && (
+              <p className="mt-2 rounded-md border border-warning/40 bg-warning/10 p-3">
+                {review.customerName} already has a sale for the same amount on {formatDate(review.advised.saleDate)}. If this is the same sale entered twice, do not move it: reject the flag or approve another action.
+              </p>
+            )}
           </section>
           {open && !review.canDecide && (
             <p className="rounded-md border bg-muted/40 p-3 text-muted-foreground">
@@ -161,6 +168,7 @@ function ReviewBody({ review, isLoading, isError, onClose, viaSale = false }: Re
         />
       )}
       {other && <OtherActionForm review={review} busy={decide.isPending} onClose={() => setOther(false)} onSubmit={(action, note) => run({ decision: 'approve', action, note }, () => setOther(false))} />}
+      {noting && <HandledForm review={review} busy={decide.isPending} onClose={() => setNoting(false)} onSubmit={(note) => run({ decision: 'approve', note }, () => setNoting(false))} />}
       {rejecting && <RejectForm review={review} busy={decide.isPending} onClose={() => setRejecting(false)} onSubmit={(note) => run({ decision: 'reject', note }, () => setRejecting(false))} />}
       {withdrawing && (
         <ConfirmDialog
@@ -196,11 +204,34 @@ function OtherActionForm({ review, busy, onClose, onSubmit }: Readonly<{ review:
       onSubmit={() => onSubmit(action, note.trim())}
       submitLabel="Approve and apply"
       submitting={busy}
-      disabledReason={actionProblem(action, review.customerId)}
+      disabledReason={actionProblem(action, review.customerId) ?? (action.kind === 'other' && !review.system && !note.trim() ? 'Say what was done' : null)}
     >
-      <ReviewActionFields idPrefix="review-other" label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} kinds={kinds} />
-      <FormField label="Note (optional)" htmlFor="review-other-note" hint="Why this action instead. The person who flagged it sees this.">
+      <ReviewActionFields idPrefix="review-other" label="Action to apply" value={action} onChange={setAction} currentCustomerId={review.customerId} flaggedAt={review.raisedAt} kinds={kinds} />
+      <FormField label={action.kind === 'other' && !review.system ? 'What was done' : 'Note (optional)'} htmlFor="review-other-note" required={action.kind === 'other' && !review.system} hint="The person who flagged it sees this.">
         <Textarea id="review-other-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
+      </FormField>
+    </FormSheet>
+  );
+}
+
+/** Approving "Other" changes nothing in SalesOS, so the reviewer says what they did about it. */
+function HandledForm({ review, busy, onClose, onSubmit }: Readonly<{ review: CreditReview; busy: boolean; onClose: () => void; onSubmit: (note: string) => void }>) {
+  const [note, setNote] = useState('');
+  return (
+    <FormSheet
+      title="Nothing will change in SalesOS"
+      description={`${review.customerName}: ${review.note}`}
+      onClose={onClose}
+      onSubmit={() => onSubmit(note.trim())}
+      submitLabel="Approve without changes"
+      submitting={busy}
+      disabledReason={note.trim() ? null : 'Say what was done'}
+    >
+      <p className="text-sm text-muted-foreground">
+        Approving this only closes the flag. To change the {review.kind === 'sale' ? 'sale' : 'sale or credit'}, go back and use Approve another action.
+      </p>
+      <FormField label="What was done" htmlFor="review-handled-note" required hint={`${review.raisedByName} sees this.`}>
+        <Textarea id="review-handled-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
       </FormField>
     </FormSheet>
   );

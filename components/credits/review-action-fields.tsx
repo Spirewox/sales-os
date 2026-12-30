@@ -6,16 +6,16 @@ import { Input } from '@/components/ui/input';
 import { FilterSelect } from '@/components/filter-select';
 import { SearchableCustomerSelect } from '@/components/searchable-customer-select';
 import { useCustomers } from '@/hooks/use-queries';
-import { REVIEW_ACTIONS, type ReviewActionInput, type ReviewActionKind } from '@/lib/credit-reviews';
+import { REVIEW_ACTIONS, saleDateRange, type ReviewActionInput, type ReviewActionKind } from '@/lib/credit-reviews';
 import type { Customer } from '@/types';
 import { NAIRA } from './credit-utils';
 
 /**
- * Pick an action and fill in what it needs: the right customer, the right amount or the new due date.
+ * Pick an action and fill in what it needs: the right customer, the right amount, the right sale date or the new due date.
  * Used when flagging (the advised action) and when a reviewer applies a different one.
  */
 export function ReviewActionFields({
-  idPrefix, label, value, onChange, currentCustomerId, minDueDate, kinds,
+  idPrefix, label, value, onChange, currentCustomerId, minDueDate, flaggedAt, kinds,
 }: Readonly<{
   idPrefix: string;
   label: string;
@@ -25,9 +25,12 @@ export function ReviewActionFields({
   currentCustomerId?: string;
   /** The current due date: a new one must be after it. */
   minDueDate?: string;
+  /** When the sale was flagged; its date can move up to 2 weeks before that. Leave out when flagging it now. */
+  flaggedAt?: string;
   /** Only these actions (a sale with no credit has no write-off or due date). Defaults to all. */
   kinds?: ReviewActionKind[];
 }>) {
+  const saleDates = saleDateRange(flaggedAt);
   const hint = REVIEW_ACTIONS.find((a) => a.value === value.kind)?.hint;
   return (
     <>
@@ -58,6 +61,11 @@ export function ReviewActionFields({
               placeholder="0.00"
             />
           </div>
+        </FormField>
+      )}
+      {value.kind === 'change_date' && (
+        <FormField label="Right sale date" htmlFor={`${idPrefix}-sale-date`} required>
+          <DateField id={`${idPrefix}-sale-date`} value={value.sale_date ?? ''} min={saleDates.min} max={saleDates.max} onChange={(sale_date) => onChange({ ...value, sale_date: sale_date || undefined })} />
         </FormField>
       )}
       {value.kind === 'extend_due_date' && (

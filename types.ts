@@ -491,6 +491,8 @@ export interface Sale {
   /** Offline sales: when the till recorded it, and when it reached the server. */
   recordedAt?: string;
   syncedAt?: string;
+  /** Each time a review moved the sale to another day, oldest first. */
+  dateChanges?: { from: string; to: string; byName?: string; at: string }[];
   channel?: SalesChannel;
   deliveryStatus?: DeliveryStatus;
   deliveryAddress?: string;

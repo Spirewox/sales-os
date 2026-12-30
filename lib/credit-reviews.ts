@@ -3,12 +3,14 @@
  * A sale with a credit is reviewed as its credit; a sale with no credit gets a sale review.
  */
 
+import { lagosDay } from './period';
+
 /** Why a person flags a credit or sale. */
-export type RaiseReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'disputed' | 'other';
+export type RaiseReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'wrong_date' | 'disputed' | 'other';
 /** Why the POS API flagged a sale a till made offline. Only the system raises these. */
 export type OfflineReason = 'offline_stock_shortfall' | 'offline_price_difference' | 'offline_cashier' | 'offline_approval' | 'offline_customer';
 export type ReviewReason = RaiseReason | OfflineReason;
-export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'write_off' | 'extend_due_date' | 'other';
+export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'change_date' | 'write_off' | 'extend_due_date' | 'other';
 export type ReviewStatus = 'open' | 'applying' | 'approved' | 'rejected' | 'cancelled';
 export type ReviewKind = 'credit' | 'sale';
 
@@ -16,6 +18,7 @@ export const REVIEW_REASONS: { value: RaiseReason; label: string }[] = [
   { value: 'wrong_customer', label: 'Wrong customer' },
   { value: 'not_a_sale', label: 'Sale should not exist' },
   { value: 'wrong_amount', label: 'Wrong amount' },
+  { value: 'wrong_date', label: 'Wrong date' },
   { value: 'disputed', label: 'Customer disputes it' },
   { value: 'other', label: 'Other' },
 ];
@@ -24,13 +27,14 @@ export const REVIEW_ACTIONS: { value: ReviewActionKind; label: string; hint: str
   { value: 'move_to_customer', label: 'Move the sale to another customer', hint: 'The sale, its credit and any payments move to the right customer.' },
   { value: 'void_sale', label: 'Void the sale', hint: 'For a sale that should not exist. Stock goes back and any credit is voided. A till sale can only be voided when nothing has been paid on it.' },
   { value: 'correct_amount', label: 'Correct the amount', hint: 'Sets the sale to the right amount; the credit follows.' },
+  { value: 'change_date', label: 'Change the sale date', hint: 'Moves the sale to the day it really happened, up to 2 weeks back. Payments and stock keep their own dates.' },
   { value: 'write_off', label: 'Write off the balance', hint: 'Clears what is still owed without a payment.' },
   { value: 'extend_due_date', label: 'Extend the due date', hint: 'Gives the customer more time.' },
-  { value: 'other', label: 'Other', hint: 'Handled outside SalesOS; describe it in the note.' },
+  { value: 'other', label: 'Other', hint: 'Nothing changes in SalesOS. Someone has to handle it themselves.' },
 ];
 
 /** What can be done about a sale with no credit: nothing is owed, so no write-off or due date. */
-export const SALE_REVIEW_ACTION_KINDS: ReviewActionKind[] = ['move_to_customer', 'void_sale', 'correct_amount', 'other'];
+export const SALE_REVIEW_ACTION_KINDS: ReviewActionKind[] = ['move_to_customer', 'void_sale', 'correct_amount', 'change_date', 'other'];
 
 /** The actions that apply to a review of this kind. */
 export const actionKindsFor = (kind: ReviewKind): ReviewActionKind[] =>
@@ -41,6 +45,7 @@ export const SUGGESTED_ACTION: Record<RaiseReason, ReviewActionKind> = {
   wrong_customer: 'move_to_customer',
   not_a_sale: 'void_sale',
   wrong_amount: 'correct_amount',
+  wrong_date: 'change_date',
   disputed: 'other',
   other: 'other',
 };
@@ -67,6 +72,9 @@ export type ReviewAction = {
   customerName?: string;
   amount?: number;
   dueDate?: string;
+  /** change_date: the day the sale should be on, and the day it was on (YYYY-MM-DD). */
+  saleDate?: string;
+  fromDate?: string;
 };
 
 export type CreditReview = {
@@ -98,17 +106,20 @@ export type CreditReview = {
   outcome?: string;
   canDecide: boolean;
   raisedByMe: boolean;
+  /** Changing the date: the customer already has a sale for the same amount on the new day. */
+  sameAmountOnDate: boolean;
 };
 
 /** What a person sends when flagging, or a reviewer when applying another action. */
-export type ReviewActionInput = { kind: ReviewActionKind; customer_id?: string; amount?: number; due_date?: string };
+export type ReviewActionInput = { kind: ReviewActionKind; customer_id?: string; amount?: number; due_date?: string; sale_date?: string };
 
-type ApiAction = { kind: ReviewActionKind; label?: string; customer_id?: string; customer_name?: string; amount?: number; due_date?: string };
+type ApiAction = { kind: ReviewActionKind; label?: string; customer_id?: string; customer_name?: string; amount?: number; due_date?: string; sale_date?: string; from_date?: string };
 export type ApiCreditReview = {
   id: string; kind?: ReviewKind; credit_id: string | null; sale_id: string; customer_id: string; customer_name: string; amount_owed: number; sale_amount?: number;
   reason: ReviewReason; reason_label?: string; note: string; advised: ApiAction; status: ReviewStatus;
   raised_by_name: string; raised_at: string; decided_by_name?: string; decided_at?: string; decision_note?: string;
   applied?: ApiAction; outcome?: string; can_decide?: boolean; raised_by_me?: boolean;
+  same_amount_on_date?: boolean;
   system?: boolean; offline_checks?: { reason: OfflineReason; label?: string; summary: string; items?: { label: string; till: string; server: string }[] }[];
 };
 
@@ -123,6 +134,8 @@ function mapAction(a: ApiAction | undefined): ReviewAction | undefined {
     customerName: a.customer_name,
     amount: a.amount,
     dueDate: a.due_date ? String(a.due_date).slice(0, 10) : undefined,
+    saleDate: a.sale_date,
+    fromDate: a.from_date,
   };
 }
 
@@ -152,6 +165,7 @@ export function mapCreditReview(r: ApiCreditReview): CreditReview {
     outcome: r.outcome,
     canDecide: !!r.can_decide,
     raisedByMe: !!r.raised_by_me,
+    sameAmountOnDate: !!r.same_amount_on_date,
   };
 }
 
@@ -163,7 +177,14 @@ export function actionProblem(a: ReviewActionInput, currentCustomerId?: string):
   }
   if (a.kind === 'correct_amount' && !(Number(a.amount) > 0)) return 'Enter the right amount';
   if (a.kind === 'extend_due_date' && !a.due_date) return 'Choose the new due date';
+  if (a.kind === 'change_date' && !a.sale_date) return 'Choose the right sale date';
   return null;
+}
+
+/** The days a sale can be moved to: up to 2 weeks before it was flagged (today, when flagging it now), and never after today. */
+export function saleDateRange(flaggedAt?: string, now: Date = new Date()): { min: string; max: string } {
+  const flagged = flaggedAt ? new Date(flaggedAt) : now;
+  return { min: lagosDay(new Date(flagged.getTime() - 14 * 86_400_000)), max: lagosDay(now) };
 }
 
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {

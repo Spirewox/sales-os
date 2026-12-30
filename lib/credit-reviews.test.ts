@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mapCreditReview, reasonLabel, REVIEW_REASONS, type ApiCreditReview } from './credit-reviews';
+import { actionKindsFor, actionProblem, mapCreditReview, reasonLabel, REVIEW_REASONS, saleDateRange, SUGGESTED_ACTION, type ApiCreditReview } from './credit-reviews';
 
 const base: ApiCreditReview = {
   id: 'r1', kind: 'sale', credit_id: null, sale_id: 's1', customer_id: 'c1', customer_name: 'Walk-in customer', amount_owed: 0, sale_amount: 4000,
@@ -32,5 +32,26 @@ describe('offline sale reviews (offline mode phase 3)', () => {
     assert.equal(review.reasonLabel, 'Wrong amount');
     assert.equal(REVIEW_REASONS.some((r) => r.value.startsWith('offline_')), false);
     assert.equal(reasonLabel('offline_cashier'), 'Offline sale: cashier not allowed');
+  });
+});
+
+describe('changing a sale date', () => {
+  it('is suggested for a wrong date, with or without a credit, and needs a day', () => {
+    assert.equal(SUGGESTED_ACTION.wrong_date, 'change_date');
+    assert.ok(actionKindsFor('sale').includes('change_date'));
+    assert.ok(actionKindsFor('credit').includes('change_date'));
+    assert.equal(actionProblem({ kind: 'change_date' }), 'Choose the right sale date');
+    assert.equal(actionProblem({ kind: 'change_date', sale_date: '2026-12-24' }), null);
+  });
+
+  it('offers 2 weeks before the flag up to today, in Lagos days', () => {
+    const now = new Date('2026-12-30T23:30:00Z');
+    assert.deepEqual(saleDateRange(undefined, now), { min: '2026-12-17', max: '2026-12-31' });
+    assert.deepEqual(saleDateRange('2026-12-29T16:02:00Z', now), { min: '2026-12-15', max: '2026-12-31' });
+  });
+
+  it('maps both days and the same-amount warning', () => {
+    const review = mapCreditReview({ ...base, reason: 'wrong_date', advised: { kind: 'change_date', sale_date: '2026-12-24', from_date: '2026-12-25' }, same_amount_on_date: true });
+    assert.deepEqual([review.advised.label, review.advised.fromDate, review.advised.saleDate, review.sameAmountOnDate], ['Change the sale date', '2026-12-25', '2026-12-24', true]);
   });
 });

@@ -151,12 +151,20 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
           </p>
         )}
 
+        {!!sale.dateChanges?.length && (
+          <ul className="space-y-1 rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+            {sale.dateChanges.map((c) => (
+              <li key={c.at}>Date changed from {formatDate(c.from)} to {formatDate(c.to)}{c.byName ? `, approved by ${c.byName}` : ''} on {formatDate(c.at)}.</li>
+            ))}
+          </ul>
+        )}
+
         {underReview && review && (
           <section aria-labelledby="sale-review-title" className="space-y-2 rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
             <h3 id="sale-review-title" className="font-semibold">Flagged for review</h3>
             {review.offlineChecks.length ? <OfflineChecks checks={review.offlineChecks} /> : <p><span className="font-medium">{review.reasonLabel}.</span> {review.note}</p>}
             <p className="text-muted-foreground">
-              Advised: {review.advised.label}{review.advised.customerName ? `: ${review.advised.customerName}` : ''}. Raised by {review.raisedByName} on {formatDate(review.raisedAt)}.
+              Advised: {review.advised.label}{review.advised.customerName ? `: ${review.advised.customerName}` : ''}{review.advised.saleDate ? `: ${formatDate(review.advised.saleDate)}` : ''}. Raised by {review.raisedByName} on {formatDate(review.raisedAt)}.
               {' '}This sale cannot be edited or voided until a reviewer decides.
             </p>
             {(review.canDecide || review.raisedByMe) && (
