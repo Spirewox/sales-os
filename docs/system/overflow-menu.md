@@ -11,7 +11,7 @@ Foundation: `@base-ui/react` Menu, wrapped in `components/app/overflow-menu.tsx`
 |---|---|
 | `Menu.Root`, `Menu.Trigger`, `Menu.Portal`, `Menu.Positioner`, `Menu.Popup`, `Menu.Item`, `Menu.Separator`: open state, keyboard model, typeahead, focus return, ARIA wiring | One prop, `items: OverflowItem[]`, instead of composed parts, so every `⋯` in the app looks and orders the same |
 | `Menu.Item` `render` prop | Items with `href` render Next `Link` for in-app paths and `a` with `target="_blank"` and `rel="noopener noreferrer"` when `external` is set or the path does not start with `/` |
-| `Menu.Positioner` placement | Fixed `align="end"` and `sideOffset={4}`, so the popup lines up with the trigger's right edge |
+| `Menu.Positioner` placement | `align` of `end` (the default, the trigger's right edge) or `start` (its left edge, for a trigger at the left of its container), and a fixed `sideOffset={4}` |
 | Nothing for empty menus | Items with `hidden` drop out, and the component returns null when none are left |
 | Nothing for item order | Destructive items move last, after a `Menu.Separator`, in `text-destructive` |
 | Nothing for trigger size | `size` of `default` (36px) or `sm` (32px), and `label` (default "More actions") as the trigger's `aria-label` and `title` |
@@ -86,6 +86,7 @@ Real uses, 26 call sites, plus one in `hooks/use-export.ts` that every list expo
 gen-docs writes the table from the props type and `OverflowItem`.
 - `items` is the whole menu. Order inside each group is the array order; destructive items always follow the rest.
 - `label` defaults to "More actions" and becomes the trigger's `aria-label` and `title`.
+- `align` defaults to `end`. Use `start` when the trigger sits at the left of a drawer, as the customer profile's Export does, so the popup stays inside it.
 - `size` is `default` or `sm`.
 - `trigger` swaps the `⋯` for a worded button (see Variants). Leave it out for row, drawer and header menus.
 - `className` lands on the trigger. One call site uses it to shrink the trigger to 24px with no border.

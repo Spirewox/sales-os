@@ -18,6 +18,7 @@ import { CustomerOverviewTab } from './customer-overview-tab';
 import { CustomerPurchasesTab } from './customer-purchases-tab';
 import { CustomerCreditTab } from './customer-credit-tab';
 import { CustomerInteractionsTab } from './customer-interactions-tab';
+import { CustomerExportMenu } from './customer-export-menu';
 import { CustomerBadges, creditGrade } from './customer-grades';
 
 // Kept for existing imports (engagement, older call sites).
@@ -120,6 +121,7 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
             {canSell && <Link href={recordSaleHref(customer.id)} className={ACTION}><ShoppingCart aria-hidden /> Record sale</Link>}
             {canPay && outstanding > 0 && <Link href={creditHref(customer.id)} className={ACTION}><CreditCard aria-hidden /> Record payment</Link>}
             {canLog && <Link href={logFeedbackHref(customer.id)} className={ACTION}><MessageSquare aria-hidden /> Log interaction</Link>}
+            <CustomerExportMenu customer={customer} credits={allCredits} hasSales={customerSales.length > 0} loading={salesLoading || creditsLoading} scoped={atYours !== ''} />
           </>
         }
         overflow={

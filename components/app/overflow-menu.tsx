@@ -26,10 +26,12 @@ export type OverflowItem = {
 export type OverflowTrigger = { text: string; icon?: ReactNode; disabled?: boolean };
 
 /** The `⋯` menu for secondary and destructive actions (Import, Export, Void, Delete). */
-export function OverflowMenu({ items, label = 'More actions', className, size = 'default', trigger }: Readonly<{
+export function OverflowMenu({ items, label = 'More actions', className, size = 'default', trigger, align = 'end' }: Readonly<{
   items: OverflowItem[]; label?: string; className?: string; size?: 'default' | 'sm';
   /** Show a worded outline button, such as "Export", instead of `⋯`. `label` stays its accessible name. */
   trigger?: OverflowTrigger;
+  /** The trigger edge the menu lines up with. `start` for a trigger at the left of its container. */
+  align?: 'start' | 'end';
 }>) {
   const visible = items.filter((i) => !i.hidden);
   if (visible.length === 0) return null;
@@ -52,7 +54,7 @@ export function OverflowMenu({ items, label = 'More actions', className, size = 
         {trigger ? <>{trigger.icon}{trigger.text}</> : <MoreHorizontal size={16} aria-hidden />}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={4} className="z-50">
+        <Menu.Positioner align={align} sideOffset={4} className="z-50">
           <Menu.Popup className="min-w-44 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none">
             {normal.map((item) => <Item key={item.label} item={item} />)}
             {normal.length > 0 && danger.length > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
