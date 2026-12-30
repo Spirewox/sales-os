@@ -18,6 +18,8 @@ import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app'
 import { Input } from '@/components/ui/input';
 import { SegmentChips } from './customer-segments';
 import { ContactsEditor } from './contacts-editor';
+import { OtherPhonesEditor } from './other-phones-editor';
+import { otherPhonesForApi, otherPhonesProblem } from '@/lib/other-phones';
 import {
   contactsOf, contactsToIndividual, otherContacts, primaryContact, toApiContacts, validateContacts, validateOtherContacts, withPerson, type CustomerContact,
 } from '@/lib/customer-contacts';
@@ -133,9 +135,12 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
   const [contactsTouched, setContactsTouched] = useState(false);
   const { data: fresh } = useCustomer(isEdit ? customer.id : null);
   const [syncedFrom, setSyncedFrom] = useState<Customer | null>(null);
-  if (fresh && fresh !== syncedFrom && !contactsTouched) {
+  const [otherPhones, setOtherPhones] = useState<string[]>(customer?.otherPhones ?? []);
+  const [phonesTouched, setPhonesTouched] = useState(false);
+  if (fresh && fresh !== syncedFrom) {
     setSyncedFrom(fresh);
-    setContacts(contactsOf(fresh));
+    if (!contactsTouched) setContacts(contactsOf(fresh));
+    if (!phonesTouched) setOtherPhones(fresh.otherPhones ?? []);
   }
   const editContacts = (next: CustomerContact[]) => { setContactsTouched(true); setContacts(next); };
   const primary = primaryContact(contacts);
@@ -143,6 +148,7 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
   const person = { name: form.name ?? '', phone: form.phone === 'N/A' ? '' : form.phone ?? '', email: form.email };
   // Older businesses saved without a phone stay editable, as older individuals do.
   const contactsProblem = isB2b ? validateContacts(contacts, { legacyMayLackPhone: isEdit }) : validateOtherContacts(others, person.phone);
+  const phonesProblem = isB2b ? null : otherPhonesProblem(otherPhones, person.phone);
   // Switching type keeps everyone: the individual becomes the business's primary contact, and back.
   const changeType = (type: CustomerType) => {
     if (type === CustomerType.B2B && !isB2b) editContacts(withPerson(contacts, person));
@@ -162,6 +168,8 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
     : {
       customer_name: form.name ?? '',
       customer_phone: customerPhoneForApi(form.phone),
+      // Left out when there were none and still are; an empty list clears the saved ones.
+      ...(otherPhones.length || phonesTouched ? { other_phones: otherPhonesForApi(otherPhones) } : {}),
       customer_email: customerEmailForApi(form.email) ?? '',
       // The individual first, as primary, then their other contacts. With none, an empty list clears any saved.
       ...(others.length
@@ -179,7 +187,7 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
       ? 'Enter a name'
       : !isEdit && isPlaceholderPhone(form.phone)
         ? 'Enter a phone number'
-        : null;
+        : phonesProblem;
 
   const profilePayload = () => ({
     business_category: isB2b ? optionalStringForApi(form.businessCategory) : undefined,
@@ -195,7 +203,7 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
 
   const handleCreate = () => {
     if (isB2b && !form.companyName?.trim()) { toast.error('Company name is required for B2B customers.'); return; }
-    if (contactsProblem) { toast.error(contactsProblem); return; }
+    if (contactsProblem || phonesProblem) { toast.error(contactsProblem ?? phonesProblem); return; }
     if (!isB2b && !form.name?.trim()) { toast.error('Please enter a name.'); return; }
     const email = customerEmailForApi(isB2b ? primary?.email : form.email);
     if (email) {
@@ -225,7 +233,7 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
   const handleUpdate = () => {
     if (!customer) return;
     if (isB2b && !form.companyName?.trim()) { toast.error('Company name is required for B2B customers.'); return; }
-    if (contactsProblem) { toast.error(contactsProblem); return; }
+    if (contactsProblem || phonesProblem) { toast.error(contactsProblem ?? phonesProblem); return; }
     if (!isB2b && !form.name?.trim()) { toast.error('Name is required.'); return; }
     const hub = activeHubs.find((h) => h.name === hubValue);
     updateCustomer.mutate({
@@ -265,6 +273,7 @@ export function CustomerFormSheet({ customer, onClose, onSaved, existingCustomer
             <FormField label="Phone" htmlFor={`${id}-phone`} required={!isEdit}>
               <input id={`${id}-phone`} type="tel" inputMode="tel" autoComplete="off" value={form.phone === 'N/A' ? '' : form.phone || ''} onChange={(e) => patch({ phone: e.target.value })} placeholder="e.g. 0803 123 4567" className={fieldClass} />
             </FormField>
+            <OtherPhonesEditor phones={otherPhones} onChange={(next) => { setPhonesTouched(true); setOtherPhones(next); }} idPrefix={id} />
           </>
         )}
         <FormField label="Type" htmlFor={`${id}-type`}>

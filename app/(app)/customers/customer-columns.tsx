@@ -62,6 +62,7 @@ export function customerColumns(
       cell: (c) => (
         <span className="flex min-w-0 flex-col">
           {hasPhone(c.phone) ? <span className="whitespace-nowrap tabular-nums">{c.phone}</span> : <span className="text-muted-foreground">-</span>}
+          {!!c.otherPhones?.length && <span className="text-xs whitespace-nowrap text-muted-foreground" title={c.otherPhones.join(', ')}>+{c.otherPhones.length} more</span>}
           {c.email && <span className="max-w-32 truncate text-xs text-muted-foreground max-md:hidden" title={c.email}>{c.email}</span>}
         </span>
       ),

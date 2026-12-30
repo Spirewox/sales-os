@@ -69,6 +69,9 @@ export function CustomerOverviewTab({ customer, segments, analytics, trend }: Re
         <h3 className={sectionTitle}>Contact</h3>
         <dl className="divide-y">
           <Row label="Phone">{hasPhone(customer.phone) ? <><span className="truncate tabular-nums">{customer.phone}</span><CopyButton value={customer.phone} label="phone" /></> : '-'}</Row>
+          {customer.otherPhones?.map((phone) => (
+            <Row key={phone} label="Other phone"><span className="truncate tabular-nums">{phone}</span><CopyButton value={phone} label={`other phone ${phone}`} /></Row>
+          ))}
           <Row label="Email">{customer.email ? <><span className="truncate">{customer.email}</span><CopyButton value={customer.email} label="email" /></> : '-'}</Row>
           <Row label="Hub">{customer.location || '-'}</Row>
           <Row label="Type">{customerTypeLabel(customer.type)}</Row>
