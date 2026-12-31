@@ -16,6 +16,7 @@ import { prioritizeCustomerSegments } from './customer-segments';
 import { CustomerFormSheet, customerTypeLabel } from './customer-form';
 import { CustomerOverviewTab } from './customer-overview-tab';
 import { CustomerPurchasesTab } from './customer-purchases-tab';
+import { splitArchived } from '@/lib/credit-mappers';
 import { CustomerCreditTab } from './customer-credit-tab';
 import { CustomerInteractionsTab } from './customer-interactions-tab';
 import { CustomerExportMenu } from './customer-export-menu';
@@ -84,7 +85,8 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
   const split = useMemo(() => buildPaymentSplit(customerSales), [customerSales]);
 
   // Cleared items come back from the API too; only open balances belong here.
-  const credits = allCredits.filter((c) => c.amountOwed > 0);
+  const { working, archivedTotal } = splitArchived(allCredits);
+  const credits = working.filter((c) => c.amountOwed > 0);
   const outstanding = credits.reduce((sum, c) => sum + c.amountOwed, 0);
   const overdue = credits.some((c) => c.status === 'Overdue');
   const customerFeedback = feedback.filter((f) => f.customerId === customer.id || f.customerName === customer.name);
@@ -145,7 +147,7 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
             <CustomerPurchasesTab sales={customerSales} analytics={analytics} topProducts={topProducts} loading={salesLoading} recordSaleHref={canSell ? recordSaleHref(customer.id) : undefined} />
           )}
           {tab === 'credit' && (
-            <CustomerCreditTab grade={creditGrade(allCredits)} credits={credits} outstanding={outstanding} overdue={overdue} split={split} creditLink={creditHref(customer.id)} canRecordPayment={canPay} loading={creditsLoading} />
+            <CustomerCreditTab grade={creditGrade(allCredits)} credits={credits} archivedTotal={archivedTotal} outstanding={outstanding} overdue={overdue} split={split} creditLink={creditHref(customer.id)} canRecordPayment={canPay} loading={creditsLoading} />
           )}
           {tab === 'interactions' && (
             <CustomerInteractionsTab feedback={customerFeedback} enquiries={customerEnquiries} compensations={customerCompensations} logHref={canLog ? logFeedbackHref(customer.id) : undefined} />

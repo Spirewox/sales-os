@@ -39,13 +39,15 @@ type Args = {
   hubScope: HubScopeFilter;
   hubs: Hub[];
   creditSummary: CreditCustomerSummary[];
+  /** Customers with archived credit, for the warning on a credit sale. */
+  archivedCredit: CreditCustomerSummary[];
   /** Loaded sales, for the selected customer's last purchase and average order. */
   sales: Sale[];
   onSaved: () => void;
 };
 
 /** State, validation and submit for Record sale (one item line: the create API takes a single `item`). */
-export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSummary, sales, onSaved }: Args) {
+export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSummary, archivedCredit, sales, onSaved }: Args) {
   const createSale = useCreateSale();
   // Manual sale location is an Outlet-only picker: a Kitchen sells through its Kitchen jobs.
   const activeHubs = outletsOnly(hubs.filter((h) => h.isActive));
@@ -170,6 +172,8 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
   const customerCredit = credit && credit.totalOutstanding > 0
     ? { text: creditWarningText(credit), overdue: credit.overdueCount > 0, outstanding: credit.totalOutstanding }
     : null;
+
+  const archivedOwed = archivedCredit.find((c) => c.customerId === customerId)?.totalOutstanding ?? 0;
 
   const selectedCustomer = (() => {
     const c = customers.find((cu) => cu.id === customerId);
@@ -323,7 +327,7 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
 
   return {
     newSale, setNewSale, touched, setTouched, validationErrors, firstError,
-    customerId, setCustomerId, customers, customersFetching, setCustomerSearch, selectedCustomer, customerCredit,
+    customerId, setCustomerId, customers, customersFetching, setCustomerSearch, selectedCustomer, customerCredit, archivedOwed,
     selectedHub, setHub, activeHubs: outletChoices,
     inventory, selectedProductId, handleProductChange, selectedInventoryItem, isMealSale, isCartonProduct, isVolumeProduct,
     listUnitPriceForSale, quantity, handleQuantityChange, saleUnit, handleSaleUnitChange, saleWeightKg, handleSaleWeightChange,

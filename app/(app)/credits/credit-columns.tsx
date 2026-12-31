@@ -4,7 +4,7 @@ import { REVIEW_STATUS_LABEL, type CreditReview } from '@/lib/credit-reviews';
 import type { CreditCustomerSummary } from '@/types/credits';
 import { daysLate, daysUntil, fmt, formatDate, lateLabel } from '@/components/credits/credit-utils';
 
-export type CreditFilter = 'overdue' | 'week' | 'flagged';
+export type CreditFilter = 'overdue' | 'week' | 'flagged' | 'archived';
 
 /** Customers with something due in the next 7 days (not yet overdue). */
 export function isDueThisWeek(row: CreditCustomerSummary): boolean {
@@ -104,6 +104,16 @@ export const creditColumns: Column<CreditCustomerSummary>[] = [
     cell: (r) => (r.lastPaymentDate ? formatDate(r.lastPaymentDate) : <span className="text-muted-foreground">None</span>),
   },
 ];
+
+/** Archived credits: the same rows, but the amount is not part of what is outstanding, so nothing reads as overdue. */
+export const archivedColumns: Column<CreditCustomerSummary>[] = creditColumns
+  .filter((c) => c.id !== 'overdue')
+  .map((c) => {
+    if (c.id === 'outstanding') return { ...c, header: 'Archived', cell: (r) => <span className="font-semibold">{fmt(r.totalOutstanding)}</span> };
+    if (c.id === 'open') return { ...c, header: 'Items' };
+    if (c.id === 'oldest') return { ...c, cell: (r) => (r.oldestDueDate ? formatDate(r.oldestDueDate) : <span className="text-muted-foreground">-</span>) };
+    return c;
+  });
 
 /** Flagged credits waiting for a reviewer. */
 export const reviewColumns: Column<CreditReview>[] = [

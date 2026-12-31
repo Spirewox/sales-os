@@ -2296,7 +2296,7 @@ export function useSaleCredits() {
   });
 }
 
-export function useCreditSummary(filters?: { search?: string; flagged?: boolean; hub_id?: string }, options?: { enabled?: boolean }) {
+export function useCreditSummary(filters?: { search?: string; flagged?: boolean; hub_id?: string; /** The archived credits instead of the working ones. */ archived?: boolean }, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['creditSummary', filters],
     enabled: options?.enabled ?? true,
@@ -2305,6 +2305,7 @@ export function useCreditSummary(filters?: { search?: string; flagged?: boolean;
       const params = new URLSearchParams();
       if (filters?.search) params.set('search', filters.search);
       if (filters?.flagged) params.set('flagged', 'true');
+      if (filters?.archived) params.set('archived', 'true');
       if (filters?.hub_id) params.set('hub_id', filters.hub_id);
       const qs = params.toString();
       const path = qs ? `credits/summary?${qs}` : 'credits/summary';
@@ -2451,6 +2452,22 @@ export function useWriteOffCredit() {
       return mapCreditRecord(res.data);
     },
     onSuccess: () => invalidateCredits(qc),
+  });
+}
+
+/** Put an archived credit back into the figures, with its original due date. */
+export function useRestoreCredit() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (creditId: string) => {
+      requireApi();
+      const res = await axiosPost(`credits/${creditId}/restore`, {}, true) as ApiListResponse<ApiCreditRecord>;
+      return mapCreditRecord(res.data);
+    },
+    onSuccess: () => {
+      invalidateCredits(qc);
+      for (const key of ['dashboardMetrics', 'analyticsOverview']) void qc.invalidateQueries({ queryKey: [key] });
+    },
   });
 }
 

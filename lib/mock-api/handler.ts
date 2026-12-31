@@ -267,7 +267,7 @@ function engagement(q: URLSearchParams) {
 
 // ── credits ─────────────────────────────────────────────────────────────────
 function creditSummary(q: URLSearchParams) {
-  const open = db.credits.filter((c) => c.status !== 'Clear' && c.status !== 'Voided');
+  const open = db.credits.filter((c) => c.status !== 'Clear' && c.status !== 'Voided' && !!c.archived_at === (q.get('archived') === 'true'));
   const weekEnd = NOW.getTime() + 7 * DAY;
   const rows = groupBy(open, (c) => c.customer_id).map(([customer_id, list]) => {
     const cust = db.customers.find((c) => c._id === customer_id);

@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { MessageCircle, Receipt, User, Wallet } from 'lucide-react';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useCustomer, useCustomerCredits, useFlagCredit, useWriteOffCredit } from '@/hooks/use-queries';
+import { useCustomer, useCustomerCredits, useFlagCredit, useRestoreCredit, useWriteOffCredit } from '@/hooks/use-queries';
 import type { CreditCustomerSummary, SaleCreditRecord } from '@/types/credits';
 import { ConfirmDialog, EmptyState, EntityDrawer, OverflowMenu, StatusBadge } from '@/components/app';
 import { CreditSheetSkeleton } from '@/components/ui/loading-skeletons';
+import { splitArchived } from '@/lib/credit-mappers';
 import { CreditItemCard } from './credit-item-card';
 import { ExtendDueDateForm, GeneralRepaymentForm, RecordPaymentForm, type CreditOutlet } from './credit-forms';
 import { CreditReviewDrawer } from './credit-review-drawer';
@@ -50,19 +51,24 @@ function CreditSheetBody({ customerId, summary, outlet, onShowAllOutlets, onClos
   const { data: customer } = useCustomer(customerId);
   const flagCredit = useFlagCredit();
   const writeOffCredit = useWriteOffCredit();
+  const restoreCredit = useRestoreCredit();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [paymentCredit, setPaymentCredit] = useState<SaleCreditRecord | null>(null);
   const [extendCredit, setExtendCredit] = useState<SaleCreditRecord | null>(null);
   const [showGeneralPayment, setShowGeneralPayment] = useState(false);
   const [writeOffTarget, setWriteOffTarget] = useState<SaleCreditRecord | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<SaleCreditRecord | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<SaleCreditRecord | null>(null);
   const [flagTarget, setFlagTarget] = useState<SaleCreditRecord | null>(null);
   const [reviewId, setReviewId] = useState<string | null>(null);
 
-  const openItems = useMemo(
-    () => credits.filter(isOpenCredit).sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-    [credits],
-  );
+  // Archived items are still owed, but are in no total here except their own.
+  const { openItems, archivedItems, archivedTotal } = useMemo(() => {
+    const byDue = (a: SaleCreditRecord, b: SaleCreditRecord) => a.dueDate.localeCompare(b.dueDate);
+    const split = splitArchived(credits);
+    return { openItems: split.working.sort(byDue), archivedItems: split.archived.sort(byDue), archivedTotal: split.archivedTotal };
+  }, [credits]);
   const clearedItems = credits.filter((c) => !isOpenCredit(c));
 
   const loaded = !isLoading;
@@ -108,9 +114,21 @@ function CreditSheetBody({ customerId, summary, outlet, onShowAllOutlets, onClos
     }
   };
 
+  const handleRestore = async () => {
+    if (!restoreTarget) return;
+    try {
+      await restoreCredit.mutateAsync(restoreTarget.id);
+      toast.success(`${fmtExact(restoreTarget.amountOwed)} restored. It counts as outstanding again.`);
+      setRestoreTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not restore this credit.');
+    }
+  };
+
   const status =
     overdueCount > 0 ? <StatusBadge tone="danger">{overdueCount} overdue</StatusBadge>
     : totalOutstanding > 0 ? <StatusBadge tone="warning">Pending</StatusBadge>
+    : archivedItems.length > 0 ? <StatusBadge tone="neutral">Archived</StatusBadge>
     : loaded ? <StatusBadge tone="good">Clear</StatusBadge>
     : null;
 
@@ -198,9 +216,37 @@ function CreditSheetBody({ customerId, summary, outlet, onShowAllOutlets, onClos
                       onRecordPayment={() => setPaymentCredit(credit)}
                       onExtend={() => setExtendCredit(credit)}
                       onFlag={() => handleFlag(credit)}
+                      onArchive={() => setArchiveTarget(credit)}
                       flagging={flagCredit.isPending}
                       onWriteOff={() => setWriteOffTarget(credit)}
                       canFlag={can('credits.view')}
+                      onViewReview={credit.reviewId ? () => setReviewId(credit.reviewId ?? null) : undefined}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {archivedItems.length > 0 && (
+              <section className="space-y-3" aria-labelledby="archived-credits-heading">
+                <div>
+                  <h3 id="archived-credits-heading" className="text-sm font-semibold">
+                    Archived <span className="font-normal text-muted-foreground">({archivedItems.length}, {fmtExact(archivedTotal)})</span>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">Still owed, but not counted as outstanding or overdue.</p>
+                </div>
+                <ul className="space-y-3">
+                  {archivedItems.map((credit) => (
+                    <CreditItemCard
+                      key={credit.id}
+                      credit={credit}
+                      expanded={expandedId === credit.id}
+                      onToggle={() => setExpandedId(expandedId === credit.id ? null : credit.id)}
+                      canRecordPayment={false}
+                      canExtend={false}
+                      onRecordPayment={() => {}}
+                      onExtend={() => {}}
+                      onFlag={() => {}}
+                      onRestore={can('credits.review_flags') ? () => setRestoreTarget(credit) : undefined}
                       onViewReview={credit.reviewId ? () => setReviewId(credit.reviewId ?? null) : undefined}
                     />
                   ))}
@@ -236,6 +282,18 @@ function CreditSheetBody({ customerId, summary, outlet, onShowAllOutlets, onClos
       {/* Forms sit above the drawer and are non-dismissible (Escape and backdrop do nothing). */}
       {paymentCredit && <RecordPaymentForm credit={paymentCredit} onClose={() => setPaymentCredit(null)} />}
       {flagTarget && <FlagCreditForm credit={flagTarget} onClose={() => setFlagTarget(null)} />}
+      {archiveTarget && <FlagCreditForm archive credit={archiveTarget} onClose={() => setArchiveTarget(null)} />}
+      {restoreTarget && (
+        <ConfirmDialog
+          title={`Restore ${fmtExact(restoreTarget.amountOwed)}?`}
+          message={`${creditProductLabel(restoreTarget)} counts as outstanding again and can take payments. It keeps its due date, ${formatDate(restoreTarget.dueDate)}${restoreTarget.status === 'Overdue' ? ', so it comes back overdue' : ''}.`}
+          confirmLabel="Restore credit"
+          tone="default"
+          busy={restoreCredit.isPending}
+          onCancel={() => setRestoreTarget(null)}
+          onConfirm={handleRestore}
+        />
+      )}
       <CreditReviewDrawer reviewId={reviewId} onClose={() => setReviewId(null)} />
       {extendCredit && <ExtendDueDateForm credit={extendCredit} onClose={() => setExtendCredit(null)} />}
       {writeOffTarget && (

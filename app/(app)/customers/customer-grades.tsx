@@ -14,12 +14,12 @@ export function loyaltyTier(c: Pick<Customer, 'totalOrders' | 'totalSpent'>): 'G
 }
 
 /**
- * Credit grade from the customer's credit records: none on record = N/A, any overdue = F, otherwise B.
+ * Credit grade from the customer's credit records: none on record = N/A, any overdue or archived (given up on for now) = F, otherwise B.
  * Same rule as the old drawer. The list never had the records, so it always showed N/A there.
  */
 export function creditGrade(credits: SaleCreditRecord[]): 'N/A' | 'F' | 'B' {
   if (credits.length === 0) return 'N/A';
-  if (credits.some((c) => c.status === 'Overdue')) return 'F';
+  if (credits.some((c) => c.status === 'Overdue' || (c.archived && c.status === 'Pending'))) return 'F';
   return 'B';
 }
 

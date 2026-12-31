@@ -77,6 +77,9 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
     flagged: row.flagged,
     flagReason: row.flag_reason,
     reviewId: row.review_id ?? null,
+    archived: row.archived_at
+      ? { on: toDateStr(row.archived_at), byName: row.archived_by_name || undefined, reason: row.archive_reason || undefined }
+      : null,
     payments: (row.payments ?? []).map((p) => ({
       id: p.id,
       date: toDateStr(p.date),
@@ -96,6 +99,13 @@ export function mapCreditRecord(row: ApiCreditRecord): SaleCreditRecord {
       reason: e.reason,
     })),
   };
+}
+
+/** Open credits split into the ones being collected, which every figure counts, and the archived ones. */
+export function splitArchived(credits: SaleCreditRecord[]): { working: SaleCreditRecord[]; archived: SaleCreditRecord[]; archivedTotal: number } {
+  const open = credits.filter((c) => c.status !== 'Clear' && c.status !== 'Voided');
+  const archived = open.filter((c) => c.archived);
+  return { working: open.filter((c) => !c.archived), archived, archivedTotal: toKobo(archived.reduce((s, c) => s + c.amountOwed, 0)) };
 }
 
 export interface OutletDebt {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarClock, ChevronDown, CircleSlash, ExternalLink, Flag, Loader2, Wallet } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarClock, ChevronDown, CircleSlash, ExternalLink, Flag, Loader2, Wallet } from 'lucide-react';
 import type { SaleCreditRecord } from '@/types/credits';
 import { StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
@@ -25,13 +25,19 @@ type Props = {
   canFlag?: boolean;
   /** Opens the item's open review. */
   onViewReview?: () => void;
+  /** Asks for this credit to be archived. */
+  onArchive?: () => void;
+  /** Puts an archived credit back. Only for people who review credits. */
+  onRestore?: () => void;
 };
 
 const btn = 'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5';
 
 /** One credit item: summary row, inline Pay / Extend / Flag, and an expandable history. */
-export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false, onWriteOff, canFlag = canRecordPayment, onViewReview }: Readonly<Props>) {
-  const late = credit.status === 'Overdue' ? daysLate(credit.dueDate) : null;
+export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, canExtend, onRecordPayment, onExtend, onFlag, flagging = false, onWriteOff, canFlag = canRecordPayment, onViewReview, onArchive, onRestore }: Readonly<Props>) {
+  const { archived } = credit;
+  const overdue = credit.status === 'Overdue' && !archived;
+  const late = overdue ? daysLate(credit.dueDate) : null;
   const paidSoFar = credit.originalAmount - credit.amountOwed;
   const rawPct = credit.originalAmount > 0 ? Math.round((paidSoFar / credit.originalAmount) * 100) : 0;
   // Never say 100% while something is still owed (₦0.10 left on ₦50,019 would round to 100%).
@@ -40,15 +46,16 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
   const detailsId = `credit-${credit.id}-details`;
   // An open review pauses payments, write-offs and due-date changes until a reviewer decides.
   const underReview = !!credit.reviewId;
-  const showWriteOff = isOpen && !underReview && canRecordPayment && !!onWriteOff && canWriteOffBalance(credit.status, credit.amountOwed);
+  const changeable = isOpen && !underReview && !archived;
+  const showWriteOff = isOpen && !archived && !underReview && canRecordPayment && !!onWriteOff && canWriteOffBalance(credit.status, credit.amountOwed);
 
   return (
-    <li className={cn('overflow-hidden rounded-xl border bg-card', credit.status === 'Overdue' && 'border-destructive/40')}>
+    <li className={cn('overflow-hidden rounded-xl border bg-card', overdue && 'border-destructive/40')}>
       <div className="flex items-start gap-3 p-4">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-sm font-medium">{creditProductLabel(credit)}</span>
-            <StatusBadge tone={creditTone(credit.status)}>{credit.status}</StatusBadge>
+            {archived && isOpen ? <StatusBadge tone="neutral">Archived</StatusBadge> : <StatusBadge tone={creditTone(credit.status)}>{credit.status}</StatusBadge>}
             {underReview ? <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Under review</StatusBadge>
               : credit.flagged && <StatusBadge tone="warning"><Flag size={12} aria-hidden /> Flagged</StatusBadge>}
             {credit.extensionCount > 0 && (
@@ -63,6 +70,11 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
             {credit.sale.paymentMode && <span>{credit.sale.paymentMode}</span>}
             {(credit.sale.quantity != null || credit.sale.unit) && <span>{[credit.sale.quantity, credit.sale.unit].filter(Boolean).join(' ')}</span>}
           </p>
+          {archived && isOpen && (
+            <p className="text-xs text-muted-foreground">
+              Archived {formatDate(archived.on)}{archived.byName ? ` by ${archived.byName}` : ''}{archived.reason ? `: ${archived.reason}` : ''}
+            </p>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className={cn('text-base font-semibold tabular-nums', !isOpen && 'text-primary')}>{isOpen ? fmtExact(credit.amountOwed) : 'Cleared'}</p>
@@ -72,7 +84,12 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
 
       <div className="flex flex-wrap items-center gap-2 border-t px-4 py-2">
         {isOpen && underReview && <span className="text-xs text-muted-foreground">Payments paused while under review</span>}
-        {isOpen && !underReview && canRecordPayment && (
+        {isOpen && !underReview && archived && (onRestore ? (
+          <Button variant="outline" onClick={onRestore} className="text-xs [&_svg]:size-3.5">
+            <ArchiveRestore aria-hidden /> Restore
+          </Button>
+        ) : <span className="text-xs text-muted-foreground">A credit reviewer can restore it</span>)}
+        {changeable && canRecordPayment && (
           <button type="button" onClick={onRecordPayment} className={cn(btn, 'border-primary/30 bg-primary/5 text-primary hover:bg-primary/10')}>
             <Wallet aria-hidden /> Pay
           </button>
@@ -82,7 +99,7 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
             <CircleSlash aria-hidden /> Write off {fmtExact(credit.amountOwed)}
           </Button>
         )}
-        {isOpen && !underReview && canExtend && (
+        {changeable && canExtend && (
           <button type="button" onClick={onExtend} className={cn(btn, 'bg-background hover:bg-muted')}>
             <CalendarClock aria-hidden /> Extend
           </button>
@@ -92,7 +109,12 @@ export function CreditItemCard({ credit, expanded, onToggle, canRecordPayment, c
             <Flag aria-hidden /> View review
           </Button>
         )}
-        {isOpen && !underReview && canFlag && (
+        {changeable && canFlag && onArchive && !credit.flagged && (
+          <button type="button" onClick={onArchive} className={cn(btn, 'bg-background hover:bg-muted')}>
+            <Archive aria-hidden /> Archive
+          </button>
+        )}
+        {changeable && canFlag && (
           <button type="button" onClick={onFlag} disabled={flagging} className={cn(btn, 'bg-background hover:bg-muted', credit.flagged && 'border-warning/50 text-warning')}>
             {flagging ? <Loader2 aria-hidden className="animate-spin" /> : <Flag aria-hidden />}
             {credit.flagged ? 'Remove flag' : 'Flag for review'}

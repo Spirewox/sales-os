@@ -95,6 +95,7 @@ export function useSalesPage() {
 
   const { data: stockLogsResult } = useStockLogs();
   const { data: creditSummary = [] } = useCreditSummary();
+  const { data: archivedCredit = [] } = useCreditSummary({ archived: true }, { enabled: get('new') === '1' });
   const { data: hubs = [] } = useHubs();
   const activeHubs = hubs.filter((h) => h.isActive);
 
@@ -107,6 +108,7 @@ export function useSalesPage() {
     hubScope,
     hubs,
     creditSummary,
+    archivedCredit,
     sales,
     onSaved: () => setShowAddModal(false),
   });

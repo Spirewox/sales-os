@@ -4,14 +4,17 @@ import Link from 'next/link';
 import { ChevronRight, CreditCard } from 'lucide-react';
 import type { SaleCreditRecord } from '@/types/credits';
 import { formatDate, formatMoney, plural } from '@/lib/format';
+import { formatNairaExact } from '@/lib/credit-status';
 import { cn } from '@/lib/utils';
 import { EmptyState, StatusBadge } from '@/components/app';
 import { CreditGradeBadge, type creditGrade } from './customer-grades';
 
-export function CustomerCreditTab({ grade, credits, outstanding, overdue, split, creditLink, canRecordPayment, loading }: Readonly<{
+export function CustomerCreditTab({ grade, credits, archivedTotal, outstanding, overdue, split, creditLink, canRecordPayment, loading }: Readonly<{
   /** From every credit record on file, cleared ones included (old drawer rule). */
   grade: ReturnType<typeof creditGrade>;
   credits: SaleCreditRecord[];
+  /** Still owed, but archived, so not part of outstanding. */
+  archivedTotal: number;
   outstanding: number;
   overdue: boolean;
   split: { cashCount: number; cashTotal: number; creditCount: number; creditTotal: number };
@@ -41,10 +44,17 @@ export function CustomerCreditTab({ grade, credits, outstanding, overdue, split,
       <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 text-sm">
         <CreditGradeBadge grade={grade} />
         <span className="text-xs text-muted-foreground">
-          {grade === 'N/A' ? 'No credit sales on record yet.' : grade === 'F' ? 'At least one credit item is overdue.' : 'Credit on record, nothing overdue.'}
+          {grade === 'N/A' ? 'No credit sales on record yet.' : grade === 'F' ? 'At least one credit item is overdue or archived.' : 'Credit on record, nothing overdue.'}
         </span>
       </div>
     </section>
+  );
+
+  const archivedNote = archivedTotal > 0 && (
+    <p className="rounded-xl border bg-muted/30 px-3 py-2.5 text-sm">
+      <span className="font-medium tabular-nums">{formatNairaExact(archivedTotal)}</span> in archived credit, still owed but not counted here.{' '}
+      <Link href={creditLink} className="font-medium text-primary hover:underline">Open in Credits</Link>
+    </p>
   );
 
   if (loading && credits.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">Loading credit…</p>;
@@ -52,7 +62,8 @@ export function CustomerCreditTab({ grade, credits, outstanding, overdue, split,
   if (credits.length === 0) {
     return (
       <div className="space-y-5">
-        <EmptyState size="compact" icon={<CreditCard />} title="Nothing owed" description="This customer has no open credit." />
+        <EmptyState size="compact" icon={<CreditCard />} title={archivedTotal > 0 ? 'Nothing outstanding' : 'Nothing owed'} description="This customer has no open credit." />
+        {archivedNote}
         {split.cashCount + split.creditCount > 0 && breakdown}
         {gradeSection}
       </div>
@@ -71,6 +82,8 @@ export function CustomerCreditTab({ grade, credits, outstanding, overdue, split,
           {canRecordPayment ? 'Record payment' : 'Open in Credits'}
         </Link>
       </div>
+
+      {archivedNote}
 
       <section>
         <h3 className="mb-2 text-xs font-medium text-muted-foreground">Open items</h3>

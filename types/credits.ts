@@ -53,6 +53,8 @@ export interface SaleCreditRecord {
   flagReason?: string;
   /** The open review on this item; payments and changes are paused while set. */
   reviewId?: string | null;
+  /** Set while archived: still owed, but out of every figure and closed to payments until restored. */
+  archived?: { on: string; byName?: string; reason?: string } | null;
   payments: CreditPayment[];
   dueDateExtensions: DueDateExtension[];
 }

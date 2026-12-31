@@ -6,11 +6,11 @@
 import { lagosDay } from './period';
 
 /** Why a person flags a credit or sale. */
-export type RaiseReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'wrong_date' | 'disputed' | 'other';
+export type RaiseReason = 'wrong_customer' | 'not_a_sale' | 'wrong_amount' | 'wrong_date' | 'disputed' | 'not_collecting' | 'other';
 /** Why the POS API flagged a sale a till made offline. Only the system raises these. */
 export type OfflineReason = 'offline_stock_shortfall' | 'offline_price_difference' | 'offline_cashier' | 'offline_approval' | 'offline_customer';
 export type ReviewReason = RaiseReason | OfflineReason;
-export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'change_date' | 'write_off' | 'extend_due_date' | 'other';
+export type ReviewActionKind = 'move_to_customer' | 'void_sale' | 'correct_amount' | 'change_date' | 'write_off' | 'archive' | 'extend_due_date' | 'other';
 export type ReviewStatus = 'open' | 'applying' | 'approved' | 'rejected' | 'cancelled';
 export type ReviewKind = 'credit' | 'sale';
 
@@ -20,6 +20,7 @@ export const REVIEW_REASONS: { value: RaiseReason; label: string }[] = [
   { value: 'wrong_amount', label: 'Wrong amount' },
   { value: 'wrong_date', label: 'Wrong date' },
   { value: 'disputed', label: 'Customer disputes it' },
+  { value: 'not_collecting', label: 'Not collecting it for now' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -29,6 +30,7 @@ export const REVIEW_ACTIONS: { value: ReviewActionKind; label: string; hint: str
   { value: 'correct_amount', label: 'Correct the amount', hint: 'Sets the sale to the right amount; the credit follows.' },
   { value: 'change_date', label: 'Change the sale date', hint: 'Moves the sale to the day it really happened, up to 2 weeks back. Payments and stock keep their own dates.' },
   { value: 'write_off', label: 'Write off the balance', hint: 'Clears what is still owed without a payment.' },
+  { value: 'archive', label: 'Archive the credit', hint: 'The customer still owes it, but it leaves the outstanding and overdue figures until someone restores it. This is not a write-off.' },
   { value: 'extend_due_date', label: 'Extend the due date', hint: 'Gives the customer more time.' },
   { value: 'other', label: 'Other', hint: 'Nothing changes in SalesOS. Someone has to handle it themselves.' },
 ];
@@ -47,6 +49,7 @@ export const SUGGESTED_ACTION: Record<RaiseReason, ReviewActionKind> = {
   wrong_amount: 'correct_amount',
   wrong_date: 'change_date',
   disputed: 'other',
+  not_collecting: 'archive',
   other: 'other',
 };
 

@@ -116,6 +116,9 @@ export interface ApiCreditRecord {
   flagged?: boolean;
   flag_reason?: string;
   review_id?: string | null;
+  archived_at?: string | null;
+  archived_by_name?: string | null;
+  archive_reason?: string | null;
   payments: ApiCreditPayment[];
   due_date_extensions: ApiDueDateExtension[];
 }

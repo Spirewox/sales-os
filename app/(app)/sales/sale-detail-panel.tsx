@@ -92,7 +92,7 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
     </>
   ) : (
     <>
-      {!voided && balance > 0 && (
+      {!voided && balance > 0 && !credit?.archived && (
         <RowAction href={creditHref} tone="primary"><Banknote aria-hidden /> Record payment</RowAction>
       )}
       <RowAction onClick={receipt}><Printer aria-hidden /> Receipt</RowAction>
@@ -189,7 +189,7 @@ export function SaleDetailPanel(props: SaleDetailPanelProps) {
 
         {!voided && balance > 0 && !isEditing && (
           <p className="text-sm text-muted-foreground">
-            {formatMoney(balance)} outstanding{dueDate ? `, due ${formatDate(dueDate)}` : ''}.{' '}
+            {formatMoney(balance)} {credit?.archived ? 'owed, archived' : 'outstanding'}{dueDate ? `, due ${formatDate(dueDate)}` : ''}.{' '}
             <Link href={creditHref} className="font-medium text-primary hover:underline">Open credit</Link>
           </p>
         )}

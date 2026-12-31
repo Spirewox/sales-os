@@ -15,38 +15,38 @@ import { ReviewActionFields } from './review-action-fields';
  * Flag a credit for review: what is wrong, and what should be done. Reviewers are notified;
  * payments on the credit are paused until one of them decides.
  */
-export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCreditRecord; onClose: () => void }>) {
+export function FlagCreditForm({ credit, archive = false, onClose }: Readonly<{ credit: SaleCreditRecord; /** Opened from Archive: only the reason is asked for. */ archive?: boolean; onClose: () => void }>) {
   const raise = useRaiseCreditReview();
-  const [reason, setReason] = useState<RaiseReason>('wrong_customer');
+  const [reason, setReason] = useState<RaiseReason>(archive ? 'not_collecting' : 'wrong_customer');
   const [note, setNote] = useState('');
-  const [advised, setAdvised] = useState<ReviewActionInput>({ kind: SUGGESTED_ACTION.wrong_customer });
+  const [advised, setAdvised] = useState<ReviewActionInput>({ kind: archive ? 'archive' : SUGGESTED_ACTION.wrong_customer });
   const [actionTouched, setActionTouched] = useState(false);
 
   const { data: duplicates } = useSaleDuplicates(credit.sale.id, advised.kind === 'void_sale');
-  const problem = !note.trim() ? 'Say what is wrong' : actionProblem(advised, credit.customerId) ?? duplicateProblem(advised, duplicates);
+  const problem = !note.trim() ? (archive ? 'Say why' : 'Say what is wrong') : actionProblem(advised, credit.customerId) ?? duplicateProblem(advised, duplicates);
 
   const submit = async () => {
     if (problem) return;
     try {
       await raise.mutateAsync({ creditId: credit.id, reason, note: note.trim(), advised });
-      toast.success('Flagged for review. Reviewers have been told, and payments on this item are paused.');
+      toast.success(archive ? 'Sent for review. It is archived once a reviewer approves, and payments on this item are paused until then.' : 'Flagged for review. Reviewers have been told, and payments on this item are paused.');
       onClose();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not flag this credit.');
+      toast.error(e instanceof Error ? e.message : archive ? 'Could not send this for review.' : 'Could not flag this credit.');
     }
   };
 
   return (
     <FormSheet
-      title="Flag for review"
+      title={archive ? 'Archive this credit' : 'Flag for review'}
       description={`${creditProductLabel(credit)}, ${fmtExact(credit.amountOwed)} owed`}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Flag for review"
+      submitLabel={archive ? 'Send for review' : 'Flag for review'}
       submitting={raise.isPending}
       disabledReason={problem}
     >
-      <FormField label="What is wrong" htmlFor="flag-reason" required>
+      {!archive && <FormField label="What is wrong" htmlFor="flag-reason" required>
         <FilterSelect
           id="flag-reason"
           value={reason}
@@ -57,11 +57,11 @@ export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCredi
           }}
           options={REVIEW_REASONS}
         />
-      </FormField>
-      <FormField label="Details" htmlFor="flag-note" required hint="What happened, so the reviewer can check it. For example, which customer actually bought it.">
+      </FormField>}
+      <FormField label={archive ? 'Why archive it' : 'Details'} htmlFor="flag-note" required hint={archive ? 'Shown with the archived credit. For example, the customer moved away and cannot be reached.' : "What happened, so the reviewer can check it. For example, which customer actually bought it."}>
         <Textarea id="flag-note" value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={1000} />
       </FormField>
-      <ReviewActionFields
+      {!archive && <ReviewActionFields
         idPrefix="flag"
         saleId={credit.sale.id}
         label="What should be done"
@@ -69,8 +69,9 @@ export function FlagCreditForm({ credit, onClose }: Readonly<{ credit: SaleCredi
         onChange={(next) => { setActionTouched(true); setAdvised(next); }}
         currentCustomerId={credit.customerId}
         minDueDate={credit.dueDate}
-      />
+      />}
       <p className="text-sm text-muted-foreground">
+        {archive && 'The customer still owes this. Once approved, it leaves the outstanding and overdue figures and takes no payments until someone restores it. '}
         Anyone who can review flagged credits is told. Until one of them decides, nobody can record a payment, write off or change the due date on this item.
       </p>
     </FormSheet>

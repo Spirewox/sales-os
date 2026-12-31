@@ -19,12 +19,12 @@ import { filterLabels } from '@/lib/export';
 import { CustomerCreditSheet } from '@/components/credits/customer-credit-sheet';
 import { GeneralRepaymentForm } from '@/components/credits/credit-forms';
 import { whatsAppHref } from '@/components/credits/credit-utils';
-import { creditColumns, isDueThisWeek, matchesFilter, reviewColumns, type CreditFilter } from './credit-columns';
+import { archivedColumns, creditColumns, isDueThisWeek, matchesFilter, reviewColumns, type CreditFilter } from './credit-columns';
 import { CreditReviewDrawer } from '@/components/credits/credit-review-drawer';
 import { useCreditReviews } from '@/hooks/use-credit-reviews';
 
 const PAGE_SIZE = 20;
-const FILTERS: Record<CreditFilter, string> = { overdue: 'Overdue', week: 'Due this week', flagged: 'Flagged' };
+const FILTERS: Record<CreditFilter, string> = { overdue: 'Overdue', week: 'Due this week', flagged: 'Flagged', archived: 'Archived' };
 const isFilter = (v: string | null): v is CreditFilter => !!v && v in FILTERS;
 
 export default function CreditsPage() {
@@ -43,7 +43,10 @@ function Credits() {
   const outlet = scope.hubIdForApi ? { id: scope.hubIdForApi, name: scope.filterHub } : undefined;
   const { data: summary, isFetching } = useCreditSummary(outlet ? { hub_id: outlet.id } : undefined);
 
-  // ?filter=overdue|week|flagged; the older ?overdue=1 link still selects Overdue.
+  // Still owed, but in no figure on this page except its own.
+  const { data: archivedRows } = useCreditSummary({ archived: true, ...(outlet ? { hub_id: outlet.id } : {}) }, { enabled: can('credits.view') });
+
+  // ?filter=overdue|week|flagged|archived; the older ?overdue=1 link still selects Overdue.
   const rawFilter = get('filter');
   const filter: CreditFilter | null = isFilter(rawFilter) ? rawFilter : get('overdue') === '1' ? 'overdue' : null;
   const setFilter = (f: CreditFilter | null) => set({ filter: f, overdue: null });
@@ -62,12 +65,13 @@ function Credits() {
 
   // Both the KPIs and the list come from this, so the numbers and rows agree.
   const inLocation = useMemo(() => summary ?? [], [summary]);
+  const showArchived = filter === 'archived';
   const rows = useMemo(() => {
     const q = urlSearch.trim().toLowerCase();
-    return inLocation.filter(
+    return (showArchived ? archivedRows ?? [] : inLocation).filter(
       (r) => matchesFilter(r, filter) && (!q || r.customerName.toLowerCase().includes(q) || (r.phone ?? '').replace(/\s/g, '').includes(q.replace(/\s/g, ''))),
     );
-  }, [inLocation, filter, urlSearch]);
+  }, [inLocation, archivedRows, showArchived, filter, urlSearch]);
 
   const kpis = useMemo(() => {
     const overdue = inLocation.filter((r) => r.overdueCount > 0);
@@ -91,15 +95,19 @@ function Credits() {
     };
   }, [inLocation]);
 
+  const archivedTotal = (archivedRows ?? []).reduce((s, r) => s + r.totalOutstanding, 0);
+  const archivedCustomers = archivedRows?.length ?? 0;
+
   const loading = isFetching && !summary;
+  const listLoading = showArchived ? !archivedRows : loading;
   const exportCredit = useExport({
     module: 'credit',
-    title: 'Credit records',
+    title: showArchived ? 'Archived credit records' : 'Credit records',
     filters: () => filterLabels({ location: scope.filterHub, chips }),
     noun: { one: 'credit record', many: 'credit records' },
     columns: creditExportColumns(new Date(), (id) => scope.activeHubs.find((h) => h.id === id)?.name),
     fetchPage: async () => ({ items: rows, totalPages: 1 }),
-    disabled: loading || rows.length === 0,
+    disabled: listLoading || rows.length === 0,
   });
   const cells: KpiCell[] = [
     {
@@ -134,7 +142,7 @@ function Credits() {
     },
   ];
 
-  // Second strip: the old page's collection figures that do not filter the list.
+  // Second strip: the old page's collection figures, and what is archived (which filters the list).
   const healthCells: KpiCell[] = [
     {
       label: 'Avg days overdue',
@@ -144,6 +152,13 @@ function Credits() {
     },
     { label: 'Open credit items', value: formatCount(kpis.openItems), detail: `Across ${plural(kpis.customers, 'customer')}` },
     { label: 'Overdue items', value: formatCount(kpis.overdueItems), tone: kpis.overdueItems > 0 ? 'danger' : 'default', detail: kpis.openItems ? `${Math.round((kpis.overdueItems / kpis.openItems) * 100)}% of open items` : undefined },
+    {
+      label: 'Archived',
+      value: formatMoneyShort(archivedTotal),
+      detail: archivedCustomers ? `${plural(archivedCustomers, 'customer')}, not counted in the other figures` : 'Nothing archived',
+      onClick: () => toggleFilter('archived'),
+      active: showArchived,
+    },
   ];
 
   const chips: FilterChip[] = [
@@ -171,7 +186,7 @@ function Credits() {
         chips={chips}
         trailing={can('credits.view') ? exportCredit.menu : undefined}
         onClearAll={clearAll}
-        resultLabel={summary ? plural(rows.length, 'customer') : undefined}
+        resultLabel={!listLoading && summary ? plural(rows.length, 'customer') : undefined}
       />
 
       {openReviews.length > 0 && (
@@ -195,10 +210,11 @@ function Credits() {
 
       <SectionErrorBoundary label="Credits list">
         <DataTable
-          label="Customers with credit"
-          columns={creditColumns}
-          rows={loading ? undefined : rows}
-          loading={loading}
+          key={showArchived ? 'archived' : 'working'}
+          label={showArchived ? 'Customers with archived credit' : 'Customers with credit'}
+          columns={showArchived ? archivedColumns : creditColumns}
+          rows={listLoading ? undefined : rows}
+          loading={listLoading}
           getRowId={(r) => r.customerId}
           onRowClick={(r) => set({ customer: r.customerId })}
           defaultSort={{ id: 'oldest', dir: 'desc' }}
@@ -208,7 +224,7 @@ function Credits() {
             return (
               <>
                 {wa && <RowAction href={wa} external ariaLabel={`WhatsApp ${r.customerName}`}><MessageCircle aria-hidden /> WhatsApp</RowAction>}
-                {canPay && r.totalOutstanding > 0 && (
+                {canPay && !showArchived && r.totalOutstanding > 0 && (
                   <RowAction tone="primary" onClick={() => setRepayFor(r)}><Wallet aria-hidden /><span className="md:hidden">Pay</span><span className="hidden md:inline">Record payment</span></RowAction>
                 )}
               </>
@@ -219,7 +235,7 @@ function Credits() {
               size="compact"
               icon={<CircleCheck />}
               title="No customers to show"
-              description={chips.length ? 'No customers with open credit match these filters.' : outlet ? `No customer owes on sales recorded at ${outlet.name}.` : 'No customer has an open credit balance.'}
+              description={showArchived && !urlSearch ? 'No credit is archived. An archived credit is still owed, but stays out of the figures.' : chips.length ? 'No customers with open credit match these filters.' : outlet ? `No customer owes on sales recorded at ${outlet.name}.` : 'No customer has an open credit balance.'}
               action={chips.length ? <button type="button" onClick={clearAll} className="text-sm font-medium text-primary hover:underline">Clear filters</button> : undefined}
             />
           }

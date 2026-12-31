@@ -168,6 +168,9 @@ export function RecordSaleSheet({ form, onClose, agents, user, canCreateSale, hu
         {credit && f.customerCredit && (
           <p className="flex items-start gap-1.5 text-xs text-warning"><AlertTriangle size={14} aria-hidden className="mt-px shrink-0" /> {f.customerCredit.text}. This sale adds to it.</p>
         )}
+        {credit && f.archivedOwed > 0 && (
+          <p className="flex items-start gap-1.5 text-xs text-warning"><AlertTriangle size={14} aria-hidden className="mt-px shrink-0" /> This customer already owes {formatMoney(f.archivedOwed)} in archived credit.</p>
+        )}
       </FormSection>
 
       <FormSection title="Details" optional description={`${f.selectedHub || 'No hub'}, ${f.newSale.channel || SalesChannel.WALK_IN}, ${f.newSale.date || 'today'}`}>
