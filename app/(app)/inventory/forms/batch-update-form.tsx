@@ -4,15 +4,14 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { InventoryItem, StockMovementType } from '@/types';
 import { useBatchStockUpdate } from '@/hooks/use-queries';
+import { batchStockUpdates, type BatchStockDraft } from '@/lib/batch-stock-update';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
 import { FilterSelect } from '@/components/filter-select';
 import { FormField, FormSection, FormSheet, fieldClass } from '@/components/app';
 import { cn } from '@/lib/utils';
-import { fmtMoney, parseMoneyInput, roundMoney2, type RequestConfirm } from '../inventory-utils';
+import { fmtMoney, parseMoneyInput, type RequestConfirm } from '../inventory-utils';
 import { selectClass } from './form-bits';
-
-type Update = { quantity: number; cost?: number };
 
 /** Bulk stock update for the rows selected in the Stock table (existing `inventory/batch` endpoint). */
 export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<{
@@ -21,20 +20,14 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
   requestConfirm: RequestConfirm;
 }>) {
   const batchStockUpdate = useBatchStockUpdate();
-  const [batchData, setBatchData] = useState<{ type: StockMovementType; notes: string; updates: Record<string, Update> }>(() => ({
+  const [batchData, setBatchData] = useState<{ type: StockMovementType; notes: string; updates: Record<string, BatchStockDraft> }>(() => ({
     type: StockMovementType.PURCHASE,
     notes: '',
     updates: Object.fromEntries(products.map((p) => [p.id, { quantity: 1 }])),
   }));
 
   const handleBatchUpdate = () => {
-    const updates = Object.entries(batchData.updates)
-      .filter(([, data]) => data.quantity !== 0)
-      .map(([itemId, data]) => ({
-        item_id: itemId,
-        quantity: data.quantity,
-        unit_cost: data.cost != null ? roundMoney2(data.cost) : undefined,
-      }));
+    const updates = batchStockUpdates(batchData.type, batchData.updates);
 
     if (updates.length === 0) {
       toast.error('No valid batch updates selected.');
