@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { InventoryItem, StockMovementType } from '@/types';
 import { useBatchStockUpdate } from '@/hooks/use-queries';
-import { batchStockUpdates, type BatchStockDraft } from '@/lib/batch-stock-update';
+import { batchQuantityProblem, batchStockUpdates, type BatchStockDraft } from '@/lib/batch-stock-update';
 import { formatStockQuantity } from '@/lib/format-carton-stock';
 import type { ConfirmPreviewRow } from '@/components/confirm-preview-modal';
 import { FilterSelect } from '@/components/filter-select';
@@ -65,8 +65,9 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
     });
   };
 
-  const isReduction = [StockMovementType.SALE, StockMovementType.TRANSFER].includes(batchData.type);
+  const problemWith = (item: InventoryItem) => batchQuantityProblem(batchData.type, batchData.updates[item.id]?.quantity ?? 0, item.currentStock);
   const hasQty = Object.values(batchData.updates).some((u) => u.quantity !== 0);
+  const hasProblem = products.some(problemWith);
 
   return (
     <FormSheet
@@ -75,7 +76,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
       onSubmit={handleBatchUpdate}
       submitLabel="Review batch update"
       submitting={batchStockUpdate.isPending}
-      disabledReason={hasQty ? null : 'Enter a quantity for at least one product'}
+      disabledReason={!hasQty ? 'Enter a quantity for at least one product' : hasProblem ? 'Fix the quantities marked in red' : null}
       width="lg"
     >
       <FormSection title="Movement">
@@ -99,9 +100,9 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
           {products.map((item) => {
             const id = item.id;
             const update = batchData.updates[id] || { quantity: 0 };
-            const wouldExceed = isReduction && update.quantity > item.currentStock;
+            const problem = problemWith(item);
             return (
-              <li key={id} className={cn('flex flex-wrap items-center gap-3 p-3', wouldExceed && 'bg-destructive/10')}>
+              <li key={id} className={cn('flex flex-wrap items-center gap-3 p-3', problem && 'bg-destructive/10')}>
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="truncate font-medium">{item.name}</p>
                   <p className="text-xs text-muted-foreground">{item.sku}, on hand {formatStockQuantity(item.currentStock, item.unitOfMeasure)}</p>
@@ -111,7 +112,8 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
                   id={`batch-qty-${id}`}
                   type="number"
                   placeholder="Qty"
-                  aria-invalid={wouldExceed || undefined}
+                  aria-invalid={problem ? true : undefined}
+                  aria-describedby={problem ? `batch-problem-${id}` : undefined}
                   className={cn(fieldClass, 'w-24 text-center tabular-nums')}
                   value={update.quantity || ''}
                   onChange={(e) => setBatchData({ ...batchData, updates: { ...batchData.updates, [id]: { ...update, quantity: parseInt(e.target.value) || 0 } } })}
@@ -134,6 +136,7 @@ export function BatchUpdateForm({ products, onClose, requestConfirm }: Readonly<
                     />
                   </>
                 )}
+                {problem && <p id={`batch-problem-${id}`} role="alert" className="w-full text-xs text-destructive">{problem}</p>}
               </li>
             );
           })}
