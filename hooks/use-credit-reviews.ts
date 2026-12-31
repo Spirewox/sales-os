@@ -7,9 +7,9 @@ import { mapCreditReview, type ApiCreditReview, type ReviewActionInput, type Rev
 
 export const CREDIT_REVIEWS_KEY = ['creditReviews'] as const;
 
-/** A decision can move or void a sale, so refresh everything that shows credits, sales, stock or customers. */
+/** A decision can move or void a sale, so refresh everything that shows credits, sales, stock, customers or kitchen jobs. */
 function invalidateAfterReview(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ['creditReviews', 'saleReview', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'sales-summary', 'customers', 'customer', 'inventory', 'inventory-sales-metrics', 'product-batches', 'stockLogs', 'dashboardMetrics', 'analyticsOverview']) {
+  for (const key of ['creditReviews', 'saleReview', 'saleCredits', 'creditSummary', 'creditMetrics', 'credits', 'sales', 'sales-summary', 'customers', 'customer', 'inventory', 'inventory-sales-metrics', 'product-batches', 'stockLogs', 'dashboardMetrics', 'analyticsOverview', 'kitchen']) {
     void qc.invalidateQueries({ queryKey: [key] });
   }
 }
