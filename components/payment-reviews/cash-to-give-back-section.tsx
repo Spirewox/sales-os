@@ -77,7 +77,7 @@ export function CashToGiveBackSection({ hubId }: Readonly<{ hubId?: string }>) {
         <h2 id="give-back-heading" className="text-base font-semibold">
           Money to give back {data ? <span className="font-normal text-muted-foreground">({data.open.count}, {formatKoboExact(data.open.amountKobo)})</span> : null}
         </h2>
-        <p className="text-sm text-muted-foreground">Till sales cancelled after part of the payment was taken, and transfers or cards a customer overpaid. Return the money the way it was paid, then mark it given back. An overpayment can instead be kept for the customer.</p>
+        <p className="text-sm text-muted-foreground">Till sales cancelled after part of the payment was taken, and payments where a customer paid a little too much. Return the money the way it was paid, then mark it given back. An overpayment can instead be kept for the customer.</p>
       </div>
       <FilterBar
         filters={(

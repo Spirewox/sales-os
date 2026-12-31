@@ -57,6 +57,11 @@ describe('an overpayment on money to give back', () => {
     assert.equal(giveBackWhy(mapped, formatKoboExact), 'Overpaid: Card ₦13,000 for ₦12,966.65 owed, approved by Grace');
   });
 
+  it('names the cashier for cash, which nobody approves', () => {
+    const mapped = mapGiveBackRow({ ...overpaid, approved_by_name: null, parts: [{ method: 'Cash', amount_kobo: 6_670, sent_kobo: 2_940_000, reference: null, confirmed_by_name: 'Alade' }] });
+    assert.equal(giveBackWhy(mapped, formatKoboExact), 'Overpaid: Cash ₦29,400 for ₦29,333.30 owed, recorded by Alade');
+  });
+
   it('reads a record from before overpayments as a cancelled sale', () => {
     const { origin: _o, can_keep: _c, approved_by_name: _a, ...older } = overpaid;
     const mapped = mapGiveBackRow({ ...older, reason: 'Left', cancelled_by_name: 'Seun' });

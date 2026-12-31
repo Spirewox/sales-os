@@ -5,7 +5,7 @@
  * approved transfer) are owed back. Refunds are done in the CRM, so each one waits here until someone
  * records that the money went back. Amounts are in kobo.
  *
- * Overpayments (crm-pos-be specs/pos-overpayment.md) are listed here too, with origin 'overpaid': a transfer
+ * Overpayments (crm-pos-be specs/pos-overpayment.md) are listed here too, with origin 'overpaid': cash, a transfer
  * or card a little over what was owed, on a sale that was recorded. Someone gives the extra back, or keeps it
  * for the customer ('kept', a record only: nothing lowers a debt or is spent later).
  */
@@ -89,12 +89,14 @@ export function giveBackPartsLabel(parts: GiveBackPart[], format: (kobo: number)
 
 /**
  * Why the money is owed back. A cancelled sale: "Cancelled: Left, Seun". An overpayment:
- * "Overpaid: Card ₦13,000 for ₦12,966.65 owed, approved by Grace".
+ * "Overpaid: Card ₦13,000 for ₦12,966.65 owed, approved by Grace". Cash needs no approval: "recorded by" the cashier.
  */
 export function giveBackWhy(row: Pick<GiveBackRow, 'origin' | 'parts' | 'reason' | 'cancelledByName' | 'approvedByName'>, format: (kobo: number) => string): string {
   if (row.origin === 'overpaid') {
     const sent = row.parts.map((p) => (p.sentKobo != null ? `${p.method ?? 'Payment'} ${format(p.sentKobo)} for ${format(p.sentKobo - p.amountKobo)} owed` : `${p.method ?? 'Payment'} ${format(p.amountKobo)} over`));
-    return `Overpaid: ${sent.join(', ') || '-'}${row.approvedByName ? `, approved by ${row.approvedByName}` : ''}`;
+    const recordedBy = row.parts.find((p) => p.confirmedByName)?.confirmedByName;
+    const who = row.approvedByName ? `, approved by ${row.approvedByName}` : recordedBy ? `, recorded by ${recordedBy}` : '';
+    return `Overpaid: ${sent.join(', ') || '-'}${who}`;
   }
   return `Cancelled: ${row.reason || '-'}${row.cancelledByName ? `, ${row.cancelledByName}` : ''}`;
 }
