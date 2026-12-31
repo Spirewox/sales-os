@@ -103,6 +103,9 @@ export function useKitchenPreview() {
   });
 }
 
+/** How long to wait for a job change: past the usual limit, so a slow answer isn't reported as a failure. */
+const JOB_CHANGE_TIMEOUT_MS = 30_000;
+
 function useJobMutation<TVars>(fn: (vars: TVars) => Promise<{ data: KitchenJob }>) {
   const qc = useQueryClient();
   return useMutation({
@@ -112,6 +115,8 @@ function useJobMutation<TVars>(fn: (vars: TVars) => Promise<{ data: KitchenJob }
       void qc.invalidateQueries({ queryKey: ['kitchen', 'jobs'] });
       void qc.invalidateQueries({ queryKey: kitchenKeys.events(job._id) });
     },
+    // The change may have been saved even if its answer never arrived: show where the jobs really stand.
+    onError: () => void qc.invalidateQueries({ queryKey: ['kitchen', 'jobs'] }),
   });
 }
 
@@ -120,7 +125,7 @@ export const useUpdateKitchenJob = () =>
   useJobMutation(({ id, input }: { id: string; input: KitchenJobInput }) => axiosPatch(`kitchen/jobs/${id}`, input, true));
 export const useKitchenJobAction = () =>
   useJobMutation(({ id, action, body }: { id: string; action: 'quote' | 'confirm' | 'advance' | 'cancel' | 'void' | 'decline' | 'duplicate'; body?: object }) =>
-    axiosPost(`kitchen/jobs/${id}/${action}`, body ?? {}, true),
+    axiosPost(`kitchen/jobs/${id}/${action}`, body ?? {}, true, JOB_CHANGE_TIMEOUT_MS),
   );
 export const useRecordKitchenPayment = () =>
   useJobMutation(({ id, amount, method, note }: { id: string; amount: number; method: KitchenPaymentMethod; note?: string }) =>

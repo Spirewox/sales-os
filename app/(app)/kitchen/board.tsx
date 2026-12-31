@@ -160,7 +160,7 @@ export function KitchenBoard({
     setPending((m) => new Map(m).set(job._id, { from, to }));
     setLanded(job._id);
     advance.mutate(
-      { id: job._id, action: 'advance' },
+      { id: job._id, action: 'advance', body: { from } },
       {
         onSuccess: (j) => to === 'completed' && toast.success(`${j.code} completed`),
         onError: (e) => {

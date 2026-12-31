@@ -104,7 +104,7 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
   // One primary action: move the job to its next stage (or put a quote on the board).
   const primary =
     canManage && ADVANCE_LABELS[job.stage] ? (
-      <SubmitButton type="button" loading={busy && action.variables?.action === 'advance'} onClick={() => run('advance')} className="h-9 gap-1.5 px-4 text-sm">
+      <SubmitButton type="button" loading={busy && action.variables?.action === 'advance'} onClick={() => run('advance', { from: job.stage })} className="h-9 gap-1.5 px-4 text-sm">
         {ADVANCE_LABELS[job.stage]} <ArrowRight size={14} aria-hidden />
       </SubmitButton>
     ) : canManage && quoteStage ? (
@@ -180,6 +180,9 @@ function JobDrawer({ job, dueSoonMinutes, onClose, onEdit, onOpenJob, onShowIngr
                 This voids the job, its sale{balance > 0 ? ` and the ${naira(balance)} owed in Credits` : ''}, and takes it off the customer's total. It can't be undone.
                 {job.paid > 0 && <> The customer paid {naira(job.paid)}; refund it outside SalesOS if it is owed back.</>}
               </p>
+            )}
+            {confirming === 'cancel' && (job.stage === 'cooking' || job.stage === 'ready') && (
+              <p className="text-sm text-muted-foreground">The stock this job used goes back to the Kitchen.</p>
             )}
             <label htmlFor="cancel-reason" className={labelClass}>{CONFIRM_COPY[confirming].question}</label>
             <textarea id="cancel-reason" className={`${inputClass} h-20 py-2`} value={reason} onChange={(e) => setReason(e.target.value)} required={confirming !== 'decline'} maxLength={500} autoFocus />
