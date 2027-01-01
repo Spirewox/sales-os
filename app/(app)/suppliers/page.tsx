@@ -10,7 +10,7 @@ import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import { useUrlState } from '@/hooks/use-url-state';
 import { useInventory, useSupplier, useUpdateSupplier } from '@/hooks/use-queries';
 import { formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
-import { periodLabel } from '@/lib/period';
+import { comparisonLabel, periodLabel } from '@/lib/period';
 import { FilterSelect } from '@/components/filter-select';
 import { ConfirmPreviewModal } from '@/components/confirm-preview-modal';
 import {
@@ -122,7 +122,7 @@ function Suppliers() {
       label: ranged ? 'Spend' : 'Total spend',
       value: kpis.spend > 0 ? formatMoneyShort(kpis.spend) : formatMoney(0),
       detail: periodLabel(f.period),
-      change: kpis.spendChangePct != null ? { pct: kpis.spendChangePct, goodWhen: 'neutral' } : null,
+      change: kpis.spendChangePct != null ? { pct: kpis.spendChangePct, goodWhen: 'neutral', label: comparisonLabel(f.period) } : null,
     },
     {
       label: 'Open issues',

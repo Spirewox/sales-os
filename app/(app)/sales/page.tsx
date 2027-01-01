@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
 import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
 import { formatCount, formatDate, formatDateTime, formatMoney, formatMoneyShort, plural } from '@/lib/format';
-import { lagosDay, periodLabel } from '@/lib/period';
+import { comparisonLabel, lagosDay, periodLabel } from '@/lib/period';
 import {
   DataTable, EmptyState, KpiStrip, OverflowMenu, PageHeader, SectionErrorBoundary, StatusBadge, type Column,
 } from '@/components/app';
@@ -175,7 +175,7 @@ function Sales() {
           {
             label: 'Revenue',
             value: formatMoneyShort(kpis.revenue),
-            change: p.revenueChangePct != null ? { pct: p.revenueChangePct, label: 'vs previous period' } : null,
+            change: p.revenueChangePct != null ? { pct: p.revenueChangePct, label: comparisonLabel(filters.period) ?? 'vs previous period' } : null,
             detail: p.revenueChangePct == null ? period : undefined,
           },
           { label: 'Sales', value: formatCount(kpis.count), detail: period },
@@ -193,7 +193,7 @@ function Sales() {
             label: 'Profit',
             hidden: !p.isAdmin,
             value: formatMoneyShort(kpis.profit ?? 0),
-            change: p.profitChangePct != null ? { pct: p.profitChangePct, label: 'vs previous period' } : null,
+            change: p.profitChangePct != null ? { pct: p.profitChangePct, label: comparisonLabel(filters.period) ?? 'vs previous period' } : null,
             detail: p.profitChangePct == null ? period : undefined,
             tone: (kpis.profit ?? 0) < 0 ? 'danger' : 'default',
           },

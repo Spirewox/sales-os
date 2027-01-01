@@ -18,7 +18,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const monthLabel = (ym: string) => `${MONTHS.at(Number(ym.slice(5, 7)) - 1)} ${ym.slice(2, 4)}`;
 const minutes = (m: number | null) => (m == null ? '-' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`);
 
-export function KitchenAnalyticsTab({ scope, prevScope }: Readonly<{ scope: Scope; prevScope?: Scope | null }>) {
+export function KitchenAnalyticsTab({ scope, prevScope, changeLabel }: Readonly<{ scope: Scope; prevScope?: Scope | null; changeLabel?: string }>) {
   const q = useKitchenAnalytics(scope);
   const prev = useKitchenAnalytics(prevScope ?? {}, { enabled: !!prevScope });
   if (q.isPending) return <AnalyticsPageSkeleton />;
@@ -38,7 +38,7 @@ export function KitchenAnalyticsTab({ scope, prevScope }: Readonly<{ scope: Scop
 
   const revChange = prevScope ? pctChange(a.completed.revenue, prev.data?.completed.revenue) : null;
   const cells: KpiCell[] = [
-    { label: 'Kitchen revenue', value: formatMoneyShort(a.completed.revenue), change: revChange == null ? null : { pct: revChange }, detail: `${plural(a.completed.jobs, 'completed job')}, average ${formatMoneyShort(a.completed.average)}` },
+    { label: 'Kitchen revenue', value: formatMoneyShort(a.completed.revenue), change: revChange == null ? null : { pct: revChange, label: changeLabel }, detail: `${plural(a.completed.jobs, 'completed job')}, average ${formatMoneyShort(a.completed.average)}` },
     showCosts
       ? { label: 'Profit', value: costed ? formatMoneyShort(a.completed.profit) : '-', detail: costed ? `${pct(a.completed.margin)} margin on ${plural(a.completed.costed_jobs, 'costed job')}` : 'No costed jobs yet' }
       : { label: 'Time to accept', value: minutes(a.time_to_accept.median_minutes), detail: a.time_to_accept.jobs ? `Median of ${a.time_to_accept.jobs} jobs` : 'No accepted jobs yet' },

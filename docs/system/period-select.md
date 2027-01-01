@@ -113,7 +113,7 @@ Real uses, 8 call sites (`rg -n "<PeriodSelect\b" app components lib --glob '*.{
   - Do: `<PeriodSelect value={period} onChange={setPeriod} allowAll={false} />`
 
 ### Limits
-Not applicable: the preset list is fixed at 5 entries by `PERIOD_PRESETS` and the trigger label is at most "30 Nov to 30 Nov"; no count or length grows with data.
+Not applicable: the preset list is fixed at 6 entries by `PERIOD_PRESETS` and the trigger label is at most "30 Nov to 30 Nov"; no count or length grows with data.
 
 ## Accessibility
 Rests on the Base UI Popover dialog, native `<button>` elements, and the team `Calendar` grid.

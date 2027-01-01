@@ -8,7 +8,7 @@ import { usePermissions } from '@/hooks/use-permissions';
 import { useUrlState } from '@/hooks/use-url-state';
 import { HAS_API } from '@/lib/require-api';
 import { formatDate, formatUpdatedAgo } from '@/lib/format';
-import { periodRange, type Period } from '@/lib/period';
+import { comparisonLabel, periodRange, type Period } from '@/lib/period';
 import { ENTITY_KINDS, type EntityKind } from '@/lib/insights';
 import { AnalyticsPageSkeleton } from '@/components/ui/loading-skeletons';
 import { AnalyticsCompareTab } from '@/components/analytics-compare-tab';
@@ -137,13 +137,13 @@ function Analytics() {
 
       <SectionErrorBoundary resetKey={tab} label="This tab">
         {tab === 'locations' ? (
-          <LocationsTab scope={scope} prevScope={prevScope} />
+          <LocationsTab scope={scope} prevScope={prevScope} period={period} />
         ) : tab === 'inventory' ? (
           <InventoryTab scope={scope} />
         ) : tab === 'suppliers' ? (
           <SuppliersTab scope={scope} prevScope={prevScope} period={period} />
         ) : tab === 'kitchen' ? (
-          <KitchenAnalyticsTab scope={scope} prevScope={prevScope} />
+          <KitchenAnalyticsTab scope={scope} prevScope={prevScope} changeLabel={comparisonLabel(period)} />
         ) : tab === 'compare' ? (
           <AnalyticsCompareTab
             scope={scope}
@@ -161,7 +161,7 @@ function Analytics() {
         ) : tab === 'sales' ? (
           <SalesTab data={data.sales} previous={previous.data?.sales} period={period} hasPrevious={!!prevScope} />
         ) : tab === 'products' ? (
-          <ProductsTab data={data.products} previous={previous.data?.products} hasPrevious={!!prevScope} />
+          <ProductsTab data={data.products} previous={previous.data?.products} period={period} hasPrevious={!!prevScope} />
         ) : tab === 'customers' ? (
           <CustomersTab data={data.customers} period={period} />
         ) : (

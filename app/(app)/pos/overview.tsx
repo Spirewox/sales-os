@@ -6,7 +6,7 @@ import { LivePosPanel } from '@/components/live-pos-panel';
 import { LocationTypeTag } from '@/components/hub-scope-filter';
 import { usePosOverview, type PosLocation, type PosOverview } from '@/hooks/use-pos-overview';
 import { formatCount, formatMoney, plural } from '@/lib/format';
-import { previousRange } from '@/lib/period';
+import { comparisonLabel, previousRange } from '@/lib/period';
 import { PosFilterBar } from './pos-filter-bar';
 import { usePosFilters } from './use-pos-filters';
 import { TransactionFigures } from './transaction-figures';
@@ -23,7 +23,7 @@ export function OverviewTab({ onViewTills, tabHref }: Readonly<{ onViewTills: (l
   const data = overview.data;
   const change = (current: number | undefined, prev: number | undefined) => {
     const pct = current == null ? null : pctChange(current, prev);
-    return pct == null ? null : { pct };
+    return pct == null ? null : { pct, label: comparisonLabel(f.period) };
   };
   const average = data && data.transactions > 0 ? data.netSales / data.transactions : null;
   const prevAverage = previous && previous.transactions > 0 ? previous.netSales / previous.transactions : undefined;

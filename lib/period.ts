@@ -6,6 +6,7 @@ export const PERIOD_PRESETS = [
   { id: '7d', label: 'Last 7 days' },
   { id: '30d', label: 'Last 30 days' },
   { id: 'month', label: 'This month' },
+  { id: 'ytd', label: 'Year to date' },
   { id: 'all', label: 'All time' },
 ] as const;
 
@@ -35,6 +36,8 @@ export function periodRange(p: Period, now: Date = new Date()): { from: string |
       return { from: addDays(today, -29), to: today };
     case 'month':
       return { from: `${today.slice(0, 8)}01`, to: today };
+    case 'ytd':
+      return { from: `${today.slice(0, 4)}-01-01`, to: today };
     case 'custom':
       return { from: p.from ?? null, to: p.to ?? null };
     default:
@@ -42,10 +45,20 @@ export function periodRange(p: Period, now: Date = new Date()): { from: string |
   }
 }
 
-/** The equally long period immediately before `p`, for "vs previous" comparisons. */
+/** The same day a year earlier; 29 February becomes 28 February. */
+function yearBefore(day: string): string {
+  const d = `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`;
+  return d.endsWith('-02-29') ? `${d.slice(0, 8)}28` : d;
+}
+
+/**
+ * What `p` is compared with: the equally long period immediately before it. Year to date is compared
+ * with the same dates last year, since the weeks before 1 January are the December peak.
+ */
 export function previousRange(p: Period, now: Date = new Date()): { from: string; to: string } | null {
   const { from, to } = periodRange(p, now);
   if (!from || !to) return null;
+  if (p.preset === 'ytd') return { from: yearBefore(from), to: yearBefore(to) };
   const [fy, fm, fd] = from.split('-').map(Number);
   const [ty, tm, td] = to.split('-').map(Number);
   const days = Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000) + 1;
@@ -59,6 +72,11 @@ export function inPeriod(value: string | Date | null | undefined, p: Period, now
   const day = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : lagosDay(new Date(value));
   const { from, to } = periodRange(p, now);
   return (!from || day >= from) && (!to || day <= to);
+}
+
+/** Names the comparison when it isn't simply the period before; undefined leaves a figure's usual wording. */
+export function comparisonLabel(p: Period): string | undefined {
+  return p.preset === 'ytd' ? 'vs same dates last year' : undefined;
 }
 
 export function periodLabel(p: Period): string {

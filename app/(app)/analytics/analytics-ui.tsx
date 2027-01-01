@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { ChevronDown, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CHART_TEXT, formatCount } from '@/lib/format';
-import type { Period } from '@/lib/period';
+import { periodRange, type Period } from '@/lib/period';
 
 /* Shared chart settings for every Analytics tab (rules: app/globals.css, docs/ui-ux-improvement-plan.md). */
 export const AXIS_TICK = CHART_TEXT.tick;
@@ -21,8 +21,11 @@ export type GrainOption = [Grain, string];
 /** Grains that make sense for the period: no "Monthly" for 7 days, nothing for a single day. */
 export function grainOptions(period: Period, include: Grain[] = ['day', 'week', 'month']): GrainOption[] {
   const all: GrainOption[] = [['day', 'By day'], ['week', 'By week'], ['month', 'By month']];
+  // Early in January the year to date is as short as the other presets.
+  const { from, to } = periodRange(period);
+  const ytdDays = period.preset === 'ytd' && from && to ? (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 : null;
   const allowed: Grain[] =
-    period.preset === 'today' ? [] : period.preset === '7d' ? ['day'] : period.preset === '30d' || period.preset === 'month' ? ['day', 'week'] : ['day', 'week', 'month'];
+    period.preset === 'today' || ytdDays === 1 ? [] : period.preset === '7d' || (ytdDays != null && ytdDays <= 7) ? ['day'] : period.preset === '30d' || period.preset === 'month' || (ytdDays != null && ytdDays <= 31) ? ['day', 'week'] : ['day', 'week', 'month'];
   return all.filter(([g]) => allowed.includes(g) && include.includes(g));
 }
 

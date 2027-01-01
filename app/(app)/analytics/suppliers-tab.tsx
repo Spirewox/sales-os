@@ -8,7 +8,7 @@ import { Star } from 'lucide-react';
 import { useAllSupplierIssues, useInventory, useStockLogs, useSuppliers } from '@/hooks/use-queries';
 import type { InsightScopeParams } from '@/hooks/use-insights-api';
 import type { StockLog } from '@/types';
-import type { Period } from '@/lib/period';
+import { comparisonLabel, type Period } from '@/lib/period';
 import { CHART_TOOLTIP, formatAxisMoney, formatCount, formatDate, formatMoney, formatMoneyShort, formatPercent, plural } from '@/lib/format';
 import { DataTable, KpiStrip, StatusBadge, type Column, type KpiCell } from '@/components/app';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -140,7 +140,7 @@ export function SuppliersTab({ scope, prevScope, period }: Readonly<{ scope: Ins
   const loading = suppliersLoading || logsLoading;
   const change = ranged && prevScope ? pctChange(a.spend, a.prevSpend) : null;
   const cells: KpiCell[] = [
-    { label: 'Spend', value: formatMoneyShort(a.spend), detail: formatMoney(a.spend), change: change != null ? { pct: change, goodWhen: 'neutral' } : null },
+    { label: 'Spend', value: formatMoneyShort(a.spend), detail: formatMoney(a.spend), change: change != null ? { pct: change, goodWhen: 'neutral', label: comparisonLabel(period) } : null },
     { label: 'Purchase orders', value: formatCount(a.orders), detail: a.orders ? `${formatMoneyShort(a.spend / a.orders)} average` : 'None in this period' },
     { label: 'Suppliers used', value: formatCount(a.used), detail: `of ${formatCount(a.activeTotal)} active`, href: '/suppliers' },
     { label: 'Open issues', value: formatCount(a.openIssues), tone: a.openIssues ? 'warning' : 'default', detail: a.highOpen ? `${a.highOpen} high severity` : 'None high severity', href: '/suppliers?show=issues' },

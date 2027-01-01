@@ -6,7 +6,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Respons
 import type { AnalyticsOverviewData } from '@/types/api';
 import { PaymentMode } from '@/types';
 import { CHART_TOOLTIP, formatAxisMoney, formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
-import type { Period } from '@/lib/period';
+import { comparisonLabel, type Period } from '@/lib/period';
 import { DataTable, KpiStrip, type Column, type KpiCell } from '@/components/app';
 import {
   AXIS_TICK, BAR_CURSOR, ChartEmpty, Panel, RankedBars, Seg, SourceNote, TabLayout, TwoCol,
@@ -56,7 +56,7 @@ export function SalesTab({ data, previous, period, hasPrevious }: Readonly<{ dat
   const prevAov = previous && prevOrders ? previous.totalRevenue / prevOrders : undefined;
   const change = (curr: number, prev: number | undefined) => {
     const pct = hasPrevious ? pctChange(curr, prev) : null;
-    return pct == null ? null : { pct };
+    return pct == null ? null : { pct, label: comparisonLabel(period) };
   };
 
   const kpis: KpiCell[] = [

@@ -14,12 +14,13 @@ import { useKitchenJobs, type KitchenJobFilters } from '@/hooks/use-kitchen';
 import { dueState, formatDue, MODE_LABELS, naira, pct, type KitchenJob, type KitchenJobList } from '@/lib/kitchen-types';
 import { ErrorPanel, PaymentBadge, StageBadge } from './kitchen-ui';
 
-type Period = 'today' | '7' | '30' | 'month' | 'all';
+type Period = 'today' | '7' | '30' | 'month' | 'ytd' | 'all';
 const PERIODS: { value: Period; label: string }[] = [
   { value: 'today', label: 'Today' },
   { value: '7', label: 'Last 7 days' },
   { value: '30', label: 'Last 30 days' },
   { value: 'month', label: 'This month' },
+  { value: 'ytd', label: 'Year to date' },
   { value: 'all', label: 'All time' },
 ];
 const isPeriod = (v: string | null): v is Period => PERIODS.some((p) => p.value === v);
@@ -42,6 +43,7 @@ export function periodRange(period: Period, now = new Date()): { from?: string; 
   let from: Date;
   if (period === 'today') from = startOfLagosDay(lagos);
   else if (period === 'month') from = new Date(Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), 1) - 60 * 60_000);
+  else if (period === 'ytd') from = new Date(Date.UTC(lagos.getUTCFullYear(), 0, 1) - 60 * 60_000);
   else from = new Date(startOfLagosDay(lagos).getTime() - (Number(period) - 1) * 864e5);
   return { from: from.toISOString() };
 }

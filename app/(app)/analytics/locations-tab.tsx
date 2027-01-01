@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { comparisonLabel, type Period } from '@/lib/period';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCreditSummary, useInventory, useSalesSummaries } from '@/hooks/use-queries';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
@@ -47,7 +48,7 @@ const METRICS: [Metric, string][] = [['revenue', 'Revenue'], ['orders', 'Orders'
  * against the previous equal period, plus credit and stock as they stand now. Built from one sales
  * summary per location, the credit book and inventory, all grouped by location.
  */
-export function LocationsTab({ scope, prevScope }: Readonly<{ scope: InsightScopeParams; prevScope: InsightScopeParams | null }>) {
+export function LocationsTab({ scope, prevScope, period }: Readonly<{ scope: InsightScopeParams; prevScope: InsightScopeParams | null; period: Period }>) {
   const router = useRouter();
   const { isAdmin } = usePermissions();
   const hubScope = useHubScopeFilter();
@@ -125,7 +126,7 @@ export function LocationsTab({ scope, prevScope }: Readonly<{ scope: InsightScop
       label: 'Revenue across locations',
       value: formatMoneyShort(total),
       detail: `${formatCount(rows.length)} locations: ${formatCount(hubs)} hubs, ${formatCount(rows.length - hubs)} RSPs`,
-      change: prevTotal != null ? (() => { const c = pctChange(total, prevTotal); return c != null ? { pct: c } : null; })() : null,
+      change: prevTotal != null ? (() => { const c = pctChange(total, prevTotal); return c != null ? { pct: c, label: comparisonLabel(period) } : null; })() : null,
     },
     {
       label: 'Top location',
@@ -229,7 +230,7 @@ export function LocationsTab({ scope, prevScope }: Readonly<{ scope: InsightScop
 
       <Panel
         title="Location comparison"
-        subtitle={prevScope ? 'This period against the previous one of the same length' : 'All time'}
+        subtitle={prevScope ? (period.preset === 'ytd' ? 'This year so far against the same dates last year' : 'This period against the previous one of the same length') : 'All time'}
         control={<Seg label="Compare by" value={metric} onChange={setMetric} options={METRICS} />}
         bodyClassName="h-75"
       >

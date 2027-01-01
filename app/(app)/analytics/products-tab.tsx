@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { AnalyticsOverviewData } from '@/types/api';
+import { comparisonLabel, type Period } from '@/lib/period';
 import { CHART_TOOLTIP, formatAxisMoney, formatCount, formatMoney, formatMoneyShort, plural } from '@/lib/format';
 import { DataTable, KpiStrip, StatusBadge, type Column, type KpiCell } from '@/components/app';
 import { AXIS_TICK, BAR_CURSOR, ChartEmpty, Panel, RankedBars, Seg, SourceNote, TabLayout, TwoCol, pctChange } from './analytics-ui';
@@ -15,7 +16,7 @@ type DeadRow = ProductsData['deadStock'][number];
 const productHref = (id?: string) => (id ? `/inventory?product=${encodeURIComponent(id)}` : undefined);
 const shortName = (s: string) => (s.length > 18 ? `${s.slice(0, 17)}…` : s);
 
-export function ProductsTab({ data, previous, hasPrevious }: Readonly<{ data: ProductsData; previous?: ProductsData; hasPrevious: boolean }>) {
+export function ProductsTab({ data, previous, period, hasPrevious }: Readonly<{ data: ProductsData; previous?: ProductsData; period: Period; hasPrevious: boolean }>) {
   const router = useRouter();
   const { productRevenue, categoryRevenue, stockTurnover, deadStock } = data;
   const [topMetric, setTopMetric] = useState<'revenue' | 'count'>('revenue');
@@ -30,7 +31,7 @@ export function ProductsTab({ data, previous, hasPrevious }: Readonly<{ data: Pr
   const catTotal = categoryRevenue.reduce((s, c) => s + c.revenue, 0);
   const change = (curr: number, prev?: number) => {
     const pct = hasPrevious ? pctChange(curr, prev) : null;
-    return pct == null ? null : { pct };
+    return pct == null ? null : { pct, label: comparisonLabel(period) };
   };
 
   const kpis: KpiCell[] = [
