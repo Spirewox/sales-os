@@ -136,7 +136,7 @@ export function LocationsTab({ scope, prevScope, period }: Readonly<{ scope: Ins
     {
       label: 'Growing vs previous',
       value: prevScope ? `${formatCount(growers.length)} of ${formatCount(rows.length)}` : '-',
-      detail: prevScope ? (fastest && fastest.change != null ? `Fastest: ${fastest.name}, +${formatPercent(fastest.change, 1)}` : 'No growth to compare') : 'No previous period for All time',
+      detail: prevScope ? (fastest && fastest.change != null ? (fastest.change < 0 ? `Smallest drop: ${fastest.name}, ${formatPercent(-fastest.change, 1)}` : `Fastest: ${fastest.name}, +${formatPercent(fastest.change, 1)}`) : 'No growth to compare') : 'No previous period for All time',
       tone: prevScope && growers.length < rows.length / 2 ? 'warning' : 'default',
     },
     {
