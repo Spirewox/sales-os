@@ -103,6 +103,9 @@ export function resolveReportParam(
   return can(def.permission) ? { kind: 'builtin', def } : { kind: 'denied' };
 }
 
+/** A count or a stock quantity. Part quantities show (25.5 Kg), so a row's movements add up on screen. */
+export const formatReportNumber = (n: number) => n.toLocaleString('en-NG', { maximumFractionDigits: 3 });
+
 /** Columns whose total means something: amounts and counts the server totalled, never averages or shares. */
 export const summableColumns = (result: ReportResult) =>
   result.columns.filter((c) => (c.kind === 'money' || c.kind === 'number') && result.totals[c.key] != null);

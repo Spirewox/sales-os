@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  REPORTS, MAX_REPORT_COLUMNS, customReportSummary, kpiRows, reportChart, customReportName, mergeMeasureRows, reportDraftError, savedReportMeasures, reportExportColumns, reportKpiColumns, reportQueryKey, reportRowsWithTotal, resolveReportParam, savedReportRunnable, summableColumns, visibleReports,
+  REPORTS, MAX_REPORT_COLUMNS, formatReportNumber, customReportSummary, kpiRows, reportChart, customReportName, mergeMeasureRows, reportDraftError, savedReportMeasures, reportExportColumns, reportKpiColumns, reportQueryKey, reportRowsWithTotal, resolveReportParam, savedReportRunnable, summableColumns, visibleReports,
   type ReportResult, type SavedReport,
 } from './reports';
 import { buildCsv } from './export';
@@ -20,6 +20,12 @@ const RESULT: ReportResult = {
   capped: false,
   generatedAt: '2026-11-26T10:00:00Z',
 };
+
+describe('formatReportNumber', () => {
+  it('keeps part quantities and groups thousands', () => {
+    assert.deepEqual([6, 25.5, 0.125, 12500, -1.5, 0].map(formatReportNumber), ['6', '25.5', '0.125', '12,500', '-1.5', '0']);
+  });
+});
 
 describe('REPORTS', () => {
   it('has nine ready-made reports, each with a unique key, and no Sales by staff', () => {

@@ -33,7 +33,7 @@ The tab has a toggle: **Reports** and **Ask**. Everything follows the page's loc
 | Customers | Top customers | Customer, Type, Location, Orders, Spent, Last purchase | `customers.view` | yes |
 | Credit | Credit aging | Customer, Outstanding, Not due, 1-30, 31-60, 61-90, Over 90 days | `credits.view` | no, today's position |
 | Inventory | Stock valuation | Product, SKU, Location, On hand, Unit, Avg cost, Stock value | `inventory.view` | no, today's position |
-| Inventory | Stock movements | Product, Opening, Purchased, Transferred in, Transferred out, Sold, Adjusted, Closing | `inventory.view` | yes |
+| Inventory | Stock movements | Product, Location, Unit, Opening, Purchased, Transferred in, Transferred out, Sold, Kitchen use, Returned, Adjusted, Closing | `inventory.view` | yes |
 | Suppliers | Purchases by supplier | Supplier, Purchases, Total spend, Avg order, Last purchase | `suppliers.view` | yes |
 
 A report someone can't open is hidden; a shared link to one shows the library and "You don't have access to that report."

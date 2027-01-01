@@ -9,9 +9,9 @@ import { useExport } from '@/hooks/use-export';
 import type { InsightScopeParams } from '@/hooks/use-insights-api';
 import { useCustomReport, useDeleteSavedReport, useReport } from '@/hooks/use-reports';
 import { DATASETS } from '@/lib/explore';
-import { formatCount, formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import {
-  reportChart, reportExportColumns, reportKpiColumns, reportRowsWithTotal, savedReportMeasures, savedReportRunnable,
+  formatReportNumber, reportChart, reportExportColumns, reportKpiColumns, reportRowsWithTotal, savedReportMeasures, savedReportRunnable,
   type ReportColumn, type ReportDef, type ReportRow, type SavedReport,
 } from '@/lib/reports';
 import { InsightButton } from '@/components/insight-button';
@@ -24,7 +24,7 @@ type Row = ReportRow & { __id: string };
 const showValue = (kind: ReportColumn['kind'], v: string | number | null | undefined) => {
   if (v == null || v === '') return '-';
   if (kind === 'money') return formatMoney(Number(v));
-  if (kind === 'number') return formatCount(Number(v));
+  if (kind === 'number') return formatReportNumber(Number(v));
   if (kind === 'percent') return `${Number(v).toFixed(1)}%`;
   if (kind === 'date') return formatDate(String(v));
   return String(v);
@@ -66,14 +66,25 @@ export function ReportViewer({ def, scope, meta, onBack }: Readonly<{ def: Repor
 
   const rows: Row[] = useMemo(() => (result?.rows ?? []).map((r, i) => ({ ...r, __id: String(i) })), [result]);
   const firstValue = result?.columns.find((c, i) => i > 0 && numeric(c.kind))?.key;
-  const columns: Column<Row>[] = (result?.columns ?? []).map((c, i) => ({
-    id: c.key,
-    header: c.label,
-    align: numeric(c.kind) ? 'right' : undefined,
-    cell: (r) => <span className={numeric(c.kind) ? 'tabular-nums' : undefined}>{showValue(c.kind, r[c.key])}</span>,
-    sortValue: (r) => r[c.key],
-    mobile: i === 0 ? 'title' : c.key === firstValue ? 'value' : i <= 2 ? 'subtitle' : 'meta',
-  }));
+  const columns: Column<Row>[] = (result?.columns ?? []).map((c, i) => {
+    const mobile = i === 0 ? 'title' : c.key === firstValue ? 'value' : i <= 2 ? 'subtitle' : 'meta';
+    // The phone list has no headers, so a figure there says what it is (the main amount reads on its own).
+    const labelled = mobile === 'meta' || (numeric(c.kind) && !(mobile === 'value' && c.kind === 'money'));
+    return {
+      id: c.key,
+      header: c.label,
+      align: numeric(c.kind) ? 'right' : undefined,
+      className: i === 0 && c.kind === 'text' ? 'min-w-40' : undefined,
+      cell: (r) => (
+        <span className={numeric(c.kind) ? 'tabular-nums' : undefined}>
+          {labelled && <span className="font-normal text-muted-foreground md:hidden">{c.label} </span>}
+          {showValue(c.kind, r[c.key])}
+        </span>
+      ),
+      sortValue: (r) => r[c.key],
+      mobile,
+    };
+  });
   // Days read as "25 Nov" on the chart.
   const chart = useMemo(() => {
     const c = result ? reportChart(result) : null;
