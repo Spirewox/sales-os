@@ -62,7 +62,7 @@ export const axiosGet = async (
     return res.data;
   } catch (error) {
     if (isAxiosError(error)) {
-      throw new Error(axiosErrorMessage(error, error.message));
+      throw new ApiError(axiosErrorMessage(error, error.message), error.response?.status, error.response?.data);
     }
     throw error;
   }

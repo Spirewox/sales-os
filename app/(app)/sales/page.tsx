@@ -1,10 +1,10 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { PaymentMode, SalesChannel } from '@/types';
 import { FileSpreadsheet, History, Plus, Receipt, Upload } from 'lucide-react';
 import { formatCount, formatDate, formatDateTime, formatMoney, formatMoneyShort, plural } from '@/lib/format';
-import { comparisonLabel, lagosDay, periodLabel } from '@/lib/period';
+import { comparisonLabel, lagosDay } from '@/lib/period';
 import {
   DataTable, EmptyState, KpiStrip, OverflowMenu, PageHeader, SectionErrorBoundary, StatusBadge, type Column,
 } from '@/components/app';
@@ -12,6 +12,8 @@ import { saleBalance, saleItemsLabel, salePaymentStatus, saleRef, unitsSoldRows 
 import { useSalesPage } from './use-sales-page';
 import { SalesFilterBar } from './sales-filter-bar';
 import { SaleDetailPanel } from './sale-detail-panel';
+import { Button } from '@/components/ui/button';
+import { SaleUnavailable } from './sale-unavailable';
 import { RecordSaleSheet } from './add-sale-modal';
 import { SalesImportModal, SalesImportReceipt } from './sales-import-modal';
 import { SalesImportHistory } from './sales-import-history';
@@ -133,7 +135,17 @@ function Sales() {
   const paymentReviewId = canReviewPayments ? url.get('payment') : null;
   const tableLoading = p.salesLoading || p.salesFetching;
   const columns = salesColumns(lagosDay());
-  const period = periodLabel(filters.period).toLowerCase();
+  const period = filters.periodText.toLowerCase();
+  // A linked sale is brought into view: the figures and payments above push the list off the screen.
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrolledTo = useRef('');
+  useEffect(() => {
+    if (!filters.onlySale) scrolledTo.current = '';
+    else if (!tableLoading && scrolledTo.current !== filters.onlySale) {
+      scrolledTo.current = filters.onlySale;
+      listRef.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [filters.onlySale, tableLoading]);
   const units = unitsSoldRows(kpis.unitsByUnit);
   const [topUnit, ...otherUnits] = units;
   const unitLabel = (u: { unit: string; qty: number }) => `${u.qty.toLocaleString('en-NG')} ${u.unit}`;
@@ -220,12 +232,14 @@ function Sales() {
 
       <SalesFilterBar
         filters={filters}
-        hubScope={p.hubScope}
+        canPickCustomer={p.canSeeCustomers}
         agents={p.agents}
         categories={p.productCategories}
         skuOptions={p.skuOptions}
         trailing={p.exportMenu}
-        resultLabel={tableLoading ? 'Loading sales…' : salesMeta.totalPages > 1 ? `${(salesMeta.page - 1) * salesMeta.limit + 1} to ${Math.min(salesMeta.page * salesMeta.limit, salesMeta.total)} of ${plural(salesMeta.total, 'sale')}` : plural(salesMeta.total, 'sale')}
+        resultLabel={tableLoading ? 'Loading sales…' : filters.onlySale ? (
+          <>{plural(salesMeta.total, 'sale')}. <Button type="button" variant="link" size="xs" onClick={filters.showAllSales}>Show all sales</Button></>
+        ) : salesMeta.totalPages > 1 ? `${(salesMeta.page - 1) * salesMeta.limit + 1} to ${Math.min(salesMeta.page * salesMeta.limit, salesMeta.total)} of ${plural(salesMeta.total, 'sale')}` : plural(salesMeta.total, 'sale')}
       />
 
       {openSaleReviews.length > 0 && (
@@ -249,6 +263,7 @@ function Sales() {
       <PaymentReviewDrawer reviewId={paymentReviewId} onClose={() => url.set({ payment: null })} />
       <CreditReviewDrawer saleId={reviewSaleId} onClose={() => setReviewSaleId(null)} />
 
+      <div ref={listRef} className="scroll-my-24">
       <SectionErrorBoundary label="Sales">
         <DataTable
           label="Sales"
@@ -268,14 +283,17 @@ function Sales() {
               size="compact"
               icon={<Receipt />}
               title="No sales to show"
-              description={filters.hasFilters ? `No sales match these filters for ${period}.` : `No sales recorded for ${period}.`}
-              action={filters.hasFilters ? (
+              description={filters.onlySale ? 'This sale could not be found, or you do not have access to its location.' : filters.hasFilters ? `No sales match these filters for ${period}.` : `No sales recorded for ${period}.`}
+              action={filters.onlySale ? (
+                <Button type="button" variant="link" onClick={filters.showAllSales}>Show all sales</Button>
+              ) : filters.hasFilters ? (
                 <button type="button" onClick={filters.clearAll} className="text-sm font-medium text-primary hover:underline">Clear filters</button>
               ) : recordButton}
             />
           }
         />
       </SectionErrorBoundary>
+      </div>
 
       {/* Phones: Record sale stays in reach at the bottom of the screen. */}
       {canCreate && (
@@ -284,6 +302,10 @@ function Sales() {
             <Plus size={16} aria-hidden /> Record sale
           </button>
         </div>
+      )}
+
+      {p.saleId && !p.selectedSale && (
+        <SaleUnavailable loading={p.saleFetching} error={p.saleError} onRetry={() => void p.retrySale()} onClose={p.closeDetailPanel} />
       )}
 
       {p.saleId && p.selectedSale && (
