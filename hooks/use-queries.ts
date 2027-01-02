@@ -1028,7 +1028,13 @@ export function useUpdateCustomer() {
       // The API may answer with the customer or with { data: customer }.
       return mapCustomer(unwrapApiEntity<ApiCustomer>(res), hubMap);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['customers'] }),
+    onSuccess: (_customer, sent) => {
+      qc.invalidateQueries({ queryKey: ['customers'] });
+      if (sent.customer_name === undefined) return;
+      // Their sales, credits and kitchen orders show the name too; the API updates those just after it answers.
+      for (const key of ['sales', 'kitchen', 'creditReviews', 'pos-overview', 'auditLogs']) qc.invalidateQueries({ queryKey: [key] });
+      invalidateCredits(qc);
+    },
   });
 }
 

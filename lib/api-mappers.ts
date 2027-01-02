@@ -145,6 +145,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   IMPORT_BULK_UPLOAD: 'Import bulk upload',
   CREATE_INVENTORY_REQUEST: 'Create inventory request',
   FULFILL_INVENTORY_REQUEST: 'Fulfill inventory request',
+  RENAME_CUSTOMER: 'Rename customer',
 };
 
 export function formatAuditAction(action: string): string {
