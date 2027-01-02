@@ -119,7 +119,7 @@ function CustomerField({ idPrefix, value, exclude, onChange }: Readonly<{ idPref
   const [debounced, setDebounced] = useState('');
   const [picked, setPicked] = useState<Customer | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search.trim()), 300);
+    const timer = setTimeout(() => setDebounced(search.trim()), 200);
     return () => clearTimeout(timer);
   }, [search]);
   const { data, isFetching } = useCustomers({ search: debounced || undefined, limit: 50 });

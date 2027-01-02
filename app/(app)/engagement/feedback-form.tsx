@@ -29,7 +29,7 @@ export function FeedbackForm({ initialCustomerId, onClose }: Readonly<{ initialC
   }, [initialCustomerId]);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 200);
     return () => clearTimeout(timer);
   }, [search]);
 

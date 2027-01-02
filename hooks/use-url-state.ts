@@ -50,7 +50,7 @@ export function useDebouncedUrlField(
     const timer = setTimeout(() => {
       const current = new URLSearchParams(window.location.search).get(key) ?? '';
       if (current === value) set({ [key]: next || null });
-    }, 300);
+    }, 200);
     return () => clearTimeout(timer);
   }, [draft, key, set, value]);
 

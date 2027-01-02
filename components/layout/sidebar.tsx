@@ -80,9 +80,10 @@ function RailTip({ label, show, children }: Readonly<{ label: string; show: bool
 export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProps>) {
   const pathname = usePathname();
   const { can } = usePermissions();
-  const { data: inventory } = useInventory(undefined, { enabled: can('inventory.view') });
+  // This menu is on every page, so it asks only for what it counts.
+  const { data: lowStockItems } = useInventory({ low_stock: true }, { enabled: can('inventory.view') });
   const canViewInteractions = can('interactions.view');
-  const { data: feedback } = useFeedback(undefined, { enabled: canViewInteractions });
+  const { data: openFeedback } = useFeedback({ status: 'open' }, { enabled: canViewInteractions });
   const { data: enquiries } = useEnquiries(undefined, { enabled: canViewInteractions });
   const { data: creditSummary = [] } = useCreditSummary(undefined, { enabled: can('credits.view') });
   // New jobs waiting to be accepted (limit 1: only the stage counts are needed).
@@ -103,11 +104,11 @@ export function Sidebar({ mobileOpen, onMobileOpenChange }: Readonly<SidebarProp
   }, [mobileOpen, onMobileOpenChange]);
 
   const counts = useMemo(() => {
-    const lowStock = inventory?.filter((i) => i.currentStock <= i.minStockLevel).length ?? 0;
-    const openTickets = (feedback?.filter((f) => f.status === 'Open').length ?? 0) + (enquiries?.filter((e) => e.status === 'Open').length ?? 0);
+    const lowStock = lowStockItems?.length ?? 0;
+    const openTickets = (openFeedback?.length ?? 0) + (enquiries?.filter((e) => e.status === 'Open').length ?? 0);
     const overdue = creditSummary.reduce((sum, row) => sum + row.overdueCount, 0);
     return { lowStock, openTickets, overdue, newJobs: kitchenJobs?.counts.new ?? 0 };
-  }, [inventory, feedback, enquiries, creditSummary, kitchenJobs]);
+  }, [lowStockItems, openFeedback, enquiries, creditSummary, kitchenJobs]);
 
   const visible = (item: NavItem) => (item.anyOf ? item.anyOf.some((p) => can(p)) : !item.permission || can(item.permission));
 

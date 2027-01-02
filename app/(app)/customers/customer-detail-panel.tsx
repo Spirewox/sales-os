@@ -70,7 +70,7 @@ export function CustomerDetailPanel({ customer, onClose, onUpdated, prioritySegm
   const [now] = useState(() => Date.now());
 
   const { data: salesList, isLoading: salesLoading } = useSales({ customer_id: customer.id, limit: 200, exclude_voided: true });
-  const { data: feedback = [] } = useFeedback();
+  const { data: feedback = [] } = useFeedback({ customer_id: customer.id });
   const { data: enquiries = [] } = useEnquiries();
   const { data: compensations = [] } = useCompensations();
   const { data: allCredits = [], isLoading: creditsLoading } = useCustomerCredits(customer.id);
