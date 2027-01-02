@@ -25,10 +25,10 @@ function Engagement() {
   const canLogFeedback = interactions && can('interactions.create');
   const [feedbackSignal, setFeedbackSignal] = useState(0);
 
-  // Same queries (and cache keys) as the Interactions tab and the sidebar badge.
-  const { data: feedback } = useFeedback(undefined, { enabled: interactions });
+  // Same queries (and cache keys) as the sidebar badge.
+  const { data: openFeedback } = useFeedback({ status: 'open' }, { enabled: interactions });
   const { data: enquiries } = useEnquiries(undefined, { enabled: interactions });
-  const openTickets = (feedback?.filter((f) => f.status === 'Open').length ?? 0)
+  const openTickets = (openFeedback?.length ?? 0)
     + (enquiries?.filter((e) => e.status === 'Open').length ?? 0);
 
   const tabs: SectionTab<EngagementTab>[] = [

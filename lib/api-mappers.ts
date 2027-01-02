@@ -15,7 +15,6 @@ import {
   ApiAuditLog,
   ApiTask,
   ApiSegment,
-  ApiCreditCustomerSummary,
   ApiDashboardMetricsRaw,
   DashboardMetricsData,
   ApiProductSupplierRow,
@@ -51,7 +50,6 @@ import {
   SalesChannel,
   DeliveryStatus,
 } from '@/types';
-import { mapCreditCustomerSummary } from '@/lib/credit-mappers';
 import { primaryFirstIds } from '@/lib/user-locations';
 import { locationTypeLabel } from '@/lib/location-kinds';
 
@@ -645,31 +643,14 @@ export function mapTask(t: ApiTask): Task {
 export function normalizeDashboardMetrics(
   raw: ApiDashboardMetricsRaw,
   extras: {
-    creditSummary?: ApiCreditCustomerSummary[];
-    inventory?: InventoryItem[];
     feedbacks?: Feedback[];
     enquiries?: Enquiry[];
     customers?: Customer[];
   } = {},
 ): DashboardMetricsData {
-  const creditRows = extras.creditSummary ?? [];
-  const creditSummaries = creditRows.map(mapCreditCustomerSummary);
-  const inventory = extras.inventory ?? [];
   const feedbacks = extras.feedbacks ?? [];
   const enquiries = extras.enquiries ?? [];
   const customers = extras.customers ?? [];
-
-  const totalOutstanding = creditSummaries.reduce((s, r) => s + r.totalOutstanding, 0);
-  const overdueCreditsCount = creditSummaries.reduce((s, r) => s + r.overdueCount, 0);
-  const pendingCreditsCount = creditSummaries.reduce((s, r) => s + r.openCreditCount, 0);
-  const overdueAmount = creditSummaries
-    .filter((r) => r.overdueCount > 0)
-    .reduce((s, r) => s + r.totalOutstanding, 0);
-
-  const lowStockCount = inventory.filter(
-    (i) => i.currentStock <= i.minStockLevel && i.currentStock > 0,
-  ).length;
-  const outOfStockCount = inventory.filter((i) => i.currentStock <= 0).length;
 
   const openFeedback = feedbacks.filter((f) => f.status === 'Open').length;
   const openEnquiries = enquiries.filter((e) => e.status === 'Open').length;
@@ -685,12 +666,9 @@ export function normalizeDashboardMetrics(
     totalCustomers: raw.totalCustomers ?? customers.length,
     revenueToday: raw.revenue_today ?? 0,
     salesToday: raw.sales_today ?? 0,
-    totalOutstanding,
-    overdueCreditsCount: raw.overdue_credits_count ?? overdueCreditsCount,
-    overdueAmount,
-    pendingCreditsCount: raw.pending_credits_count ?? pendingCreditsCount,
-    lowStockCount: raw.low_stock_count ?? lowStockCount,
-    outOfStockCount,
+    overdueCreditsCount: raw.overdue_credits_count ?? 0,
+    pendingCreditsCount: raw.pending_credits_count ?? 0,
+    lowStockCount: raw.low_stock_count ?? 0,
     openFeedback,
     openEnquiries,
     openTickets: raw.open_interactions ?? openFeedback + openEnquiries,
@@ -700,9 +678,7 @@ export function normalizeDashboardMetrics(
     openComplaints: raw.openComplaints ?? 0,
     revenueTrend: raw.revenue_trend ?? [],
     customers,
-    inventory,
     feedbacks,
     enquiries,
-    creditSummaries,
   };
 }

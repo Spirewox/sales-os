@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData, useQueries } f
 import { useLayoutEffect } from 'react';
 import { HAS_API, requireApi } from '@/lib/require-api';
 import { submitBulkJob, waitForBulkJob, downloadBulkExport, saveSalesWorkbook } from '@/lib/bulk-jobs';
+import { sharedHubMap } from '@/lib/hub-map';
 import { ApiError, axiosGet, axiosPost, axiosPatch, axiosDelete, axiosGetBlob, axiosPostForm } from '@/lib/api';
 import { customerTypeToApi, customerCompanyNameForApi, customerPhoneForApi } from '@/lib/customer-helpers';
 import { mapApiUser } from '@/lib/utils';
@@ -126,7 +127,6 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
 
 type UseQueryEnabledOptions = { enabled?: boolean };
 
-const HUBS_STALE_MS = 5 * 60 * 1000;
 const CUSTOMERS_PAGE_SIZE = 20;
 export const SALES_PAGE_SIZE = 25;
 const AUDIT_PAGE_SIZE = 25;
@@ -350,10 +350,7 @@ async function fetchHubsList(): Promise<Hub[]> {
   return (res.data ?? []).map(mapHub);
 }
 
-async function fetchHubMap(): Promise<Record<string, string>> {
-  const hubs = await fetchHubsList();
-  return buildHubMap(hubs);
-}
+const fetchHubMap = () => sharedHubMap(async () => buildHubMap(await fetchHubsList()));
 
 function invalidateCredits(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['saleCredits'] });
@@ -848,9 +845,8 @@ export type CustomerListFilters = {
 };
 
 /** One page of customers. Shared by the list and its export. */
-export async function fetchCustomers(filters?: CustomerListFilters, hubMap?: Record<string, string>): Promise<CustomerListResult> {
+export async function fetchCustomers(filters?: CustomerListFilters, signal?: AbortSignal): Promise<CustomerListResult> {
   if (!HAS_API) return EMPTY_CUSTOMER_LIST;
-  const hubs = hubMap ?? await fetchHubMap();
   const params: Record<string, string | number | undefined> = {
     search: filters?.search,
     customer_type: filters?.type ? customerTypeToApi(filters.type) : undefined,
@@ -869,7 +865,7 @@ export async function fetchCustomers(filters?: CustomerListFilters, hubMap?: Rec
     min_orders: filters?.min_orders,
     max_orders: filters?.max_orders,
   };
-  const raw = await axiosGet(`customers${buildQuery(params)}`, true);
+  const [hubs, raw] = await Promise.all([fetchHubMap(), axiosGet(`customers${buildQuery(params)}`, true, undefined, signal)]);
   const parsed = parseCustomerListResponse(raw);
   return {
     items: parsed.data.map((c) => mapCustomer(c, hubs)),
@@ -879,19 +875,10 @@ export async function fetchCustomers(filters?: CustomerListFilters, hubMap?: Rec
 }
 
 export function useCustomers(filters?: CustomerListFilters, options?: { enabled?: boolean }) {
-  const qc = useQueryClient();
   return useQuery({
     queryKey: ['customers', filters],
     enabled: options?.enabled ?? true,
-    queryFn: async (): Promise<CustomerListResult> => {
-      if (!HAS_API) return EMPTY_CUSTOMER_LIST;
-      const hubs = await qc.fetchQuery({
-        queryKey: ['hubs'],
-        queryFn: fetchHubsList,
-        staleTime: HUBS_STALE_MS,
-      });
-      return fetchCustomers(filters, buildHubMap(hubs));
-    },
+    queryFn: ({ signal }) => fetchCustomers(filters, signal),
   });
 }
 
@@ -1146,10 +1133,9 @@ type SalesQueryFilters = {
   sort_dir?: 'asc' | 'desc';
 };
 
-/** One page of sales. Shared by the list and its export. */
-export async function fetchSales(filters?: SalesQueryFilters): Promise<SalesListResult> {
+/** One page of sales, without the figures: useSalesSummary has those. Shared by the list and its export. */
+export async function fetchSales(filters?: SalesQueryFilters, signal?: AbortSignal): Promise<Omit<SalesListResult, 'summary'>> {
   if (!HAS_API) return EMPTY_SALES_LIST;
-  const hubMap = await fetchHubMap();
   const params: Record<string, string | number | boolean | undefined> = {
     status: filters?.status,
     date_from: filters?.date_from,
@@ -1169,9 +1155,11 @@ export async function fetchSales(filters?: SalesQueryFilters): Promise<SalesList
     limit: filters?.limit,
     sort_by: filters?.sort_by,
     sort_dir: filters?.sort_dir,
+    include: 'rows',
   };
-  const raw = await axiosGet(`sales${buildQuery(params)}`, true);
-  return parseSalesListResponse(raw, hubMap);
+  const [hubMap, raw] = await Promise.all([fetchHubMap(), axiosGet(`sales${buildQuery(params)}`, true, undefined, signal)]);
+  const { items, meta } = parseSalesListResponse(raw, hubMap);
+  return { items, meta };
 }
 
 export function useSales(
@@ -1182,14 +1170,13 @@ export function useSales(
     queryKey: ['sales', filters],
     enabled: options?.enabled ?? true,
     placeholderData: keepPreviousData,
-    queryFn: () => fetchSales(filters),
+    queryFn: ({ signal }) => fetchSales(filters, signal),
   });
 }
 
 /** KPI summary only — omits page so paging the table does not refetch metrics. */
-async function fetchSalesSummary(filters?: Omit<SalesQueryFilters, 'page' | 'limit'>): Promise<SalesListSummary> {
+async function fetchSalesSummary(filters?: Omit<SalesQueryFilters, 'page' | 'limit'>, signal?: AbortSignal): Promise<SalesListSummary> {
   if (!HAS_API) return EMPTY_SALES_LIST.summary;
-  const hubMap = await fetchHubMap();
   const params: Record<string, string | number | boolean | undefined> = {
     status: filters?.status,
     date_from: filters?.date_from,
@@ -1207,9 +1194,10 @@ async function fetchSalesSummary(filters?: Omit<SalesQueryFilters, 'page' | 'lim
     exclude_voided: filters?.exclude_voided,
     page: 1,
     limit: 1,
+    include: 'summary',
   };
-  const raw = await axiosGet(`sales${buildQuery(params)}`, true);
-  return parseSalesListResponse(raw, hubMap).summary;
+  const raw = await axiosGet(`sales${buildQuery(params)}`, true, undefined, signal);
+  return parseSalesListResponse(raw, {}).summary;
 }
 
 export function useSalesSummary(
@@ -1219,7 +1207,7 @@ export function useSalesSummary(
   return useQuery({
     queryKey: ['sales-summary', filters],
     enabled: options?.enabled ?? true,
-    queryFn: () => fetchSalesSummary(filters),
+    queryFn: ({ signal }) => fetchSalesSummary(filters, signal),
   });
 }
 
@@ -1229,7 +1217,7 @@ export function useSalesSummaries(filtersList: Omit<SalesQueryFilters, 'page' | 
     queries: filtersList.map((filters) => ({
       queryKey: ['sales-summary', filters],
       enabled: options?.enabled ?? true,
-      queryFn: () => fetchSalesSummary(filters),
+      queryFn: ({ signal }) => fetchSalesSummary(filters, signal),
     })),
   });
 }
@@ -1542,9 +1530,8 @@ export function useInventory(filters?: { hub_id?: string; category?: string; low
   return useQuery({
     queryKey: ['inventory', filters],
     enabled: options?.enabled ?? true,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!HAS_API) return [];
-      const hubMap = await fetchHubMap();
       const params: Record<string, string | boolean | undefined> = {
         hub_id: filters?.hub_id,
         category: filters?.category,
@@ -1553,7 +1540,10 @@ export function useInventory(filters?: { hub_id?: string; category?: string; low
         // Active is the API's default; pickers and live stock leave it out.
         status: filters?.status && filters.status !== 'active' ? filters.status : undefined,
       };
-      const res = await axiosGet(`inventory${buildQuery(params)}`, true) as ApiListResponse<ApiProduct[]>;
+      const [hubMap, res] = await Promise.all([
+        fetchHubMap(),
+        axiosGet(`inventory${buildQuery(params)}`, true, undefined, signal) as Promise<ApiListResponse<ApiProduct[]>>,
+      ]);
       return (res.data ?? []).map((p) => mapInventoryItem(p, hubMap));
     },
   });
@@ -1673,13 +1663,12 @@ export type StockLogFilters = {
 };
 
 /** One page of stock movements. Shared by the list and its CSV export. */
-export async function fetchStockLogs(filters?: StockLogFilters): Promise<StockLogsQueryResult> {
+export async function fetchStockLogs(filters?: StockLogFilters, signal?: AbortSignal): Promise<StockLogsQueryResult> {
   if (!HAS_API) return EMPTY_STOCK_LOGS_RESULT;
-  const hubMap = await fetchHubMap();
-  const res = (await axiosGet(
-    `inventory/stock-logs${buildQuery(filters ?? {})}`,
-    true,
-  )) as ApiListResponse<ApiStockLog[]>;
+  const [hubMap, res] = await Promise.all([
+    fetchHubMap(),
+    axiosGet(`inventory/stock-logs${buildQuery(filters ?? {})}`, true, undefined, signal) as Promise<ApiListResponse<ApiStockLog[]>>,
+  ]);
   const rows = (res.data ?? []).map((l) => mapStockLog(l, hubMap));
   const page = res.meta?.page ?? filters?.page ?? 1;
   const limit = res.meta?.limit ?? filters?.limit ?? rows.length;
@@ -1701,9 +1690,9 @@ export function useStockLogs(filters?: StockLogFilters | null) {
     queryKey: ['stockLogs', filters],
     enabled: filters !== null,
     placeholderData: keepPreviousData,
-    queryFn: async (): Promise<StockLogsQueryResult> => {
+    queryFn: async ({ signal }): Promise<StockLogsQueryResult> => {
       if (filters === null) return EMPTY_STOCK_LOGS_RESULT;
-      return fetchStockLogs(filters);
+      return fetchStockLogs(filters, signal);
     },
   });
 }
@@ -1834,8 +1823,7 @@ export function useCustomer(id: string | null) {
     enabled: !!id,
     queryFn: async () => {
       if (!id || !HAS_API) return null;
-      const hubMap = await fetchHubMap();
-      const raw = await axiosGet(`customers/${id}`, true);
+      const [hubMap, raw] = await Promise.all([fetchHubMap(), axiosGet(`customers/${id}`, true)]);
       const entity = unwrapApiEntity<ApiCustomer>(raw);
       return mapCustomer(entity, hubMap);
     },
@@ -1885,16 +1873,18 @@ export function useSuppliers(filters?: {
 }) {
   return useQuery({
     queryKey: ['suppliers', filters],
-    queryFn: async (): Promise<{
+    queryFn: async ({ signal }): Promise<{
       items: Supplier[];
       summary: { total: number; active: number; openIssues: number };
     }> => {
       if (!HAS_API) return { items: [], summary: { total: 0, active: 0, openIssues: 0 } };
-      const hubMap = await fetchHubMap();
-      const raw = await axiosGet(`suppliers${buildQuery(filters ?? {})}`, true) as {
-        data?: ApiSupplier[];
-        summary?: { total?: number; active?: number; open_issues?: number };
-      };
+      const [hubMap, raw] = await Promise.all([
+        fetchHubMap(),
+        axiosGet(`suppliers${buildQuery(filters ?? {})}`, true, undefined, signal) as Promise<{
+          data?: ApiSupplier[];
+          summary?: { total?: number; active?: number; open_issues?: number };
+        }>,
+      ]);
       return {
         items: (raw.data ?? []).map((s) => mapSupplier(s, hubMap)),
         summary: {
@@ -1979,6 +1969,12 @@ export function supplierIssueRows(raw: unknown): ApiSupplierIssue[] {
   return Array.isArray(data) ? (data as ApiSupplierIssue[]) : [];
 }
 
+/** The logged issues of these suppliers. */
+export async function fetchIssuesOfSuppliers(supplierIds: string[]): Promise<SupplierIssue[]> {
+  const wanted = new Set(supplierIds);
+  return supplierIssueRows(await axiosGet('suppliers/issues', true)).map(mapSupplierIssue).filter((i) => wanted.has(i.supplierId));
+}
+
 export function useSupplierIssues(supplierId: string | null) {
   return useQuery({
     queryKey: ['supplierIssues', supplierId],
@@ -1992,11 +1988,7 @@ export function useSupplierIssues(supplierId: string | null) {
   });
 }
 
-/**
- * Issues for many suppliers at once (the API only exposes a per-supplier
- * endpoint). Fetched in batches of 8 so the list page can show an accurate
- * open-issue count on every row.
- */
+/** Issues for many suppliers in one request, so the list page can show an open-issue count on every row. */
 export function useAllSupplierIssues(supplierIds: string[]) {
   const ids = [...supplierIds].sort();
   return useQuery({
@@ -2004,22 +1996,7 @@ export function useAllSupplierIssues(supplierIds: string[]) {
     enabled: HAS_API && ids.length > 0,
     staleTime: 60_000,
     queryFn: async (): Promise<SupplierIssue[]> => {
-      const all: SupplierIssue[] = [];
-      for (let i = 0; i < ids.length; i += 8) {
-        const rows = await Promise.all(
-          ids.slice(i, i + 8).map(async (id) => {
-            try {
-              const raw = await axiosGet(`suppliers/${id}/issues`, true);
-              const list = supplierIssueRows(raw);
-              return list.map(mapSupplierIssue);
-            } catch {
-              return [];
-            }
-          }),
-        );
-        rows.forEach((r) => all.push(...r));
-      }
-      return all;
+      return fetchIssuesOfSuppliers(ids);
     },
   });
 }
@@ -2306,7 +2283,7 @@ export function useCreditSummary(filters?: { search?: string; flagged?: boolean;
   return useQuery({
     queryKey: ['creditSummary', filters],
     enabled: options?.enabled ?? true,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!HAS_API) return [];
       const params = new URLSearchParams();
       if (filters?.search) params.set('search', filters.search);
@@ -2315,7 +2292,7 @@ export function useCreditSummary(filters?: { search?: string; flagged?: boolean;
       if (filters?.hub_id) params.set('hub_id', filters.hub_id);
       const qs = params.toString();
       const path = qs ? `credits/summary?${qs}` : 'credits/summary';
-      const res = await axiosGet(path, true) as ApiListResponse<ApiCreditCustomerSummary[]>;
+      const res = await axiosGet(path, true, undefined, signal) as ApiListResponse<ApiCreditCustomerSummary[]>;
       return res.data.map(mapCreditCustomerSummary);
     },
   });
@@ -2490,7 +2467,7 @@ export function useFlagCredit() {
 }
 
 // --- Feedback ---
-export function useFeedback(filters?: { status?: string }, options?: UseQueryEnabledOptions) {
+export function useFeedback(filters?: { status?: 'open' | 'resolved'; customer_id?: string }, options?: UseQueryEnabledOptions) {
   return useQuery({
     queryKey: ['feedback', filters],
     enabled: options?.enabled ?? true,
@@ -2843,31 +2820,26 @@ export function useDashboardMetrics(): ReturnType<typeof useQuery<DashboardMetri
       requireApi();
 
       const [
+        hubMap,
         metricsRaw,
-        creditSummaryRes,
-        inventoryRes,
         feedbackRaw,
         enquiryRaw,
         customerRaw,
       ] = await Promise.all([
+        fetchHubMap(),
         axiosGet('dashboard/metrics', true) as Promise<ApiDashboardMetricsRaw>,
-        axiosGet('credits/summary', true) as Promise<ApiListResponse<ApiCreditCustomerSummary[]>>,
-        axiosGet('inventory', true) as Promise<ApiListResponse<ApiProduct[]>>,
-        axiosGet('feedbacks', true),
+        // Only open ones are counted and listed here; credit and stock come from useAttentionData.
+        axiosGet('feedbacks?status=open', true),
         axiosGet('enquiries', true),
         axiosGet('customers', true),
       ]);
 
-      const hubMap = await fetchHubMap();
-      const inventory = (inventoryRes.data ?? []).map((p) => mapInventoryItem(p, hubMap));
       const feedbackList: ApiFeedback[] = Array.isArray(feedbackRaw) ? feedbackRaw : (feedbackRaw as ApiListResponse<ApiFeedback[]>).data ?? [];
       const enquiryList: ApiEnquiry[] = Array.isArray(enquiryRaw) ? enquiryRaw : (enquiryRaw as ApiListResponse<ApiEnquiry[]>).data ?? [];
       const customerList = parseCustomerListResponse(customerRaw);
       const customers = customerList.data.map((c) => mapCustomer(c, hubMap));
 
       return normalizeDashboardMetrics(metricsRaw, {
-        creditSummary: creditSummaryRes.data,
-        inventory,
         feedbacks: feedbackList.map(mapFeedback),
         enquiries: enquiryList.map(mapEnquiry),
         customers,

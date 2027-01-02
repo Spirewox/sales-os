@@ -1,3 +1,4 @@
+import { sharedHubMap } from '@/lib/hub-map';
 import { axiosGet } from '@/lib/api';
 import {
   buildHubMap,
@@ -36,11 +37,10 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return s ? `?${s}` : '';
 }
 
-async function fetchHubMap(): Promise<Record<string, string>> {
-  if (!HAS_API) return {};
+const fetchHubMap = () => sharedHubMap(async () => {
   const res = (await axiosGet('hub', true)) as ApiListResponse<ApiHub[]>;
   return buildHubMap((res.data ?? []).map(mapHub));
-}
+});
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;

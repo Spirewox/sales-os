@@ -1,4 +1,5 @@
 import axios, { AxiosError, isAxiosError } from "axios";
+import { changesHubMap, forgetHubMap } from "@/lib/hub-map";
 
 const base_url = process.env.NEXT_PUBLIC_API_URL;
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -7,6 +8,9 @@ const REQUEST_TIMEOUT_MS = 8_000;
 if (process.env.NODE_ENV === 'development' && !process.env.NEXT_PUBLIC_API_URL) {
   axios.defaults.adapter = async (config) => (await import('@/lib/mock-api/handler')).mockAdapter(config);
 }
+
+// Every write goes through here, so the shared location names can't outlive a change to them.
+const forgetHubsAfter = (endpoint: string) => { if (changesHubMap(endpoint)) forgetHubMap(); };
 
 const authConfig = (withAuth?: boolean) => ({
   withCredentials: withAuth,
@@ -53,11 +57,14 @@ export const axiosGet = async (
   endpoint: string,
   withAuth?: boolean,
   timeoutMs?: number,
+  /** From a query function: drops the request when its answer is no longer wanted, such as an older search. */
+  signal?: AbortSignal,
 ) => {
   try {
     const res = await axios.get(`${base_url}${endpoint}`, {
       ...authConfig(withAuth),
       ...(timeoutMs != null ? { timeout: timeoutMs } : {}),
+      signal,
     });
     return res.data;
   } catch (error) {
@@ -85,6 +92,8 @@ export const axiosPost = async (
       throw new ApiError(axiosErrorMessage(error), error.response?.status, error.response?.data);
     }
     throw error;
+  } finally {
+    forgetHubsAfter(endpoint);
   }
 };
 
@@ -101,6 +110,8 @@ export const axiosPatch = async (
       throw new Error(axiosErrorMessage(error));
     }
     throw error;
+  } finally {
+    forgetHubsAfter(endpoint);
   }
 };
 
@@ -117,6 +128,8 @@ export const axiosPut = async (
       throw new Error(axiosErrorMessage(error));
     }
     throw error;
+  } finally {
+    forgetHubsAfter(endpoint);
   }
 };
 
@@ -129,6 +142,8 @@ export const axiosDelete = async (endpoint: string, withAuth?: boolean) => {
       throw new Error(axiosErrorMessage(error));
     }
     throw error;
+  } finally {
+    forgetHubsAfter(endpoint);
   }
 };
 

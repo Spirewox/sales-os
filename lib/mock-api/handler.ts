@@ -584,6 +584,7 @@ const GET_ROUTES: Route[] = [
     data: db.suppliers.filter((s) => matches(q, s.name, s.contact_person)),
     summary: { total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length },
   })],
+  [/^suppliers\/issues$/, () => ok(db.supplierIssues)],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {
     const name = db.suppliers.find((s) => s._id === m[1])?.name;
@@ -601,7 +602,7 @@ const GET_ROUTES: Route[] = [
   [/^credit-reviews\/([^/]+)$/, (m) => creditReviews.get(m[1], reviewer()).data],
   [/^credits$/, (_m, q) => ok(db.credits.filter((c) => !q.get('customer_id') || c.customer_id === q.get('customer_id')))],
   [/^credits\/([^/]+)$/, (m) => ok(db.credits.find((c) => c.id === m[1]) ?? null)],
-  [/^feedbacks$/, (_m, q) => ok(db.feedbacks.filter((f) => !q.get('status') || f.status === q.get('status')))],
+  [/^feedbacks$/, (_m, q) => ok(db.feedbacks.filter((f) => !q.get('status') || lc(f.status) === lc(q.get('status'))))],
   [/^enquiries$/, (_m, q) => ok(db.enquiries.filter((e) => !q.get('status') || e.status === q.get('status')))],
   [/^compensations$/, () => ok(db.compensations)],
   [/^tasks$/, (_m, q) => ok(db.tasks.filter((t) => (!q.get('status') || t.status === q.get('status')) && (!q.get('assigned_to') || t.assigned_to === q.get('assigned_to'))))],

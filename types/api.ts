@@ -1,7 +1,6 @@
 /** API response shapes (snake_case from backend) */
 
-import type { Customer, Sale, InventoryItem, Feedback, Enquiry } from '@/types';
-import type { CreditCustomerSummary } from '@/types/credits';
+import type { Customer, Feedback, Enquiry } from '@/types';
 
 export interface ApiUser {
   visible_hub_ids?: string[];
@@ -601,12 +600,9 @@ export interface DashboardMetricsData {
   totalCustomers: number;
   revenueToday: number;
   salesToday: number;
-  totalOutstanding: number;
   overdueCreditsCount: number;
-  overdueAmount: number;
   pendingCreditsCount: number;
   lowStockCount: number;
-  outOfStockCount: number;
   openFeedback: number;
   openEnquiries: number;
   openTickets: number;
@@ -617,10 +613,9 @@ export interface DashboardMetricsData {
   revenueTrend: { date: string; amount: number }[];
   /** Chart/list payloads bundled by useDashboardMetrics */
   customers: Customer[];
-  inventory: InventoryItem[];
+  /** Open ones only. */
   feedbacks: Feedback[];
   enquiries: Enquiry[];
-  creditSummaries: CreditCustomerSummary[];
 }
 
 export interface AnalyticsOverviewData {

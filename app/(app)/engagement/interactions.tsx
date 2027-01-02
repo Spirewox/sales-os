@@ -38,7 +38,8 @@ export default function Interactions({ openFeedbackSignal = 0 }: Readonly<{
   const { data: feedbacks = [], isFetching: feedbackFetching } = useFeedback();
   const { data: enquiries = [], isFetching: enquiriesFetching } = useEnquiries();
   const { data: compensations = [], isFetching: compensationsFetching } = useCompensations();
-  const { data: customerList } = useCustomers();
+  // For the forms and insights, so the lists on screen go first.
+  const { data: customerList } = useCustomers(undefined, { enabled: !feedbackFetching && !enquiriesFetching });
   const customers = useMemo(() => customerList?.items ?? [], [customerList]);
 
   const [search, setSearch] = useState('');

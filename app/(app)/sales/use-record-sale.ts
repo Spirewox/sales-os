@@ -69,7 +69,7 @@ export function useRecordSale({ open, presetCustomerId, hubScope, hubs, creditSu
   const [productDetailsText, setProductDetailsText] = useState('');
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedCustomerSearch(customerSearch.trim()), 300);
+    const timer = setTimeout(() => setDebouncedCustomerSearch(customerSearch.trim()), 200);
     return () => clearTimeout(timer);
   }, [customerSearch]);
 
