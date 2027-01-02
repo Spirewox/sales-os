@@ -1969,6 +1969,12 @@ export function supplierIssueRows(raw: unknown): ApiSupplierIssue[] {
   return Array.isArray(data) ? (data as ApiSupplierIssue[]) : [];
 }
 
+/** The logged issues of these suppliers. */
+export async function fetchIssuesOfSuppliers(supplierIds: string[]): Promise<SupplierIssue[]> {
+  const wanted = new Set(supplierIds);
+  return supplierIssueRows(await axiosGet('suppliers/issues', true)).map(mapSupplierIssue).filter((i) => wanted.has(i.supplierId));
+}
+
 export function useSupplierIssues(supplierId: string | null) {
   return useQuery({
     queryKey: ['supplierIssues', supplierId],
@@ -1982,11 +1988,7 @@ export function useSupplierIssues(supplierId: string | null) {
   });
 }
 
-/**
- * Issues for many suppliers at once (the API only exposes a per-supplier
- * endpoint). Fetched in batches of 8 so the list page can show an accurate
- * open-issue count on every row.
- */
+/** Issues for many suppliers in one request, so the list page can show an open-issue count on every row. */
 export function useAllSupplierIssues(supplierIds: string[]) {
   const ids = [...supplierIds].sort();
   return useQuery({
@@ -1994,22 +1996,7 @@ export function useAllSupplierIssues(supplierIds: string[]) {
     enabled: HAS_API && ids.length > 0,
     staleTime: 60_000,
     queryFn: async (): Promise<SupplierIssue[]> => {
-      const all: SupplierIssue[] = [];
-      for (let i = 0; i < ids.length; i += 8) {
-        const rows = await Promise.all(
-          ids.slice(i, i + 8).map(async (id) => {
-            try {
-              const raw = await axiosGet(`suppliers/${id}/issues`, true);
-              const list = supplierIssueRows(raw);
-              return list.map(mapSupplierIssue);
-            } catch {
-              return [];
-            }
-          }),
-        );
-        rows.forEach((r) => all.push(...r));
-      }
-      return all;
+      return fetchIssuesOfSuppliers(ids);
     },
   });
 }
@@ -2833,31 +2820,26 @@ export function useDashboardMetrics(): ReturnType<typeof useQuery<DashboardMetri
       requireApi();
 
       const [
+        hubMap,
         metricsRaw,
-        creditSummaryRes,
-        inventoryRes,
         feedbackRaw,
         enquiryRaw,
         customerRaw,
       ] = await Promise.all([
+        fetchHubMap(),
         axiosGet('dashboard/metrics', true) as Promise<ApiDashboardMetricsRaw>,
-        axiosGet('credits/summary', true) as Promise<ApiListResponse<ApiCreditCustomerSummary[]>>,
-        axiosGet('inventory', true) as Promise<ApiListResponse<ApiProduct[]>>,
-        axiosGet('feedbacks', true),
+        // Only open ones are counted and listed here; credit and stock come from useAttentionData.
+        axiosGet('feedbacks?status=open', true),
         axiosGet('enquiries', true),
         axiosGet('customers', true),
       ]);
 
-      const hubMap = await fetchHubMap();
-      const inventory = (inventoryRes.data ?? []).map((p) => mapInventoryItem(p, hubMap));
       const feedbackList: ApiFeedback[] = Array.isArray(feedbackRaw) ? feedbackRaw : (feedbackRaw as ApiListResponse<ApiFeedback[]>).data ?? [];
       const enquiryList: ApiEnquiry[] = Array.isArray(enquiryRaw) ? enquiryRaw : (enquiryRaw as ApiListResponse<ApiEnquiry[]>).data ?? [];
       const customerList = parseCustomerListResponse(customerRaw);
       const customers = customerList.data.map((c) => mapCustomer(c, hubMap));
 
       return normalizeDashboardMetrics(metricsRaw, {
-        creditSummary: creditSummaryRes.data,
-        inventory,
         feedbacks: feedbackList.map(mapFeedback),
         enquiries: enquiryList.map(mapEnquiry),
         customers,

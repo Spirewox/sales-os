@@ -584,6 +584,7 @@ const GET_ROUTES: Route[] = [
     data: db.suppliers.filter((s) => matches(q, s.name, s.contact_person)),
     summary: { total: db.suppliers.length, active: db.suppliers.filter((s) => s.is_active).length, open_issues: db.supplierIssues.filter((i) => i.status === 'Open').length },
   })],
+  [/^suppliers\/issues$/, () => ok(db.supplierIssues)],
   [/^suppliers\/([^/]+)\/issues$/, (m) => ok(db.supplierIssues.filter((i) => refId(i.supplier) === m[1]))],
   [/^suppliers\/([^/]+)\/purchases$/, (m) => {
     const name = db.suppliers.find((s) => s._id === m[1])?.name;

@@ -5,15 +5,14 @@ import {
   useInventory,
   useSaleCredits,
   useAgents,
-  supplierIssueRows,
+  fetchIssuesOfSuppliers,
 } from '@/hooks/use-queries';
 import { useHubScopeFilter } from '@/hooks/use-hub-scope';
 import { useUrlState } from '@/hooks/use-url-state';
 import { parsePeriod, periodRange } from '@/lib/period';
 import { DEFAULT_PERIOD } from '@/hooks/use-insights-api';
 import type { DataBundle } from '@/lib/insights';
-import type { Sale, StockLog, CreditRecord, SupplierIssue } from '@/types';
-import { axiosGet } from '@/lib/api';
+import type { Sale, StockLog, CreditRecord } from '@/types';
 import {
   fetchAllInsightCustomers,
   fetchAllInsightSales,
@@ -22,8 +21,6 @@ import {
 } from '@/lib/insight-data-fetch';
 import { HAS_API } from '@/lib/require-api';
 import { useQuery } from '@tanstack/react-query';
-import type { ApiSupplierIssue } from '@/types/api';
-import { mapSupplierIssue } from '@/lib/api-mappers';
 
 function inDateRange(iso: string | undefined, from?: string, to?: string): boolean {
   if (!from && !to) return true;
@@ -121,26 +118,7 @@ export function useInsightDataBundle(options?: {
     queryKey: ['insight-supplier-issues', supplierIds],
     enabled: HAS_API && supplierIds.length > 0,
     staleTime: 60_000,
-    queryFn: async (): Promise<SupplierIssue[]> => {
-      const all: SupplierIssue[] = [];
-      // Sequential batches of 8 to avoid flooding the API
-      for (let i = 0; i < supplierIds.length; i += 8) {
-        const chunk = supplierIds.slice(i, i + 8);
-        const rows = await Promise.all(
-          chunk.map(async (id) => {
-            try {
-              const raw = await axiosGet(`suppliers/${id}/issues`, true);
-              const list: ApiSupplierIssue[] = supplierIssueRows(raw);
-              return list.map(mapSupplierIssue);
-            } catch {
-              return [] as SupplierIssue[];
-            }
-          }),
-        );
-        rows.forEach((r) => all.push(...r));
-      }
-      return all;
-    },
+    queryFn: () => fetchIssuesOfSuppliers(supplierIds),
   });
 
   const isLoading =
