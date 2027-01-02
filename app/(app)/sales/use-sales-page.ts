@@ -1,6 +1,5 @@
 'use client';
 
-import { periodLabel } from '@/lib/period';
 import { useExport } from '@/hooks/use-export';
 import { filterLabels } from '@/lib/export';
 import { SALE_EXPORT_COLUMNS } from '@/lib/exports/sales';
@@ -16,6 +15,7 @@ import { useUrlState } from '@/hooks/use-url-state';
 import {
   useSales,
   useSale,
+  useCustomer,
   useSalesSummary,
   useUpdateSale,
   useUpdateDeliveryStatus,
@@ -62,7 +62,11 @@ export function useSalesPage() {
       .toSorted((a, b) => a.sku.localeCompare(b.sku) || a.name.localeCompare(b.name));
   }, [skuInventory, catParam, filterHub]);
 
+  const canSeeCustomers = can('customers.view');
+  const buyerId = get('buyer');
+  const { data: buyer, isError: buyerFailed } = useCustomer(canSeeCustomers ? buyerId : null);
   const filters = useSalesFilters(hubScope, skuInventoryFetched ? skuOptions.map((s) => s.id) : null, {
+    customerName: () => buyer?.name ?? (buyerFailed || !canSeeCustomers ? 'one customer' : undefined),
     agentName: (id) => agents.find((a) => a.id === id)?.name,
     skuName: (id) => skuOptions.find((s) => s.id === id)?.name,
   });
@@ -117,11 +121,20 @@ export function useSalesPage() {
     setShowAddModal(false);
   };
 
-  // ── Sale drawer: /sales?sale=<id>. Uses the loaded row, or fetches it for deep links.
-  const saleId = get('sale');
+  // ── Sale drawer. A link from another page (?sale=<id>) shows only that sale and opens it; closing the
+  // drawer leaves the one sale listed. A row pressed in the list (?open=<id>) keeps the list as it is.
+  const linkedSaleId = get('sale');
+  const openedSaleId = get('open');
+  const [closedLink, setClosedLink] = useState<string | null>(null);
+  const [seenLink, setSeenLink] = useState(linkedSaleId);
+  if (seenLink !== linkedSaleId) {
+    setSeenLink(linkedSaleId);
+    setClosedLink(null);
+  }
+  const saleId = openedSaleId ?? (linkedSaleId === closedLink ? null : linkedSaleId);
   const [patchedSale, setPatchedSale] = useState<Sale | null>(null);
   const listedSale = saleId ? sales.find((s) => s.id === saleId) : undefined;
-  const { data: fetchedSale, isFetching: saleFetching } = useSale(saleId && !listedSale ? saleId : null);
+  const { data: fetchedSale, isFetching: saleFetching, error: saleError, refetch: retrySale } = useSale(saleId && !listedSale ? saleId : null);
   const selectedSale = saleId ? (patchedSale?.id === saleId ? patchedSale : listedSale ?? fetchedSale ?? null) : null;
   const [detailTab, setDetailTab] = useState<DetailTab>('overview');
   const [isEditing, setIsEditing] = useState(false);
@@ -133,13 +146,15 @@ export function useSalesPage() {
     setDetailTab('overview');
     setIsEditing(false);
     setShowVoidConfirm(false);
-    set({ sale: sale.id });
+    setClosedLink(null);
+    set(linkedSaleId ? { sale: sale.id, open: null } : { open: sale.id });
   };
   const closeDetailPanel = () => {
     setIsEditing(false);
     setShowVoidConfirm(false);
     setPatchedSale(null);
-    set({ sale: null });
+    setClosedLink(linkedSaleId);
+    set({ open: null });
   };
 
   const updateSale = useUpdateSale();
@@ -252,7 +267,7 @@ export function useSalesPage() {
   const exportSales = useExport({
     downloadXlsx: () => workbookExport.mutateAsync({ ...filters.summaryFilters, ...filters.sortParams }),
     module: 'sales', title: 'Sales', noun: { one: 'sale', many: 'sales' }, columns: SALE_EXPORT_COLUMNS,
-    filters: () => filterLabels({ location: hubScope.filterHub, period: periodLabel(filters.period), chips: filters.chips }),
+    filters: () => filterLabels({ location: filters.onlySale ? null : hubScope.filterHub, period: filters.periodText, chips: filters.chips }),
     fetchPage: async (p, l) => {
       const res = await fetchSales({ ...filters.summaryFilters, ...filters.sortParams, page: p, limit: l });
       return { items: res.items.flatMap(saleRows), totalPages: res.meta.totalPages };
@@ -359,13 +374,13 @@ export function useSalesPage() {
 
   const stockLogs = stockLogsResult?.data;
   const saleStockLogs = useMemo(() => (selectedSale && stockLogs ? stockLogs.filter((l) => l.referenceId === selectedSale.id) : []), [selectedSale, stockLogs]);
-  const customerSalesHistory = useMemo(() => {
-    if (!selectedSale) return [];
-    return sales
-      .filter((s) => s.customerId === selectedSale.customerId && s.id !== selectedSale.id && s.status !== 'Voided')
-      .toSorted((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 10);
-  }, [selectedSale, sales]);
+  // The customer's latest other sales, asked for on their own: the list may show only this sale.
+  const historyCustomerId = selectedSale?.customerId;
+  const { data: customerSales } = useSales({ customer_id: historyCustomerId, exclude_voided: true, limit: 11 }, { enabled: !!historyCustomerId });
+  const customerSalesHistory = useMemo(
+    () => (customerSales?.items ?? []).filter((s) => s.customerId === historyCustomerId && s.id !== saleId).slice(0, 10),
+    [customerSales, historyCustomerId, saleId],
+  );
 
   const productCategories = useInventoryCategoryNames({ includeInactive: true });
 
@@ -374,7 +389,7 @@ export function useSalesPage() {
     filters, skuOptions, productCategories,
     rows, salesMeta, page, setPage, pageSize, setPageSize, salesLoading, salesFetching, summaryFetching, kpis, revenueChangePct, profitChangePct,
     showAddModal, setShowAddModal, closeRecordSale, recordSale,
-    saleId, selectedSale, saleFetching, openSale, closeDetailPanel,
+    canSeeCustomers, saleId, selectedSale, saleFetching, saleError, retrySale, openSale, closeDetailPanel,
     detailTab, setDetailTab, isEditing, setIsEditing, editForm, setEditForm, showVoidConfirm, setShowVoidConfirm,
     saleStockLogs, customerSalesHistory, handleUpdateDeliveryStatus, startEditing, saveEdit, editBatchPriceError, handleVoidSale,
     savingEdit: updateSale.isPending, voidingSale: voidSale.isPending, updatingDelivery: updateDeliveryStatusMutation.isPending,
