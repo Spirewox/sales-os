@@ -1,15 +1,16 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { HubScopeFilter } from '@/hooks/use-hub-scope';
 import { SalesChannel, type Agent, type InventoryItem } from '@/types';
 import { FilterBar, FilterSelect, LocationSelect, MoreFilterField, PeriodSelect } from '@/components/app';
 import { PAYMENT_STATUS_FILTERS, type SaleDateFieldFilter } from './sales-utils';
+import { CustomerFilterList } from './customer-filter-list';
 import { SALE_STATUSES, SALES_SORTS, type SalesFilters } from './use-sales-filters';
 
 type Props = Readonly<{
   filters: SalesFilters;
-  hubScope: HubScopeFilter;
+  /** People who can't see customers don't get the customer filter. */
+  canPickCustomer: boolean;
   agents: Agent[];
   categories: readonly string[];
   skuOptions: InventoryItem[];
@@ -19,14 +20,14 @@ type Props = Readonly<{
 }>;
 
 /** Search, one period, location and payment status inline; everything else under "More filters". */
-export function SalesFilterBar({ filters: f, hubScope, agents, categories, skuOptions, resultLabel, trailing }: Props) {
+export function SalesFilterBar({ filters: f, canPickCustomer, agents, categories, skuOptions, resultLabel, trailing }: Props) {
   return (
     <FilterBar
       search={{ value: f.search, onChange: f.setSearch, placeholder: 'Search customer, product, notes', label: 'Search sales' }}
       filters={
         <>
           <PeriodSelect value={f.period} onChange={f.setPeriod} />
-          <LocationSelect scope={hubScope} />
+          <LocationSelect scope={f.locationScope} />
           <FilterSelect
             ariaLabel="Payment status"
             value={f.pay || 'All'}
@@ -38,6 +39,8 @@ export function SalesFilterBar({ filters: f, hubScope, agents, categories, skuOp
       }
       more={
         <>
+          {canPickCustomer && <CustomerFilterList value={f.customer} onChange={f.setCustomer} />}
+          <CheckList label="SKU" searchable options={skuOptions.map((s) => ({ id: s.id, label: s.name, hint: s.sku }))} selected={f.productIds} onChange={f.setProductIds} />
           <MoreFilterField label="Sale status">
             <FilterSelect ariaLabel="Sale status" value={f.saleStatus || 'All'} onChange={(v) => f.setSaleStatus(v === 'All' ? '' : v)} options={[{ value: 'All', label: 'Any status' }, ...SALE_STATUSES.map((s) => ({ value: s, label: s }))]} />
           </MoreFilterField>
@@ -47,11 +50,10 @@ export function SalesFilterBar({ filters: f, hubScope, agents, categories, skuOp
           <MoreFilterField label="Channel">
             <FilterSelect ariaLabel="Channel" value={f.channel || 'All'} onChange={(v) => f.setChannel(v === 'All' ? '' : v)} options={[{ value: 'All', label: 'All channels' }, ...Object.values(SalesChannel).map((c) => ({ value: c, label: c }))]} />
           </MoreFilterField>
-          <CheckList label="Category" options={categories.map((c) => ({ id: c, label: c }))} selected={f.categories} onChange={f.setCategories} />
-          <CheckList label="SKU" searchable options={skuOptions.map((s) => ({ id: s.id, label: s.name, hint: s.sku }))} selected={f.productIds} onChange={f.setProductIds} />
           <MoreFilterField label="Date filter uses">
             <FilterSelect ariaLabel="Date filter uses" value={f.dateField} onChange={(v) => f.setDateField(v as SaleDateFieldFilter)} options={[{ value: 'sold', label: 'Date sold' }, { value: 'created', label: 'Date recorded' }]} />
           </MoreFilterField>
+          <CheckList label="Category" options={categories.map((c) => ({ id: c, label: c }))} selected={f.categories} onChange={f.setCategories} />
           <MoreFilterField label="Sort">
             <FilterSelect ariaLabel="Sort sales" value={f.sort} onChange={f.setSort} options={SALES_SORTS.map((s) => ({ value: s.value, label: s.label }))} />
           </MoreFilterField>
@@ -59,7 +61,7 @@ export function SalesFilterBar({ filters: f, hubScope, agents, categories, skuOp
       }
       moreActiveCount={f.moreActiveCount}
       chips={f.chips}
-      onClearAll={f.clearAll}
+      onClearAll={f.onlySale ? undefined : f.clearAll}
       resultLabel={resultLabel}
       trailing={trailing}
     />

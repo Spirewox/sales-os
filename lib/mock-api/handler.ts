@@ -110,6 +110,7 @@ function filterSales(q: URLSearchParams) {
     (!q.get('status') || s.status === q.get('status')) &&
     inScope(q, s.hub) &&
     (!q.get('customer_id') || s.customer === q.get('customer_id')) &&
+    (!q.get('sale_id') || s._id === q.get('sale_id')) &&
     (!q.get('agent_id') || s.agent === q.get('agent_id')) &&
     (!q.get('payment_mode') || s.payment_mode === q.get('payment_mode')) &&
     (!q.get('channel') || s.channel === q.get('channel')) &&

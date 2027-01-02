@@ -5,7 +5,7 @@ import { useLayoutEffect } from 'react';
 import { HAS_API, requireApi } from '@/lib/require-api';
 import { submitBulkJob, waitForBulkJob, downloadBulkExport, saveSalesWorkbook } from '@/lib/bulk-jobs';
 import { sharedHubMap } from '@/lib/hub-map';
-import { axiosGet, axiosPost, axiosPatch, axiosDelete, axiosGetBlob, axiosPostForm } from '@/lib/api';
+import { ApiError, axiosGet, axiosPost, axiosPatch, axiosDelete, axiosGetBlob, axiosPostForm } from '@/lib/api';
 import { customerTypeToApi, customerCompanyNameForApi, customerPhoneForApi } from '@/lib/customer-helpers';
 import { mapApiUser } from '@/lib/utils';
 import { readListMeta } from '@/lib/fetch-all-pages';
@@ -1118,6 +1118,8 @@ type SalesQueryFilters = {
   hub_id?: string;
   agent_id?: string;
   customer_id?: string;
+  /** One sale, for links that open a sale. */
+  sale_id?: string;
   channel?: string;
   /** Comma-separated product categories */
   categories?: string;
@@ -1143,6 +1145,7 @@ export async function fetchSales(filters?: SalesQueryFilters, signal?: AbortSign
     hub_id: filters?.hub_id,
     agent_id: filters?.agent_id,
     customer_id: filters?.customer_id,
+    sale_id: filters?.sale_id,
     channel: filters?.channel,
     categories: filters?.categories,
     product_ids: filters?.product_ids,
@@ -1182,6 +1185,8 @@ async function fetchSalesSummary(filters?: Omit<SalesQueryFilters, 'page' | 'lim
     payment_mode: filters?.payment_mode,
     hub_id: filters?.hub_id,
     agent_id: filters?.agent_id,
+    customer_id: filters?.customer_id,
+    sale_id: filters?.sale_id,
     channel: filters?.channel,
     categories: filters?.categories,
     product_ids: filters?.product_ids,
@@ -1362,6 +1367,7 @@ export function useExportSales() {
         hub_id: filters?.hub_id,
         agent_id: filters?.agent_id,
         customer_id: filters?.customer_id,
+        sale_id: filters?.sale_id,
         channel: filters?.channel,
         categories: filters?.categories,
         product_ids: filters?.product_ids,
@@ -2895,11 +2901,13 @@ export function useNarrateInsight() {
   });
 }
 
-/** One sale by id, for deep links (/sales?sale=<id>) when it is not on the loaded page. */
+/** One sale by id, for links to a sale (/sales?sale=<id>) when it is not on the loaded page. */
 export function useSale(id: string | null) {
   return useQuery({
     queryKey: ['sales', 'detail', id],
     enabled: !!id,
+    // Not found or not allowed is an answer, so the page can say so at once.
+    retry: (failures, error) => !(error instanceof ApiError && (error.status === 403 || error.status === 404)) && failures < 3,
     queryFn: async (): Promise<ReturnType<typeof mapSale> | null> => {
       if (!id || !HAS_API) return null;
       const hubMap = await fetchHubMap();
